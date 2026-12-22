@@ -356,7 +356,23 @@
     loadIndex().then(function (items) {
       var cur = null;
       items.forEach(function (it) { if (it.url_en === location.pathname || it.url_ar === location.pathname) cur = it; });
-      if (!cur) return;
+      if (!cur) {
+        var seg = location.pathname.replace(/^\/ar\//,'/').split('/').filter(Boolean)[0] || '';
+        var typeMap = {playbooks:'playbook',skills:'skill',apps:'app',frameworks:'framework',blog:'blog',assistants:'assistant','marketing-systems':'marketing-system',repositories:'repository',resources:'resource'};
+        var type = typeMap[seg];
+        var pool = items.filter(function(it){ return it.type === type; }).slice(0,4);
+        if (!pool.length) pool = items.slice(0,4);
+        var names = {playbooks:['Playbooks','الأدلة العملية'],skills:['Skills','المهارات'],apps:['Marketing tools','الأدوات التسويقية'],frameworks:['Frameworks','الأطر'],blog:['Blog','المدونة'],assistants:['Assistants','المساعدون'],'marketing-systems':['Marketing systems','الأنظمة التسويقية'],repositories:['Repositories','المستودعات'],resources:['Resources','الموارد']};
+        var nm = names[seg] || ['Portfolio','الرئيسية'];
+        var intro3 = document.createElement('div');
+        intro3.className = 'ma-pageintro';
+        intro3.innerHTML = '<span class="ma-pi-label">' + (pageLang==='ar'?'إنت واقف على':'You are viewing') + '</span><h4>' + esc(pageLang==='ar'?nm[1]:nm[0]) + '</h4><p>' + (pageLang==='ar'?'دي أقرب حاجات لموضوعها بالظبط. اسألني عنها، أو قولي هدفك وأرشح لك الأنسب.':'Here are the closest matches to its exact topic. Ask me about it, or tell me your goal and I will point you to the best fit.') + '</p>';
+        msgs.appendChild(intro3);
+        addActions();
+        addCards(pool, pageLang);
+        setTimeout(function(){ msgs.scrollTop = 0; }, 750);
+        return;
+      }
       var curToks = {}; (cur._title || []).forEach(function (w) { curToks[w] = 1; });
       var related = items.filter(function (it) { return it !== cur && it.type === cur.type; })
         .map(function (it) { var sc = (it.category === cur.category ? 2 : 0); (it._title || []).forEach(function (w) { if (curToks[w]) sc += 3; }); (it._body || []).forEach(function (w) { if (curToks[w]) sc += 1; }); return { it: it, sc: sc }; })
