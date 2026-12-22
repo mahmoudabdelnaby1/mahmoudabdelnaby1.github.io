@@ -52,17 +52,17 @@
       metrics: [
         { label: isAr ? 'رابط الواتساب المولد' : 'Validated wa.me URL', val: waUrl.substring(0, 35) + '...' },
         { label: isAr ? 'الرقم الدولي المعتمد' : 'E.164 Number', val: '+' + fullNumber },
-        { label: isAr ? 'حالة التوافق مع الهواتف' : 'Mobile Deep-Link Status', val: isAr ? 'يعمل بنقرة واحدة' : 'Instant 1-Click Launch' }
+        { label: isAr ? 'حالة التوافق مع الهواتف' : 'Mobile Deep-Link Status', val: cleanPhone.length >= 8 ? (isAr ? 'صيغة صالحة ظاهريًا' : 'Looks valid') : (isAr ? 'غير صالح — تحقق من الرقم' : 'Invalid — check number') }
       ],
       breakdown: [
         { label: isAr ? 'الرابط المباشر الكامل' : 'Full WhatsApp Chat URL', val: waUrl },
         { label: isAr ? 'كود زر HTML للموقع' : 'HTML Click-to-Chat Anchor Tag', val: htmlAnchor },
         { label: isAr ? 'الرسالة التلقائية المجهزة' : 'Prefilled Encoded Message', val: msg || (isAr ? 'لا توجد رسالة مسبقة' : 'No prefilled text') },
-        { label: isAr ? 'معيار التحقق الدولي' : 'ITU-T E.164 Compliance', val: isAr ? 'صحيح ومعتمد لشبكات الشرق الأوسط' : 'Valid E.164 Format' }
+        { label: isAr ? 'معيار التحقق الدولي' : 'ITU-T E.164 Compliance', val: cleanPhone.length >= 8 ? (isAr ? 'صيغة E.164 ظاهريًا' : 'E.164-like format') : (isAr ? 'غير صالح' : 'Invalid') }
       ],
       alert: {
         type: cleanPhone.length >= 8 ? 'success' : 'warning',
-        title: isAr ? (cleanPhone.length >= 8 ? 'رابط واتساب سليم 100%' : 'تنبيه: تحقق من عدد أرقام الهاتف') : (cleanPhone.length >= 8 ? 'Valid wa.me Link' : 'Phone Number Verification'),
+        title: isAr ? (cleanPhone.length >= 8 ? 'رابط بصيغة صالحة ظاهريًا' : 'تنبيه: تحقق من عدد أرقام الهاتف') : (cleanPhone.length >= 8 ? 'Link format looks valid' : 'Phone Number Verification'),
         text: isAr ? 'تم تنظيف الرقم وإزالة الصفر البادئ وتجهيز الرابط ليعمل فوراً دون حفظ الرقم في جهات الاتصال.' : 'Sanitized phone number ready to launch chat directly.'
       }
     };
@@ -88,8 +88,26 @@
       }
     }
 
-    // Update table breakdown rows
+    // Update table breakdown rows (dynamic: create missing rows)
     if (res.breakdown) {
+      var firstLbl = document.getElementById('table-lbl-0');
+      if (firstLbl && firstLbl.parentNode) {
+        var tbody = (firstLbl.closest ? firstLbl.closest('tbody') : null) || (firstLbl.parentNode && firstLbl.parentNode.parentNode);
+        for (var r = 0; r < res.breakdown.length; r++) {
+          if (!document.getElementById('table-lbl-' + r)) {
+            var tr = document.createElement('tr');
+            tr.innerHTML = '<td style="font-weight:600;" id="table-lbl-' + r + '"></td><td style="text-align:end;font-weight:700;" id="table-val-' + r + '">--</td>';
+            tbody.appendChild(tr);
+          }
+        }
+        for (var r2 = res.breakdown.length; document.getElementById('table-lbl-' + r2); r2++) {
+          var row = document.getElementById('table-lbl-' + r2).parentNode;
+          row.style.display = 'none';
+        }
+        for (var r3 = 0; r3 < res.breakdown.length; r3++) {
+          document.getElementById('table-lbl-' + r3).parentNode.style.display = '';
+        }
+      }
       for (var b = 0; b < res.breakdown.length; b++) {
         var tLbl = document.getElementById('table-lbl-' + b);
         var tVal = document.getElementById('table-val-' + b);

@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
+        inputs[el.id] = String(el.value).trim() === '' ? NaN : parseFloat(String(el.value).replace(/[^0-9.\-]/g, ''));
       } else {
         inputs[el.id] = el.value;
       }
@@ -110,7 +110,7 @@
     };
     var s = scenarios[inp.flow_scenario] || scenarios.ecommerce_order_status;
     var isAr = (lang === 'ar');
-    var requested = Math.max(1, Math.round(inp.num_branches || 3));
+    var requested = (inp.num_branches >= 1) ? Math.round(inp.num_branches) : 0;
     var used = Math.min(requested, 10);
     var pool = isAr ? s.branchesAr : s.branchesEn;
     var branches = pool.slice(0, used);
@@ -162,8 +162,26 @@
       }
     }
 
-    // Update table breakdown rows
+    // Update table breakdown rows (dynamic: create missing rows)
     if (res.breakdown) {
+      var firstLbl = document.getElementById('table-lbl-0');
+      if (firstLbl && firstLbl.parentNode) {
+        var tbody = (firstLbl.closest ? firstLbl.closest('tbody') : null) || (firstLbl.parentNode && firstLbl.parentNode.parentNode);
+        for (var r = 0; r < res.breakdown.length; r++) {
+          if (!document.getElementById('table-lbl-' + r)) {
+            var tr = document.createElement('tr');
+            tr.innerHTML = '<td style="font-weight:600;" id="table-lbl-' + r + '"></td><td style="text-align:end;font-weight:700;" id="table-val-' + r + '">--</td>';
+            tbody.appendChild(tr);
+          }
+        }
+        for (var r2 = res.breakdown.length; document.getElementById('table-lbl-' + r2); r2++) {
+          var row = document.getElementById('table-lbl-' + r2).parentNode;
+          row.style.display = 'none';
+        }
+        for (var r3 = 0; r3 < res.breakdown.length; r3++) {
+          document.getElementById('table-lbl-' + r3).parentNode.style.display = '';
+        }
+      }
       for (var b = 0; b < res.breakdown.length; b++) {
         var tLbl = document.getElementById('table-lbl-' + b);
         var tVal = document.getElementById('table-val-' + b);

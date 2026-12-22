@@ -26,7 +26,8 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseNum(el.value, 0);
+        var raw = String(el.value === null || el.value === undefined ? '' : el.value).trim().replace(/,/g, '');
+        inputs[el.id] = /^-?\d+(\.\d+)?$/.test(raw) ? parseFloat(raw) : NaN;
       } else {
         inputs[el.id] = el.value;
       }
@@ -45,39 +46,53 @@
 
   // Specific Application Calculation Engine
   function calculateApp(inp, lang) {
-    var deal = pos(inp.annual_contract_value, 40000);
-    var tier = inp.partner_tier || 'silver_referral';
-    var structure = inp.commission_structure || 'one_time_first_year';
-    var margin = Math.min(95, Math.max(1, pos(inp.gross_margin_pct, 55))) / 100;
+    var isAr = (lang === 'ar');
+    var NA = isAr ? 'غير متاح' : 'N/A';
+    var deal = inp.annual_contract_value;       // NaN empty/invalid, 0 is a true zero deal
+    var marginPct = inp.gross_margin_pct;       // NaN empty/invalid, 0 is a true 0% margin
+    var tier = inp.partner_tier;
+    var structure = inp.commission_structure;
     var rates = { silver_referral: 0.10, gold_co_sell: 0.15, platinum_strategic: 0.20 };
     var tierNames = { silver_referral: ['Silver Referral', 'الإحالة الفضية'], gold_co_sell: ['Gold Co-Sell', 'البيع المشترك الذهبي'], platinum_strategic: ['Platinum Strategic', 'الشراكة الاستراتيجية البلاتينية'] };
-    var rate = rates[tier] || 0.10;
-    var year1Payout = deal * rate;
-    var year2Payout = structure === 'trailing_2_year' ? deal * rate * 0.5 : 0;
-    var totalPayout = year1Payout + year2Payout;
+    var rate = Object.prototype.hasOwnProperty.call(rates, tier) ? rates[tier] : NaN;
+    var structureOk = structure === 'one_time_first_year' || structure === 'trailing_2_year';
+    var dealOk = isFinite(deal) && deal >= 0;
+    var marginOk = isFinite(marginPct) && marginPct <= 100; // negative margin allowed: it is a real loss
+    var ok = dealOk && marginOk && isFinite(rate) && structureOk;
     var years = structure === 'trailing_2_year' ? 2 : 1;
-    var grossProfit = deal * margin * years;
-    var netProfit = grossProfit - totalPayout;
-    var preserved = grossProfit > 0 ? (netProfit / grossProfit) * 100 : 0;
-    var isAr = (lang === 'ar');
-    var motivation = rate >= 0.20 ? (isAr ? 'محفزة جداً' : 'Highly Competitive') : (rate >= 0.15 ? (isAr ? 'تنافسية' : 'Competitive') : (isAr ? 'متوسطة' : 'Moderate'));
+    var year1Payout = ok ? deal * rate : NaN;
+    var year2Payout = ok ? (structure === 'trailing_2_year' ? deal * rate * 0.5 : 0) : NaN;
+    var totalPayout = ok ? year1Payout + year2Payout : NaN;
+    var grossProfit = ok ? deal * (marginPct / 100) * years : NaN; // assumes renewal at same ACV/margin in year 2
+    var retained = ok ? grossProfit - totalPayout : NaN; // retained GROSS profit after commission, not net profit
+    var preserved = (ok && grossProfit > 0) ? (retained / grossProfit) * 100 : NaN;
+    var money = function(v) { return isFinite(v) ? (v < 0 ? '-$' + fmt(-v) : '$' + fmt(v)) : NA; };
+    var motivation = !isFinite(rate) ? NA : (rate >= 0.20 ? (isAr ? 'محفزة جداً' : 'Highly Competitive') : (rate >= 0.15 ? (isAr ? 'تنافسية' : 'Competitive') : (isAr ? 'متوسطة' : 'Moderate')));
+    var reason = !dealOk ? (isAr ? 'أدخل قيمة عقد سنوي صفراً أو أكثر؛ الفارغ لا يُستبدل بقيمة افتراضية.' : 'Enter an annual contract value of 0 or more; empty is not replaced with a default.')
+      : !marginOk ? (isAr ? 'أدخل هامش ربح إجمالي حتى 100%؛ الفارغ أو الأعلى من 100% غير صالح.' : 'Enter a gross margin up to 100%; empty or over 100% is invalid.')
+      : !isFinite(rate) ? (isAr ? 'اختر فئة شريك صالحة.' : 'Choose a valid partner tier.')
+      : !structureOk ? (isAr ? 'اختر هيكل عمولة صالحاً.' : 'Choose a valid commission structure.') : '';
+    var alertType, alertTitle, alertText;
+    if (!ok) { alertType = 'warning'; alertTitle = isAr ? 'مدخلات غير مكتملة' : 'Incomplete inputs'; alertText = reason; }
+    else if (retained < 0) { alertType = 'danger'; alertTitle = isAr ? 'خسارة: العمولة تتجاوز الربح الإجمالي' : 'Loss: commission exceeds gross profit';
+      alertText = isAr ? 'دفع ' + (rate * 100).toFixed(0) + '% يترك خسارة قدرها ' + money(retained) + ' من الربح الإجمالي على مدى ' + years + ' سنة، قبل أي تكاليف أخرى.' : 'Paying ' + (rate * 100).toFixed(0) + '% leaves a ' + money(retained) + ' loss against gross profit over ' + years + ' year(s), before any other costs.'; }
+    else if (retained === 0) { alertType = 'warning'; alertTitle = isAr ? 'تعادل: لا ربح إجمالي متبقٍ' : 'Break-even: no gross profit retained';
+      alertText = (grossProfit === 0 && totalPayout === 0) ? (isAr ? 'لا توجد قيمة عقد ولا ربح إجمالي ولا عمولة في هذه الحالة.' : 'There is no contract value, gross profit or commission in this case.') : (isAr ? 'العمولة تلتهم كل الربح الإجمالي؛ أي تكلفة أخرى تعني خسارة.' : 'Commission consumes all gross profit; any other cost means a loss.'); }
+    else { alertType = 'success'; alertTitle = isAr ? 'برنامج شراكة إحالة رابح للطرفين' : 'Win-Win B2B Referral Structure';
+      alertText = isAr ? 'دفع ' + (rate * 100).toFixed(0) + '% لفئة ' + tierNames[tier][1] + ' يترك للشركة ' + money(retained) + ' ربحاً إجمالياً بعد العمولة على مدى ' + years + ' سنة (قبل التكاليف الأخرى' + (years === 2 ? '، بافتراض تجديد بنفس القيمة' : '') + ').' : 'Paying ' + (rate * 100).toFixed(0) + '% to a ' + tierNames[tier][0] + ' partner leaves ' + money(retained) + ' retained gross profit after commission over ' + years + ' year(s), before other costs' + (years === 2 ? ', assuming renewal at the same ACV' : '') + '.'; }
     return {
       metrics: [
-        { label: isAr ? 'إجمالي عمولة الشريك' : 'Total Partner Payout', val: '$' + fmt(totalPayout) },
-        { label: isAr ? 'صافي ربح الشركة بعد العمولة' : 'Company Retained Net Profit', val: '$' + fmt(netProfit) },
-        { label: isAr ? 'نسبة العمولة وجاذبيتها' : 'Commission Rate & Motivation', val: (rate * 100).toFixed(0) + '% · ' + motivation }
+        { label: isAr ? 'إجمالي عمولة الشريك' : 'Total Partner Payout', val: money(totalPayout) },
+        { label: isAr ? 'الربح الإجمالي المتبقي بعد العمولة' : 'Retained Gross Profit after Commission', val: money(retained) },
+        { label: isAr ? 'نسبة العمولة وجاذبيتها' : 'Commission Rate & Motivation', val: isFinite(rate) ? (rate * 100).toFixed(0) + '% · ' + motivation : NA }
       ],
       breakdown: [
-        { label: isAr ? 'قيمة العقد السنوي وفئة الشريك' : 'Annual Contract Value & Partner Tier', val: '$' + fmt(deal) + ' · ' + (tierNames[tier] ? tierNames[tier][isAr ? 1 : 0] : tier) },
-        { label: isAr ? 'عمولة السنة الأولى' : 'First-Year Commission', val: '$' + fmt(year1Payout) },
-        { label: isAr ? 'عمولة السنة الثانية (Trailing)' : 'Second-Year Trailing Commission', val: '$' + fmt(year2Payout) },
-        { label: isAr ? 'نسبة الربح الإجمالي المحفوظة للشركة' : 'Gross Profit Preserved by Company', val: preserved.toFixed(1) + '% of $' + fmt(grossProfit) }
+        { label: isAr ? 'قيمة العقد السنوي وفئة الشريك' : 'Annual Contract Value & Partner Tier', val: (dealOk ? money(deal) : NA) + ' · ' + (tierNames[tier] ? tierNames[tier][isAr ? 1 : 0] : NA) + ' · ' + (isAr ? 'الهامش ' : 'margin ') + (isFinite(marginPct) ? marginPct + '%' : NA) },
+        { label: isAr ? 'عمولة السنة الأولى' : 'First-Year Commission', val: money(year1Payout) },
+        { label: isAr ? 'عمولة السنة الثانية (Trailing)' : 'Second-Year Trailing Commission', val: structureOk ? money(year2Payout) + (structure === 'trailing_2_year' ? (isAr ? ' (هيكل ممتد لعامين)' : ' (2-year trailing)') : (isAr ? ' (سنة أولى فقط)' : ' (first year only)')) : NA },
+        { label: isAr ? 'نسبة الربح الإجمالي المحفوظة للشركة' : 'Gross Profit Preserved by Company', val: isFinite(preserved) ? preserved.toFixed(1) + (isAr ? '% من ' : '% of ') + money(grossProfit) : NA + (ok ? (isAr ? ' — الربح الإجمالي صفر أو سالب' : ' — gross profit is zero or negative') : '') }
       ],
-      alert: {
-        type: netProfit > 0 ? 'success' : 'warning',
-        title: isAr ? 'برنامج شراكة إحالة رابح للطرفين' : 'Win-Win B2B Referral Structure',
-        text: isAr ? ('دفع ' + (rate * 100).toFixed(0) + '% لفئة ' + tierNames[tier][1] + ' يترك للشركة $' + fmt(netProfit) + ' صافي ربح على مدى ' + years + ' سنة.') : ('Paying ' + (rate * 100).toFixed(0) + '% to a ' + tierNames[tier][0] + ' partner leaves $' + fmt(netProfit) + ' retained profit over ' + years + ' year(s), with no upfront risk.')
-      }
+      alert: { type: alertType, title: alertTitle, text: alertText }
     };
   }
 
@@ -101,6 +116,10 @@
       }
     }
 
+    for (var mx = (res.metrics ? res.metrics.length : 0); mx < 8; mx++) {
+      var xv = document.getElementById('val-metric-' + mx), xl = document.getElementById('lbl-metric-' + mx);
+      if (xv) xv.textContent = ''; if (xl) xl.textContent = '';
+    }
     // Update table breakdown rows
     if (res.breakdown) {
       for (var b = 0; b < res.breakdown.length; b++) {
@@ -115,6 +134,10 @@
       }
     }
 
+    for (var bx = (res.breakdown ? res.breakdown.length : 0); bx < 8; bx++) {
+      var bl = document.getElementById('table-lbl-' + bx), bv = document.getElementById('table-val-' + bx);
+      if (bl) bl.textContent = ''; if (bv) bv.textContent = '';
+    }
     // Update alert recommendation banner
     var alertBox = document.getElementById('alert-banner');
     var alertTitle = document.getElementById('alert-banner-title');
@@ -139,6 +162,11 @@
       text += '  • ' + k + ': ' + inputs[k] + '\n';
     }
     text += '\n' + (isAr ? '[النتائج الرئيسية]:\n' : '[Key Results]:\n');
+    if (res.metrics) {
+      for (var j = 0; j < res.metrics.length; j++) {
+        text += '  • ' + res.metrics[j].label + ': ' + res.metrics[j].val + '\n';
+      }
+    }
     if (res.breakdown) {
       for (var i = 0; i < res.breakdown.length; i++) {
         text += '  • ' + res.breakdown[i].label + ': ' + res.breakdown[i].val + '\n';

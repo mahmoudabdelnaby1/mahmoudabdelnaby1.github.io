@@ -7,19 +7,31 @@
   'use strict';
 
   var APP_ID = 'APP-099';
-  var outputsList = ["Calculated Share of Voice % (SOV)", "Excess Share of Voice % (ESOV = SOV - SOM)", "Projected Annual Market Share Growth (+% / -%)", "Growth Strategy Classification (Aggressive Share Gainer / Equilibrium / Market Share Loser)", "Recommended Budget Adjustment to Gain +1% Market Share"];
+  var outputsList = ["Calculated Share of Voice % (SOV)", "Excess Share of Voice (ESOV = SOV - SOM, pp)", "Projected Annual Market Share Growth (+/- pp)", "Growth Strategy Classification (Aggressive Share Gainer / Equilibrium / Market Share Loser)", "Recommended Budget Adjustment to Gain +1 pp Market Share"];
   var defaultValues = {"brand_ad_spend": 40000, "total_category_ad_spend": 250000, "current_market_share_pct": 12};
+
+
+  // Empty, true zero and invalid are three different states: empty is never
+  // silently replaced by an example/default, 0 is honoured, invalid is flagged.
+  function parseField(v) {
+    if (v === null || v === undefined) return { state: 'empty', value: null };
+    if (typeof v === 'number') return isFinite(v) ? { state: 'ok', value: v } : { state: 'invalid', value: null };
+    var s = String(v).trim().replace(/,/g, '');
+    if (s === '') return { state: 'empty', value: null };
+    if (!/^-?\d+(?:\.\d+)?$/.test(s)) return { state: 'invalid', value: null };
+    var n = parseFloat(s);
+    return isFinite(n) ? { state: 'ok', value: n } : { state: 'invalid', value: null };
+  }
+  function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
+  function fmtMoney(n) { return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function fmtTrim(n, dp) { return String(parseFloat(n.toFixed(dp))); }
 
   function getInputs() {
     var inputs = {};
     var formElements = document.querySelectorAll('#app-form input, #app-form select, #app-form textarea');
     for (var i = 0; i < formElements.length; i++) {
-      var el = formElements[i];
-      if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
-      } else {
-        inputs[el.id] = el.value;
-      }
+      // Keep the raw value so empty vs 0 vs invalid stays distinguishable.
+      inputs[formElements[i].id] = formElements[i].value;
     }
     return inputs;
   }
@@ -33,35 +45,88 @@
     }
   }
 
+
   // Specific Application Calculation Engine
-
   function calculateApp(inp, lang) {
-    var brand = Math.max(0, inp.brand_ad_spend || 10000);
-    var cat = Math.max(brand, inp.total_category_ad_spend || 100000);
-    var ms = Math.min(100, Math.max(0, inp.current_market_share_pct || 10));
-
-    var sov = (brand / cat) * 100;
-    var esov = sov - ms; // Excess Share of Voice
-    var projectedMarketShareGrowth = esov * 0.05; // Nielsen rule: 10% eSOV generates ~0.5% market share gain annually
-
     var isAr = (lang === 'ar');
+    var NA = 'N/A';
+    var fields = [
+      { id: 'brand_ad_spend', en: 'brand ad spend', ar: 'إنفاق علامتك الإعلاني' },
+      { id: 'total_category_ad_spend', en: 'total category ad spend', ar: 'إجمالي إنفاق القطاع' },
+      { id: 'current_market_share_pct', en: 'current market share %', ar: 'حصتك السوقية الحالية %' }
+    ];
+    var v = {}, missing = [], invalid = [];
+    fields.forEach(function (f) {
+      var p = parseField(inp[f.id]);
+      if (p.state === 'empty') { missing.push(isAr ? f.ar : f.en); v[f.id] = null; }
+      else if (p.state === 'invalid' || p.value < 0) { invalid.push(isAr ? f.ar : f.en); v[f.id] = null; }
+      else v[f.id] = p.value;
+    });
+    var brand = v.brand_ad_spend, cat = v.total_category_ad_spend, ms = v.current_market_share_pct;
+    if (ms !== null && ms > 100) invalid.push(isAr ? 'الحصة السوقية لا تتجاوز 100%' : 'market share cannot exceed 100%');
+    var inconsistent = (brand !== null && cat !== null && brand > cat);
+    var L = {
+      sov: isAr ? 'حصة الظهور الإعلاني المحسوبة % (SOV)' : 'Calculated Share of Voice % (SOV)',
+      esov: isAr ? 'فائض حصة الظهور % (ESOV = SOV - SOM)' : 'Excess Share of Voice % (ESOV = SOV - SOM)',
+      growth: isAr ? 'نمو الحصة السوقية السنوي المتوقع (+/- نقطة مئوية)' : 'Projected Annual Market Share Growth (+/- pp)',
+      classification: isAr ? 'تصنيف استراتيجية النمو (مقتنص حصة / توازن / خاسر حصة)' : 'Growth Strategy Classification (Aggressive Share Gainer / Equilibrium / Market Share Loser)',
+      budget: isAr ? 'تعديل الميزانية الموصى به لكسب +1 نقطة مئوية من الحصة السوقية' : 'Recommended Budget Adjustment to Gain +1 pp Market Share'
+    };
+    function naResult(alert) {
+      return {
+        metrics: [{ label: L.sov, val: NA }, { label: L.esov, val: NA }, { label: L.growth, val: NA }],
+        breakdown: [L.sov, L.esov, L.growth, L.classification, L.budget].map(function (label) { return { label: label, val: NA }; }),
+        alert: alert
+      };
+    }
+    if (invalid.length) return naResult({ type: 'danger', title: isAr ? 'مدخلات غير صالحة' : 'Invalid Inputs',
+      text: (isAr ? 'راجع: ' : 'Check: ') + invalid.join(isAr ? '، ' : ', ') + (isAr ? '. يجب أن تكون القيم غير سالبة.' : '. Values must be non-negative.') });
+    if (inconsistent) return naResult({ type: 'danger', title: isAr ? 'أرقام غير متسقة' : 'Inconsistent Numbers',
+      text: isAr ? 'إنفاق علامتك أكبر من إجمالي إنفاق القطاع الذي يشمله، لذا تتجاوز حصة الظهور 100%. راجع الرقمين؛ لم يُعدَّل أي منهما تلقائياً.' : 'Brand spend exceeds total category spend, which includes it, so SOV would exceed 100%. Check both figures; neither was adjusted automatically.' });
+    if (missing.length) return naResult({ type: 'warning', title: isAr ? 'أدخل جميع القيم' : 'Enter All Values',
+      text: (isAr ? 'ما زال ينقص: ' : 'Still missing: ') + missing.join(isAr ? '، ' : ', ') + (isAr ? '. الحقول الفارغة لا تُعامل كصفر ولا تُستبدل بقيم مثال.' : '. Empty fields are not treated as zero and are not replaced with example values.') });
+    if (cat === 0) return naResult({ type: 'danger', title: isAr ? 'إجمالي إنفاق القطاع صفر' : 'Category Spend Is Zero',
+      text: isAr ? 'لا يمكن قسمة إنفاق علامتك على إجمالي قطاع صفر لحساب حصة الظهور.' : 'Brand spend cannot be divided by a zero category total to calculate share of voice.' });
+    var sov = brand / cat * 100;
+    var esov = sov - ms;
+    // Conservative end of the cited range: 10 points of eSOV ≈ 0.5pp annual share growth.
+    var growth = esov * 0.05;
+    var classification = esov > 1 ? (isAr ? 'مقتنص حصة بقوة' : 'Aggressive Share Gainer')
+      : esov < -1 ? (isAr ? 'خاسر حصة سوقية' : 'Market Share Loser')
+      : (isAr ? 'توازن' : 'Equilibrium');
+    var targetSov = ms + 20; // eSOV of 20 points at 0.05pp per point ≈ +1pp in a year
+    var budgetVal;
+    if (esov >= 20) budgetVal = isAr ? '+$0 إضافي — على مسار +1 نقطة مئوية سنوياً بالفعل' : '+$0 additional — already on pace for +1 pp per year';
+    else if (targetSov >= 100) budgetVal = NA + (isAr ? ' — يلزم تجاوز 100% من حصة الظهور' : ' — would require over 100% share of voice');
+    else {
+      var competitors = cat - brand;
+      var requiredBrand = targetSov / (100 - targetSov) * competitors;
+      var additional = Math.max(0, requiredBrand - brand);
+      budgetVal = '+$' + fmt(additional) + (isAr ? ' إضافي (إلى $' + fmt(requiredBrand) + ' إنفاق علامة، بافتراض ثبات إنفاق المنافسين)' : ' additional (to $' + fmt(requiredBrand) + ' brand spend, competitors unchanged)');
+    }
+    var signed = function (n, dp) { return (n >= 0 ? '+' : '') + n.toFixed(dp); };
+    var alert = esov > 1
+      ? { type: 'success', title: isAr ? 'فائض ظهور إيجابي يدعم اقتناص الحصة' : 'Positive Excess Voice Supports Share Gains',
+          text: isAr ? 'فائض حصة الظهور ' + signed(esov, 1) + ' نقطة، ما يشير إلى نمو متوقع ' + signed(growth, 2) + ' نقطة مئوية سنوياً بافتراض 0.5 نقطة لكل 10 نقاط فائض.' : 'Excess share of voice is ' + signed(esov, 1) + ' points, indicating projected growth of ' + signed(growth, 2) + ' pp per year at 0.5pp per 10 eSOV points.' }
+      : esov < -1
+        ? { type: 'danger', title: isAr ? 'فائض ظهور سلبي يهدد حصتك السوقية' : 'Negative Excess Voice Threatens Market Share',
+            text: isAr ? 'فائض حصة الظهور ' + signed(esov, 1) + ' نقطة، ما يشير إلى تراجع متوقع ' + signed(growth, 2) + ' نقطة مئوية سنوياً لصالح المنافسين الأكثر إنفاقاً نسبياً.' : 'Excess share of voice is ' + signed(esov, 1) + ' points, indicating projected decline of ' + signed(growth, 2) + ' pp per year as competitors outspend you relative to share.' }
+        : { type: 'warning', title: isAr ? 'توازن تقريبي في حصة الظهور' : 'Roughly Balanced Share of Voice',
+            text: isAr ? 'فائض حصة الظهور ' + signed(esov, 1) + ' نقطة قريب من الصفر، فالحصة السوقية شبه ثابتة (' + signed(growth, 2) + ' نقطة مئوية سنوياً).' : 'Excess share of voice of ' + signed(esov, 1) + ' points is near zero, so market share is roughly flat (' + signed(growth, 2) + ' pp per year).' };
     return {
       metrics: [
-        { label: isAr ? 'حصة الظهور الإعلاني (SOV)' : 'Share of Voice (SOV %)', val: sov.toFixed(1) + '%' },
-        { label: isAr ? 'فائض حصة الظهور (eSOV)' : 'Excess Share of Voice (eSOV)', val: (esov >= 0 ? '+' : '') + esov.toFixed(1) + '%' },
-        { label: isAr ? 'نمو الحصة السوقية المتوقع سنوياً' : 'Projected Annual Market Share Lift', val: (projectedMarketShareGrowth >= 0 ? '+' : '') + projectedMarketShareGrowth.toFixed(2) + '%' }
+        { label: L.sov, val: sov.toFixed(1) + '%' },
+        { label: L.esov, val: signed(esov, 1) + ' pp' },
+        { label: L.growth, val: signed(growth, 2) + ' pp' }
       ],
       breakdown: [
-        { label: isAr ? 'الإنفاق الإعلاني لعلامتك التجارية' : 'Brand Ad Spend', val: '$' + brand.toLocaleString() },
-        { label: isAr ? 'إجمالي الإنفاق الإعلاني للمنافسين بالقطاع' : 'Total Category Ad Spend', val: '$' + cat.toLocaleString() },
-        { label: isAr ? 'الحصة السوقية الحالية من المبيعات' : 'Current Market Share %', val: ms + '%' },
-        { label: isAr ? 'فائض حصة الصوت الإعلانية (eSOV)' : 'Excess Share of Voice (eSOV)', val: (esov >= 0 ? '+' : '') + esov.toFixed(1) + '%' }
+        { label: L.sov, val: sov.toFixed(1) + '% ($' + fmt(brand) + ' / $' + fmt(cat) + ')' },
+        { label: L.esov, val: signed(esov, 1) + ' pp (' + sov.toFixed(1) + '% - ' + fmtTrim(ms, 2) + '%)' },
+        { label: L.growth, val: signed(growth, 2) + (isAr ? ' نقطة مئوية سنوياً' : ' pp per year') },
+        { label: L.classification, val: classification },
+        { label: L.budget, val: budgetVal }
       ],
-      alert: {
-        type: esov > 0 ? 'success' : 'warning',
-        title: isAr ? (esov > 0 ? 'فائض ظهور إيجابي يضمن التوسع واقتناص حصة المنافسين' : 'حصة صوت سلبية تؤدي لتراجع المبيعات لصالح المنافسين') : 'Share of Voice Verdict',
-        text: isAr ? (esov > 0 ? 'عندما تتجاوز حصة إعلاناتك حصتك السوقية (eSOV > 0)، تنمو حصتك السوقية باطراد وفق قانون نيلسن وبينيت-فيلد.' : 'المنافسون ينفقون بنسبة أعلى من حصتك، مما يهدد بتآكل مبيعاتك تدريجياً.') : 'eSOV is the primary empirical driver of long-term market share trajectory.'
-      }
+      alert: alert
     };
   }
 
@@ -99,6 +164,16 @@
       }
     }
 
+    // Clear any rows/cards beyond what the engine returned (no stale values)
+    for (var x = (res.metrics || []).length; x < 8; x++) {
+      var xv = document.getElementById('val-metric-' + x), xl = document.getElementById('lbl-metric-' + x);
+      if (xv) xv.textContent = ''; if (xl) xl.textContent = '';
+    }
+    for (var y = (res.breakdown || []).length; y < 8; y++) {
+      var yl = document.getElementById('table-lbl-' + y), yv = document.getElementById('table-val-' + y);
+      if (yl) yl.textContent = ''; if (yv) yv.textContent = '';
+    }
+
     // Update alert recommendation banner
     var alertBox = document.getElementById('alert-banner');
     var alertTitle = document.getElementById('alert-banner-title');
@@ -116,21 +191,14 @@
     var lang = (window.DMApp && window.DMApp.getLanguage) ? window.DMApp.getLanguage() : 'ar';
     var res = calculateApp(inputs, lang);
     var isAr = (lang === 'ar');
-
-    var text = (isAr ? '=== تقرير ' : '=== Report: ') + 'حاسبة حصة الصوت الإعلاني SOV ومقارنتها بالحصة السوقية للمنافسين' + ' (' + APP_ID + ') ===\n\n';
+    var text = (isAr ? '=== تقرير: حاسبة حصة الصوت الإعلاني SOV ومقارنتها بالحصة السوقية للمنافسين' : '=== Report: Competitive Ad Spend Share of Voice (SOV) & Market Share Predictor') + ' (' + APP_ID + ') ===\n\n';
     text += (isAr ? '[المدخلات]:\n' : '[Inputs]:\n');
-    for (var k in inputs) {
-      text += '  • ' + k + ': ' + inputs[k] + '\n';
-    }
+    for (var k in inputs) text += '  • ' + k + ': ' + (inputs[k] === '' ? (isAr ? '(فارغ)' : '(empty)') : inputs[k]) + '\n';
     text += '\n' + (isAr ? '[النتائج الرئيسية]:\n' : '[Key Results]:\n');
-    if (res.breakdown) {
-      for (var i = 0; i < res.breakdown.length; i++) {
-        text += '  • ' + res.breakdown[i].label + ': ' + res.breakdown[i].val + '\n';
-      }
-    }
-    if (res.alert) {
-      text += '\n' + (isAr ? '[التوصية]: ' : '[Recommendation]: ') + res.alert.title + ' - ' + res.alert.text + '\n';
-    }
+    (res.metrics || []).forEach(function (r) { text += '  • ' + r.label + ': ' + r.val + '\n'; });
+    text += '\n' + (isAr ? '[التفصيل]:\n' : '[Breakdown]:\n');
+    (res.breakdown || []).forEach(function (r) { text += '  • ' + r.label + ': ' + r.val + '\n'; });
+    if (res.alert) text += '\n' + (isAr ? '[التوصية]: ' : '[Recommendation]: ') + res.alert.title + ' - ' + res.alert.text + '\n';
     text += '\n' + (isAr ? 'تم الإنشاء عبر منظومة أدوات التسويق الرقمي الثابتة v2.0' : 'Generated by DM Static App Suite v2.0 (Zero Backend, Private)');
     return text;
   }
@@ -158,7 +226,7 @@
     var btnSave = document.getElementById('btn-save-state');
     if (btnSave) {
       btnSave.addEventListener('click', function () {
-        if (window.DMApp) window.DMApp.saveAppState(APP_ID, getInputs());
+        if (window.DMApp) window.DMApp.saveAppState(APP_ID, getInputs()); else if (window.localStorage) window.localStorage.setItem(APP_ID, JSON.stringify(getInputs()));
       });
     }
 
@@ -166,7 +234,7 @@
     if (btnCopy) {
       btnCopy.addEventListener('click', function () {
         var report = generateReportText();
-        if (window.DMApp) window.DMApp.copyToClipboard(report);
+        if (window.DMApp) window.DMApp.copyToClipboard(report); else if (navigator.clipboard) navigator.clipboard.writeText(report);
       });
     }
 

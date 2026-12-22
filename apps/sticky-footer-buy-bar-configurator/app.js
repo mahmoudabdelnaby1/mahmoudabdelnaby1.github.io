@@ -40,7 +40,8 @@
     var title = String(inp.product_title || '').trim() || (lang === 'ar' ? 'منتج مميز' : 'Premium Product');
     var priceRaw = String(inp.product_price == null ? '' : inp.product_price);
     var price = parseFloat(priceRaw.replace(/,/g, '').replace(/[^0-9.]/g, ''));
-    if (!isFinite(price) || price <= 0) price = 199;
+    var priceValid = isFinite(price) && price > 0;
+    if (!priceValid) price = 0;
     var currencyMatch = priceRaw.match(/EGP|SAR|AED|KWD|QAR|USD|\$|جنيه|ريال|درهم/i);
     var currency = currencyMatch ? currencyMatch[0].toUpperCase() : 'SAR';
     var btnText = String(inp.cta_button_text || '').trim() || (lang === 'ar' ? 'أضف للسلة' : 'Add to Cart');
@@ -49,7 +50,7 @@
     var color = colors[theme] || colors['royal-blue'];
     var barHtml = '<div style="position:fixed;bottom:0;left:0;right:0;background:#182234;border-top:1px solid ' + color + ';padding:0.75rem 1rem;display:flex;align-items:center;justify-content:space-between;z-index:9999;box-shadow:0 -4px 10px rgba(0,0,0,0.4);">' +
       '<div><div style="font-size:0.85rem;color:#cbd5e1;">' + esc(title) + '</div>' +
-      '<div style="font-size:1.2rem;font-weight:bold;color:#fff;">' + price.toLocaleString() + ' ' + esc(currency) + '</div></div>' +
+      '<div style="font-size:1.2rem;font-weight:bold;color:#fff;">' + (priceValid ? price.toLocaleString() + ' ' + esc(currency) : '—') + '</div></div>' +
       '<button style="background:' + color + ';color:#fff;border:none;padding:0.75rem 1.5rem;border-radius:8px;font-weight:bold;font-size:0.95rem;cursor:pointer;">' + esc(btnText) + '</button></div>';
     var isAr = (lang === 'ar');
     var themeName = { 'forest-green': isAr ? 'أخضر غابات' : 'Forest Green', 'royal-blue': isAr ? 'أزرق ملكي' : 'Royal Blue', 'jet-black': isAr ? 'أسود فحمي' : 'Jet Black', 'orange': isAr ? 'برتقالي' : 'Orange' }[theme] || theme;
@@ -60,7 +61,7 @@
         { label: isAr ? 'حجم كود الشريط الثابت' : 'Asset Code Size', val: (barHtml.length / 1024).toFixed(2) + ' KB' }],
       breakdown: [
         { label: isAr ? 'كود الشريط السفلي الجاهز' : 'Generated Mobile Sticky Bar HTML', val: barHtml },
-        { label: isAr ? 'اسم المنتج والسعر' : 'Product & Price', val: title + ' — ' + price.toLocaleString() + ' ' + currency },
+        { label: isAr ? 'اسم المنتج والسعر' : 'Product & Price', val: title + ' — ' + (priceValid ? price.toLocaleString() + ' ' + currency : (isAr ? 'أدخل سعراً أكبر من صفر' : 'Enter a price above zero')) },
         { label: isAr ? 'نص زر الشراء' : 'Primary Button Copy', val: btnText },
         { label: isAr ? 'مظهر اللون' : 'Color Theme', val: themeName }],
       alert: { type: 'success', title: isAr ? 'شريط شراء سفلي جاهز' : 'Sticky Buy Bar Ready',
@@ -88,8 +89,18 @@
       }
     }
 
-    // Update table breakdown rows
+    // Update table breakdown rows (dynamic: all engine rows, stale cleared)
     if (res.breakdown) {
+      var tbody = document.querySelector ? document.querySelector('tbody') : null;
+      if (tbody && document.createElement) {
+        tbody.innerHTML = '';
+        res.breakdown.forEach(function(row, b) {
+          var tr = document.createElement('tr');
+          var td1 = document.createElement('td'); td1.id = 'table-lbl-' + b; td1.style.fontWeight = '600'; td1.textContent = row.label;
+          var td2 = document.createElement('td'); td2.id = 'table-val-' + b; td2.style.textAlign = 'end'; td2.style.fontWeight = '700'; td2.textContent = row.val;
+          tr.appendChild(td1); tr.appendChild(td2); tbody.appendChild(tr);
+        });
+      }
       for (var b = 0; b < res.breakdown.length; b++) {
         var tLbl = document.getElementById('table-lbl-' + b);
         var tVal = document.getElementById('table-val-' + b);

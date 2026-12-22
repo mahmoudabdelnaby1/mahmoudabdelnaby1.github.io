@@ -7,7 +7,7 @@
   'use strict';
 
   var APP_ID = 'APP-042';
-  var outputsList = ["Structured Carousel Slide Deck (Slide 1: Hook, Slides 2-7: Micro-Points, Slide 8: CTA)", "Visual Slide Preview Carousel with RTL Arabic Typography", "Per-Slide Word Count & Reading Time", "Copyable Slide-by-Slide Text or JSON for Canva/Figma"];
+  var outputsList = ["Balanced Carousel Slides (Hook, Value Points, CTA)", "Per-Slide Word Counts", "Split Summary with Reading-Time Estimate"];
   var defaultValues = {"raw_article_text": "", "target_slide_count": 5, "max_words_per_slide": ""};
 
 
@@ -26,7 +26,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseNum(el.value, 0);
+        inputs[el.id] = (el.value === '' || el.value === null || el.value === undefined) ? '' : Number(el.value);
       } else {
         inputs[el.id] = el.value;
       }
@@ -44,28 +44,59 @@
   }
 
   // Specific Application Calculation Engine
+
   function calculateApp(inp, lang) {
     var isAr = (lang === 'ar');
+    var na = isAr ? 'غير متاح' : 'N/A';
+    function optInt(v, def) { // empty -> labelled default; explicit value must be a valid integer
+      if (v === '' || v === null || v === undefined) return { value: def, usedDefault: true };
+      var n = Number(v);
+      return { value: n, usedDefault: false, valid: isFinite(n) && Math.floor(n) === n };
+    }
+    var t = optInt(inp.target_slide_count, 5), mw = optInt(inp.max_words_per_slide, 40);
+    var bad = [];
+    if (!t.usedDefault && (!t.valid || t.value < 2 || t.value > 10)) bad.push(isAr ? 'عدد الشرائح المستهدف (عدد صحيح 2–10، أو اتركه فارغًا للافتراضي 5)' : 'target slide count (integer 2-10, or blank for default 5)');
+    if (!mw.usedDefault && (!mw.valid || mw.value < 1)) bad.push(isAr ? 'أقصى كلمات للشريحة (عدد صحيح 1 أو أكثر، أو اتركه فارغًا للافتراضي 40)' : 'max words per slide (integer >= 1, or blank for default 40)');
+    if (bad.length) {
+      return {
+        metrics: [
+          { label: isAr ? 'عدد الشرائح المنشأة' : 'Total Slides Created', val: na },
+          { label: isAr ? 'متوسط الكلمات لكل شريحة' : 'Avg Words per Slide', val: na },
+          { label: isAr ? 'استغلال سعة الكلمات القصوى' : 'Word-Capacity Utilization', val: na }
+        ],
+        breakdown: [{ label: isAr ? 'مدخلات غير صالحة' : 'Invalid inputs', val: bad.join(isAr ? '، ' : '; ') }],
+        alert: { type: 'danger', title: isAr ? 'لا يمكن التقسيم — راجع المدخلات' : 'Cannot split — check inputs',
+          text: (isAr ? 'قيم غير صالحة: ' : 'Invalid: ') + bad.join(isAr ? '، ' : '; ') + (isAr ? '. الصفر أو السالب ليس قيمة افتراضية.' : '. Zero/negative is not treated as the default.') }
+      };
+    }
+    var targetSlides = t.value, maxWords = mw.value;
+    var defaultsNote = (t.usedDefault || mw.usedDefault)
+      ? (isAr ? 'استُخدمت القيم الافتراضية المعلنة للحقول الفارغة (' + targetSlides + ' شرائح، ' + maxWords + ' كلمة كحد أقصى). ' : 'Labelled defaults used for blank fields (' + targetSlides + ' slides, max ' + maxWords + ' words). ') : '';
     var text = String(inp.raw_article_text || '').trim();
     var usedSample = !text;
     if (!text) text = isAr ? 'التجارة الإلكترونية في الشرق الأوسط تشهد نمواً متسارعاً. اختر منتجاً يحل مشكلة حقيقية وله هامش ربح جيد. ركز على صفحات هبوط سريعة ومتجاوبة مع الهواتف. فعّل تأكيد طلبات الدفع عند الاستلام عبر واتساب لتخفيض المرتجعات. اعتمد عروض شحن مجاني مربوطة بعتبة سلة محددة لرفع متوسط قيمة الطلب. احفظ المنشور وطبقه في متجرك اليوم.' : 'E-commerce in MENA is growing fast. Pick a product that solves a real problem with a healthy margin. Build fast mobile landing pages. Confirm cash-on-delivery orders on WhatsApp to cut returns. Use free-shipping thresholds to raise average order value. Save this post and apply it in your store today.';
-    var targetSlides = Math.max(2, Math.min(10, Math.round(pos(inp.target_slide_count, 5))));
-    var maxWords = Math.max(5, Math.round(pos(inp.max_words_per_slide, 40)));
     var words = text.split(/\s+/).filter(function (w) { return w.length > 0; });
-    var chunk = Math.max(1, Math.min(maxWords, Math.ceil(words.length / targetSlides)));
-    var slides = [];
-    for (var i = 0; i < words.length; i += chunk) slides.push(words.slice(i, i + chunk).join(' '));
-    if (!slides.length) slides = [text];
+    // Exactly the target count unless the per-slide cap forces more slides
+    // or there are fewer words than slides; sizes differ by at most one word.
+    var slideCount = Math.max(Math.ceil(words.length / maxWords), Math.min(targetSlides, words.length));
+    var baseSize = Math.floor(words.length / slideCount), extra = words.length % slideCount;
+    var slides = [], idx = 0;
+    for (var i = 0; i < slideCount; i++) {
+      var size = baseSize + (i < extra ? 1 : 0);
+      slides.push(words.slice(idx, idx + size).join(' ')); idx += size;
+    }
     var avg = words.length / slides.length;
     var capacity = slides.length * maxWords;
     var utilization = capacity > 0 ? (words.length / capacity) * 100 : 0;
-    var readability = avg <= maxWords * 0.6 ? (isAr ? 'ممتاز ومريح للعين' : 'Optimal') : (avg <= maxWords ? (isAr ? 'جيد' : 'Good') : (isAr ? 'مزدحم' : 'Crowded'));
-    function slideLabel(idx) {
-      var role = idx === 0 ? (isAr ? 'الخطاف (Hook)' : 'Hook') : (idx === slides.length - 1 ? (isAr ? 'الدعوة لاتخاذ إجراء (CTA)' : 'CTA') : (isAr ? 'قيمة ومعلومة' : 'Value Point'));
-      return (isAr ? 'شريحة ' : 'Slide ') + (idx + 1) + ': ' + role + ' (' + slides[idx].split(/\s+/).length + (isAr ? ' كلمة)' : ' words)');
+    var readability = avg <= maxWords * 0.6 ? (isAr ? 'ممتاز ومريح للعين' : 'Optimal') : (isAr ? 'ضمن الحد الأقصى' : 'Within cap');
+    var readSec = Math.max(1, Math.round(words.length / 200 * 60));
+    function slideLabel(n) {
+      var role = slides.length === 1 ? (isAr ? 'شريحة وحيدة — لا خطاف ولا دعوة منفصلة' : 'Single slide — no separate Hook/CTA')
+        : n === 0 ? (isAr ? 'الخطاف (Hook)' : 'Hook')
+        : n === slides.length - 1 ? (isAr ? 'الدعوة لاتخاذ إجراء (CTA)' : 'CTA')
+        : (isAr ? 'قيمة ومعلومة' : 'Value Point');
+      return (isAr ? 'شريحة ' : 'Slide ') + (n + 1) + ': ' + role + ' (' + slides[n].split(/\s+/).length + (isAr ? ' كلمة)' : ' words)');
     }
-    // Show ALL slides within the 4 breakdown rows: hook, middle slides joined
-    // with numbering, CTA, and a summary row (nothing silently truncated).
     var breakdown = [{ label: slideLabel(0), val: slides[0] }];
     if (slides.length > 2) {
       var middle = [];
@@ -73,18 +104,23 @@
       breakdown.push({ label: isAr ? 'الشرائح الوسطى (' + middle.length + ')' : 'Middle Slides (' + middle.length + ')', val: middle.join('  ') });
     }
     if (slides.length > 1) breakdown.push({ label: slideLabel(slides.length - 1), val: slides[slides.length - 1] });
-    breakdown.push({ label: isAr ? 'ملخص التقسيم' : 'Split Summary', val: (usedSample ? (isAr ? 'تنبيه: لم تُدخل نصًا، فتم استخدام نص تجريبي بديل. ' : 'Note: no text entered — substituted sample text was used. ') : '') + (isAr ? 'كل الشرائح معروضة أعلاه (' + slides.length + ' شريحة، بحد أقصى ' + maxWords + ' كلمة للشريحة).' : 'All ' + slides.length + ' slides are shown above (max ' + maxWords + ' words per slide).') });
+    var warn = '';
+    if (slides.length > targetSlides) warn = isAr ? 'تجاوز العدد المستهدف (' + targetSlides + ') لأن حد ' + maxWords + ' كلمة للشريحة يفرض شرائح أكثر؛ اختصر النص أو ارفع الحد. ' : 'Exceeds the target (' + targetSlides + ') because the ' + maxWords + '-word cap forces more slides; shorten the text or raise the cap. ';
+    else if (slides.length < targetSlides) warn = isAr ? 'شرائح أقل من المستهدف (' + targetSlides + ') لأن النص فيه ' + words.length + ' كلمة فقط. ' : 'Fewer slides than the target (' + targetSlides + ') because the text has only ' + words.length + ' words. ';
+    if (slides.length < 3) warn += isAr ? 'النص قصير جدًا لبنية خطاف/قيمة/دعوة كاملة. ' : 'Too short for a full Hook/Value/CTA structure. ';
+    breakdown.push({ label: isAr ? 'ملخص التقسيم' : 'Split Summary', val: defaultsNote + (usedSample ? (isAr ? 'تنبيه: لم تُدخل نصًا، فهذا نص تجريبي بديل وليس محتواك. ' : 'Note: no text entered — this is substituted sample text, not your content. ') : '') + warn + (isAr ? 'كل الشرائح معروضة أعلاه (' + slides.length + ' شريحة، بحد أقصى ' + maxWords + ' كلمة للشريحة، زمن قراءة تقديري ' + readSec + ' ثانية بمعدل 200 كلمة/دقيقة).' : 'All ' + slides.length + ' slides are shown above (max ' + maxWords + ' words per slide, ~' + readSec + 's reading time at 200 wpm).') });
+    var problem = usedSample || !!warn;
     return {
       metrics: [
-        { label: isAr ? 'عدد الشرائح المنشأة' : 'Total Slides Created', val: slides.length + ' slides' },
-        { label: isAr ? 'متوسط الكلمات لكل شريحة' : 'Avg Words per Slide', val: Math.round(avg) + ' words · ' + readability },
-        { label: isAr ? 'استغلال سعة الكلمات القصوى' : 'Word-Capacity Utilization', val: utilization.toFixed(0) + '% of ' + fmt(capacity) + ' words (' + maxWords + '/slide)' }
+        { label: isAr ? 'عدد الشرائح المنشأة' : 'Total Slides Created', val: slides.length + (isAr ? ' شريحة' : ' slides') },
+        { label: isAr ? 'متوسط الكلمات لكل شريحة' : 'Avg Words per Slide', val: avg.toFixed(1) + (isAr ? ' كلمة · ' : ' words · ') + readability },
+        { label: isAr ? 'استغلال سعة الكلمات القصوى' : 'Word-Capacity Utilization', val: utilization.toFixed(0) + '% ' + (isAr ? 'من ' : 'of ') + fmt(capacity) + (isAr ? ' كلمة (' : ' words (') + maxWords + (isAr ? '/شريحة)' : '/slide)') }
       ],
       breakdown: breakdown,
       alert: {
-        type: 'success',
-        title: isAr ? 'كاروسيل جاهز للنشر' : 'Carousel Ready to Publish',
-        text: isAr ? ((usedSample ? 'نص تجريبي بديل — أدخل نصك ليحل محله. ' : '') + 'تم تقسيم ' + words.length + ' كلمة على ' + slides.length + ' شريحة بحد أقصى ' + maxWords + ' كلمة للشريحة.') : ((usedSample ? 'Sample text substituted — enter your own text to replace it. ' : '') + 'Split ' + words.length + ' words into ' + slides.length + ' slides capped at ' + maxWords + ' words each.')
+        type: problem ? 'warning' : 'success',
+        title: usedSample ? (isAr ? 'معاينة بنص تجريبي — أدخل نصك' : 'Sample-text preview — enter your text') : (warn ? (isAr ? 'تم التقسيم مع ملاحظة' : 'Split with a caveat') : (isAr ? 'كاروسيل جاهز للمراجعة' : 'Carousel Ready to Review')),
+        text: defaultsNote + (usedSample ? (isAr ? 'نص تجريبي بديل، ليس جاهزًا للنشر كمحتواك. ' : 'Substituted sample text — not ready to publish as your content. ') : '') + warn + (isAr ? ('تم تقسيم ' + words.length + ' كلمة على ' + slides.length + ' شريحة بحد أقصى ' + maxWords + ' كلمة للشريحة.') : ('Split ' + words.length + ' words into ' + slides.length + ' slides capped at ' + maxWords + ' words each.'))
       }
     };
   }
@@ -123,6 +159,15 @@
       }
     }
 
+    // Clear stale rows from a previous, longer breakdown
+    var rowCount = res.breakdown ? res.breakdown.length : 0;
+    for (var c = rowCount; c < 8; c++) {
+      var cLbl = document.getElementById('table-lbl-' + c);
+      var cVal = document.getElementById('table-val-' + c);
+      if (cLbl) cLbl.textContent = '';
+      if (cVal) cVal.textContent = '';
+    }
+
     // Update alert recommendation banner
     var alertBox = document.getElementById('alert-banner');
     var alertTitle = document.getElementById('alert-banner-title');
@@ -141,7 +186,7 @@
     var res = calculateApp(inputs, lang);
     var isAr = (lang === 'ar');
 
-    var text = (isAr ? '=== تقرير ' : '=== Report: ') + 'أداة تقطيع النصوص الطويلة إلى شرائح كاروسيل متناسقة للينكد إن وإنستجرام' + ' (' + APP_ID + ') ===\n\n';
+    var text = (isAr ? '=== تقرير ' : '=== Report: ') + (isAr ? 'أداة تقطيع النصوص الطويلة إلى شرائح كاروسيل متناسقة للينكد إن وإنستجرام' : 'Carousel Slide Text Splitter & Formatter') + ' (' + APP_ID + ') ===\n\n';
     text += (isAr ? '[المدخلات]:\n' : '[Inputs]:\n');
     for (var k in inputs) {
       text += '  • ' + k + ': ' + inputs[k] + '\n';
@@ -175,14 +220,14 @@
       btnReset.addEventListener('click', function () {
         setInputs(defaultValues);
         updateUI();
-        if (window.DMApp) window.DMApp.showToast(window.DMApp.getLanguage() === 'ar' ? 'تمت استعادة القيم الافتراضية' : 'Restored default values');
+        if (window.DMApp && window.DMApp.showToast) window.DMApp.showToast((window.DMApp.getLanguage && window.DMApp.getLanguage() === 'ar') ? 'تمت استعادة القيم الافتراضية' : 'Restored default values');
       });
     }
 
     var btnSave = document.getElementById('btn-save-state');
     if (btnSave) {
       btnSave.addEventListener('click', function () {
-        if (window.DMApp) window.DMApp.saveAppState(APP_ID, getInputs());
+        if (window.DMApp && window.DMApp.saveAppState) window.DMApp.saveAppState(APP_ID, getInputs()); else { try { localStorage.setItem(APP_ID, JSON.stringify(getInputs())); } catch (e) {} }
       });
     }
 
@@ -190,15 +235,15 @@
     if (btnCopy) {
       btnCopy.addEventListener('click', function () {
         var report = generateReportText();
-        if (window.DMApp) window.DMApp.copyToClipboard(report);
+        if (window.DMApp && window.DMApp.copyToClipboard) window.DMApp.copyToClipboard(report); else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(report);
       });
     }
 
     // Try loading saved state if available
-    if (window.DMApp) {
-      var saved = window.DMApp.loadAppState(APP_ID);
-      if (saved) setInputs(saved);
-    }
+    var saved = null;
+    if (window.DMApp && window.DMApp.loadAppState) saved = window.DMApp.loadAppState(APP_ID);
+    if (!saved) { try { saved = JSON.parse(localStorage.getItem(APP_ID) || 'null'); } catch (e) { saved = null; } }
+    if (saved) setInputs(saved);
 
     // Hook language switcher
     window.onAppLanguageChange = function (newLang) {

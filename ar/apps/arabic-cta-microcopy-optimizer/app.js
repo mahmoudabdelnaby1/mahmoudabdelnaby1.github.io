@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
+        var rawNum = String(el.value).trim(); inputs[el.id] = rawNum === '' ? NaN : parseFloat(rawNum.replace(/[^0-9.\-]/g, ''));
       } else {
         inputs[el.id] = el.value;
       }
@@ -35,10 +35,10 @@
 
   // Specific Application Calculation Engine
 
+
   function calculateApp(inp, lang) {
-    var rawCta = (inp.current_button_text || '').trim() || 'شراء الآن';
-    var action = inp.conversion_action || 'ecommerce_checkout';
-    var hesitation = inp.buyer_hesitation || 'upfront_payment';
+    var rawCta = (inp.current_button_text || '').trim();
+    var action = inp.conversion_action, hesitation = inp.buyer_hesitation;
     var isAr = (lang === 'ar');
 
     var byAction = {
@@ -47,39 +47,67 @@
       booking_consultation: ['احجز استشارتك المجانية 📅', 'اختر موعدك المناسب الآن 🗓️', 'تحدث مع خبير اليوم 💬', 'احجز جلستك الأولى ←'],
       whatsapp_direct: ['راسلنا واتساب الآن 💬', 'اطلب عبر واتساب في دقيقة ⚡', 'اسألنا على واتساب مباشرة 📱', 'ابدأ المحادثة الآن ←']
     };
+    // Friction subtext is action-aware: cash-on-delivery only makes sense for checkout.
     var frictionFix = {
-      upfront_payment: { ar: 'الدفع عند الاستلام متاح — بدون دفع مقدم', en: 'Cash on delivery available — no upfront payment', lift: '+28% to +40%' },
-      long_commitment: { ar: 'بدون التزام طويل — إلغاء في أي وقت', en: 'No long commitment — cancel anytime', lift: '+18% to +30%' },
-      need_speed: { ar: 'يستغرق أقل من دقيقة واحدة فقط', en: 'Takes less than one minute', lift: '+22% to +35%' }
+      upfront_payment: {
+        ecommerce_checkout: { ar: 'الدفع عند الاستلام متاح — بدون دفع مقدم', en: 'Cash on delivery available — no upfront payment' },
+        lead_magnet: { ar: 'مجاني بالكامل — بدون بطاقة ائتمان', en: 'Completely free — no credit card required' },
+        booking_consultation: { ar: 'الحجز بدون دفع مقدم', en: 'Book with no upfront payment' },
+        whatsapp_direct: { ar: 'اسأل أولاً — الدفع بعد تأكيد الطلب', en: 'Ask first — pay only after confirming your order' },
+        lift: '+28% to +40%' },
+      long_commitment: {
+        ecommerce_checkout: { ar: 'إرجاع سهل — بدون التزام', en: 'Easy returns — no commitment' },
+        lead_magnet: { ar: 'بدون اشتراك أو التزام — إلغاء الاشتراك في أي وقت', en: 'No subscription or commitment — unsubscribe anytime' },
+        booking_consultation: { ar: 'بدون التزام طويل — إلغاء أو تأجيل في أي وقت', en: 'No long commitment — cancel or reschedule anytime' },
+        whatsapp_direct: { ar: 'بدون أي التزام — اسأل وخذ وقتك', en: 'No commitment — ask and take your time' },
+        lift: '+18% to +30%' },
+      need_speed: {
+        ecommerce_checkout: { ar: 'إتمام الطلب يستغرق أقل من دقيقة', en: 'Checkout takes less than one minute' },
+        lead_magnet: { ar: 'يصلك الدليل في أقل من دقيقة', en: 'Get the guide in less than one minute' },
+        booking_consultation: { ar: 'اختيار الموعد يستغرق أقل من دقيقة', en: 'Picking a time takes less than one minute' },
+        whatsapp_direct: { ar: 'رد سريع — المحادثة تبدأ في دقيقة', en: 'Fast reply — chat starts within a minute' },
+        lift: '+22% to +35%' }
     };
-    var suggestions = byAction[action] || byAction.ecommerce_checkout;
-    var fix = frictionFix[hesitation] || frictionFix.upfront_payment;
+    var valid = !!byAction[action] && !!frictionFix[hesitation];
+    var suggestions = valid ? byAction[action] : [];
+    var fix = valid ? frictionFix[hesitation][action] : null;
+    var lift = valid ? frictionFix[hesitation].lift : 'N/A';
 
-    var generic = /^(شراء الآن|اشتري الآن|إرسال|تسجيل|submit|buy now|send|register)$/i.test(rawCta);
-    var hasBenefit = /(مجان|خصم|شحن|استلام|سريع|اليوم|free|discount|fast)/i.test(rawCta);
-    var score = 40 + (rawCta.length >= 8 ? 15 : 0) + (hasBenefit ? 30 : 0) - (generic ? 20 : 0);
-    score = Math.max(5, Math.min(95, score));
-    var verdict = score >= 70 ? (isAr ? 'زر قوي مدعوم بفائدة واضحة' : 'Strong benefit-led CTA')
-      : score >= 45 ? (isAr ? 'زر مقبول لكنه يحتاج فائدة أوضح' : 'Acceptable, needs a clearer benefit')
-      : (isAr ? 'زر عام ضعيف يحتاج إعادة صياغة' : 'Generic and weak — rewrite recommended');
+    var score = null, verdict;
+    if (!rawCta) {
+      verdict = isAr ? 'لا يوجد نص زر حالي لتقييمه — أدخل نص الزر الحالي' : 'No current button text entered — nothing to assess';
+    } else {
+      var generic = /^(شراء الآن|اشتري الآن|اشترِ الآن|اشتر الآن|اطلب الآن|إرسال|ارسال|تسجيل|اضغط هنا|submit|buy now|order now|send|register|click here)$/i.test(rawCta);
+      var hasBenefit = /(مجان|خصم|شحن|استلام|سريع|اليوم|وفّر|وفر|free|discount|fast|save)/i.test(rawCta);
+      score = Math.max(5, Math.min(95, 40 + (rawCta.length >= 8 ? 15 : 0) + (hasBenefit ? 30 : 0) - (generic ? 20 : 0)));
+      verdict = score >= 70 ? (isAr ? 'زر قوي مدعوم بفائدة واضحة' : 'Strong benefit-led CTA')
+        : score >= 45 ? (isAr ? 'زر مقبول لكنه يحتاج فائدة أوضح' : 'Acceptable, needs a clearer benefit')
+        : (isAr ? 'زر عام ضعيف يحتاج إعادة صياغة' : 'Generic and weak — rewrite recommended');
+    }
 
     var breakdown = suggestions.map(function(sug, idx) {
       return { label: (isAr ? 'صيغة بديلة محسنة ' : 'Optimized Alternative ') + (idx + 1), val: sug };
     });
-    breakdown.push({ label: isAr ? 'نص إزالة التردد أسفل الزر' : 'Friction-Removing Subtext', val: isAr ? fix.ar : fix.en });
-    breakdown.push({ label: isAr ? 'تقييم الزر الحالي' : 'Current Button Assessment', val: '"' + rawCta + '" — ' + score + '/100 · ' + verdict });
+    breakdown.push({ label: isAr ? 'نص إزالة التردد أسفل الزر' : 'Friction-Removing Subtext', val: fix ? (isAr ? fix.ar : fix.en) : 'N/A' });
+    breakdown.push({ label: isAr ? 'تقييم الزر الحالي' : 'Current Button Assessment', val: rawCta ? '"' + rawCta + '" — ' + score + '/100 · ' + verdict : verdict });
 
+    var caution = isAr ? ' تنبيه: لا تستخدم وعداً لا تقدمه فعلاً (شحن مجاني، دفع عند الاستلام، خصم، استشارة مجانية) — احذفه من الصيغة إن لم يكن متاحاً.' : ' Caution: never use a promise you do not actually offer (free shipping, cash on delivery, a discount, a free consultation) — remove it from the variant if it is not available.';
+    var alertText = !valid
+      ? (isAr ? 'لا يمكن توليد صياغات: نوع الإجراء أو سبب التردد غير معروف. اختر قيماً من القوائم.' : 'Impossible to generate variants: unknown action type or hesitation. Pick values from the lists.')
+      : (rawCta
+        ? (isAr ? 'زرك الحالي "' + rawCta + '" درجته ' + score + '/100. ' : 'Your current button "' + rawCta + '" scores ' + score + '/100. ') + (isAr ? fix.ar + '.' : fix.en + '.') + caution
+        : (isAr ? 'لم تُدخل نص الزر الحالي، لذا درجته غير قابلة للحساب (N/A) ولم يُستبدل بنص افتراضي. الصياغات البديلة جاهزة بالأسفل.' : 'No current button text was entered, so its score is N/A and no default text was substituted. Alternatives are ready below.') + caution);
     return {
       metrics: [
-        { label: isAr ? 'نسبة النقر المتوقعة للبدائل' : 'Projected CTA Click Lift', val: fix.lift },
-        { label: isAr ? 'عدد الصياغات المقترحة' : 'Optimized Microcopy Variants', val: suggestions.length + ' variants' },
-        { label: isAr ? 'درجة الزر الحالي' : 'Current CTA Score', val: score + ' / 100' }
+        { label: isAr ? 'نطاق تحسّن استرشادي غير موثّق — اختبره فعلياً' : 'Illustrative Lift Range (unverified — A/B test it)', val: lift },
+        { label: isAr ? 'عدد الصياغات المقترحة' : 'Optimized Microcopy Variants', val: suggestions.length + (isAr ? ' صياغات' : ' variants') },
+        { label: isAr ? 'درجة الزر الحالي' : 'Current CTA Score', val: score === null ? 'N/A' : score + ' / 100' }
       ],
       breakdown: breakdown,
       alert: {
-        type: score >= 70 ? 'success' : 'warning',
-        title: isAr ? 'أزرار إجراء مدعومة بالقيمة والمكافأة' : 'Value-Driven CTA Copy Ready',
-        text: (isAr ? 'زرك الحالي "' + rawCta + '" درجته ' + score + '/100. ' : 'Your current button "' + rawCta + '" scores ' + score + '/100. ') + (isAr ? fix.ar + '.' : fix.en + '.')
+        type: !valid ? 'danger' : (score !== null && score >= 70 ? 'success' : 'warning'),
+        title: !valid ? (isAr ? 'اختيارات غير صالحة — لا توجد صياغات' : 'Invalid selections — no variants') : (isAr ? 'أزرار إجراء مدعومة بالقيمة والمكافأة' : 'Value-Driven CTA Copy Ready'),
+        text: alertText
       }
     };
   }
@@ -104,6 +132,7 @@
       }
     }
 
+    for (var cm = (res.metrics ? res.metrics.length : 0); cm < 8; cm++) { var cv = document.getElementById('val-metric-' + cm); var cl = document.getElementById('lbl-metric-' + cm); if (cv) cv.textContent = ''; if (cl) cl.textContent = ''; }
     // Update table breakdown rows
     if (res.breakdown) {
       for (var b = 0; b < res.breakdown.length; b++) {
@@ -118,6 +147,7 @@
       }
     }
 
+    for (var cb = (res.breakdown ? res.breakdown.length : 0); cb < 12; cb++) { var bl = document.getElementById('table-lbl-' + cb); var bv = document.getElementById('table-val-' + cb); if (bl) bl.textContent = ''; if (bv) bv.textContent = ''; }
     // Update alert recommendation banner
     var alertBox = document.getElementById('alert-banner');
     var alertTitle = document.getElementById('alert-banner-title');
@@ -139,7 +169,7 @@
     var text = (isAr ? '=== تقرير ' : '=== Report: ') + 'محسن عبارات الدعوة لاتخاذ إجراء CTA الأكثر جذباً للمستهلك العربي' + ' (' + APP_ID + ') ===\n\n';
     text += (isAr ? '[المدخلات]:\n' : '[Inputs]:\n');
     for (var k in inputs) {
-      text += '  • ' + k + ': ' + inputs[k] + '\n';
+      text += '  • ' + k + ': ' + ((typeof inputs[k] === 'number' && !isFinite(inputs[k])) ? (isAr ? '(فارغ/غير صالح)' : '(empty/invalid)') : inputs[k]) + '\n';
     }
     text += '\n' + (isAr ? '[النتائج الرئيسية]:\n' : '[Key Results]:\n');
     if (res.breakdown) {

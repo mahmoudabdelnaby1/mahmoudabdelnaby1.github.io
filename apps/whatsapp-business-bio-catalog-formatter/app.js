@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
+        inputs[el.id] = String(el.value).trim() === '' ? NaN : parseFloat(String(el.value).replace(/[^0-9.\-]/g, ''));
       } else {
         inputs[el.id] = el.value;
       }
@@ -48,7 +48,7 @@
     var formatted = lines.map(function(line, idx) {
       return idx === 0 ? '*' + line.replace(/\*/g, '') + '*' : '• ' + line;
     }).join('\n');
-    if (!formatted) formatted = isAr ? '*اكتب وصف نشاطك هنا*' : '*Write your business description here*';
+    var isEmpty = !formatted;
     var len = formatted.length;
     var remaining = f.limit - len;
     var over = remaining < 0;
@@ -57,7 +57,7 @@
       metrics: [
         { label: isAr ? ('طول النص (أقصى حد ' + f.limit + ')') : ('Text Length (Max ' + f.limit + ')'), val: len + ' / ' + f.limit },
         { label: isAr ? 'الحروف المتبقية' : 'Remaining Characters', val: remaining.toString() },
-        { label: isAr ? 'حالة التوافق مع واتساب' : 'WhatsApp Field Status', val: over ? (isAr ? 'يتجاوز الحد — استخدم النسخة المختصرة' : 'Over limit — use the trimmed version') : (isAr ? 'متوافق وجاهز للصق' : 'Compliant and ready to paste') }
+        { label: isAr ? 'حالة التوافق مع واتساب' : 'WhatsApp Field Status', val: isEmpty ? (isAr ? 'فارغ — اكتب النص أولًا' : 'Empty — write text first') : (over ? (isAr ? 'يتجاوز الحد — استخدم النسخة المختصرة' : 'Over limit — use the trimmed version') : (isAr ? 'متوافق وجاهز للصق' : 'Compliant and ready to paste')) }
       ],
       breakdown: [
         { label: isAr ? 'الحقل المختار وحده الأقصى' : 'Selected Field & Limit', val: (isAr ? f.ar : f.en) + ' · ' + f.limit },
@@ -93,8 +93,26 @@
       }
     }
 
-    // Update table breakdown rows
+    // Update table breakdown rows (dynamic: create missing rows)
     if (res.breakdown) {
+      var firstLbl = document.getElementById('table-lbl-0');
+      if (firstLbl && firstLbl.parentNode) {
+        var tbody = (firstLbl.closest ? firstLbl.closest('tbody') : null) || (firstLbl.parentNode && firstLbl.parentNode.parentNode);
+        for (var r = 0; r < res.breakdown.length; r++) {
+          if (!document.getElementById('table-lbl-' + r)) {
+            var tr = document.createElement('tr');
+            tr.innerHTML = '<td style="font-weight:600;" id="table-lbl-' + r + '"></td><td style="text-align:end;font-weight:700;" id="table-val-' + r + '">--</td>';
+            tbody.appendChild(tr);
+          }
+        }
+        for (var r2 = res.breakdown.length; document.getElementById('table-lbl-' + r2); r2++) {
+          var row = document.getElementById('table-lbl-' + r2).parentNode;
+          row.style.display = 'none';
+        }
+        for (var r3 = 0; r3 < res.breakdown.length; r3++) {
+          document.getElementById('table-lbl-' + r3).parentNode.style.display = '';
+        }
+      }
       for (var b = 0; b < res.breakdown.length; b++) {
         var tLbl = document.getElementById('table-lbl-' + b);
         var tVal = document.getElementById('table-val-' + b);

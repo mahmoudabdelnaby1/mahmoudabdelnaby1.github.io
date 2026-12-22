@@ -8,7 +8,7 @@
   <link rel="alternate" hreflang="en" href="https://mahmoudabdelnaby1.github.io/apps/core-web-vitals-resource-budget-planner/">
   <link rel="alternate" hreflang="ar" href="https://mahmoudabdelnaby1.github.io/ar/apps/core-web-vitals-resource-budget-planner/">
   <link rel="alternate" hreflang="x-default" href="https://mahmoudabdelnaby1.github.io/apps/core-web-vitals-resource-budget-planner/">
-  <meta name="description" content="قدّر ميزانية أحجام HTML وCSS وJavaScript والخطوط والصور ضمن تخطيط أداء صفحات الهاتف." data-en="Calculate exact byte budgets for HTML, CSS, JavaScript, fonts, and images to guarantee sub-2.5 second LCP load times on MENA mobile connections." data-ar="قدّر ميزانية أحجام HTML وCSS وJavaScript والخطوط والصور ضمن تخطيط أداء صفحات الهاتف.">
+  <meta name="description" content="قدّر ميزانية أحجام HTML وCSS وJavaScript والخطوط والصور ضمن تخطيط أداء صفحات الهاتف." data-en="Estimate byte budgets for HTML, CSS, JavaScript, fonts, and images against a target load time on MENA mobile connections." data-ar="قدّر ميزانية أحجام HTML وCSS وJavaScript والخطوط والصور ضمن تخطيط أداء صفحات الهاتف.">
   <link rel="stylesheet" href="/apps/shared/shared.css?v=20261030-natural-search-v1">
 </head>
 <body>
@@ -28,7 +28,7 @@
     <div class="app-header">
       <div class="app-meta-badge" data-en="SEO & Technical Optimization" data-ar="SEO & Technical Optimization">SEO &amp; Technical Optimization</div>
       <h1 class="app-title" data-en="Core Web Vitals Budget & Resource Weight Planner" data-ar="مخطط ميزانية سرعة الموقع وحجم الأصول لمعايير تجربة الصفحة في الشرق الأوسط">مخطط ميزانية سرعة الموقع وحجم الأصول لمعايير تجربة الصفحة في الشرق الأوسط</h1>
-      <p class="app-promise" data-en="Calculate exact byte budgets for HTML, CSS, JavaScript, fonts, and images to guarantee sub-2.5 second LCP load times on MENA mobile connections." data-ar="قدّر ميزانية أحجام HTML وCSS وJavaScript والخطوط والصور ضمن تخطيط أداء صفحات الهاتف.">قدّر ميزانية أحجام HTML وCSS وJavaScript والخطوط والصور ضمن تخطيط أداء صفحات الهاتف.</p>
+      <p class="app-promise" data-en="Estimate byte budgets for HTML, CSS, JavaScript, fonts, and images against a target load time on MENA mobile connections." data-ar="قدّر ميزانية أحجام HTML وCSS وJavaScript والخطوط والصور ضمن تخطيط أداء صفحات الهاتف.">قدّر ميزانية أحجام HTML وCSS وJavaScript والخطوط والصور ضمن تخطيط أداء صفحات الهاتف.</p>
     </div>
 
     <!-- Workspace Grid -->
@@ -48,7 +48,7 @@
             <label class="form-label" for="target_load_time_seconds">
               <span data-en="Target LCP Time (e.g. 2.0s)" data-ar="زمن التحميل المستهدف (ثواني)">زمن التحميل المستهدف (ثواني)</span><span class="required">*</span>
             </label>
-            <input type="number" id="target_load_time_seconds" class="form-control" value="" step="1">
+            <input type="number" id="target_load_time_seconds" class="form-control" value="" step="0.1" min="0">
           </div>
           <div class="form-group">
             <label class="form-label" for="network_profile">
@@ -97,7 +97,7 @@
             <span class="metric-value" id="val-metric-1">--</span>
           </div>
           <div class="metric-card">
-            <span class="metric-label" id="lbl-metric-2">Estimated LCP and INP Performance Score</span>
+            <span class="metric-label" id="lbl-metric-2">Estimated LCP and INP Performance</span>
             <span class="metric-value" id="val-metric-2">--</span>
           </div>
         </div>
@@ -128,12 +128,16 @@
                 <td style="text-align:end;font-weight:700;" id="table-val-1">--</td>
               </tr>
               <tr>
-                <td style="font-weight:600;" id="table-lbl-2">Estimated LCP and INP Performance Score</td>
+                <td style="font-weight:600;" id="table-lbl-2">Estimated LCP and INP Performance</td>
                 <td style="text-align:end;font-weight:700;" id="table-val-2">--</td>
               </tr>
               <tr>
                 <td style="font-weight:600;" id="table-lbl-3">Actionable Optimization Checklist (WebP/AVIF, Font Subsetting, Lazy Loading)</td>
                 <td style="text-align:end;font-weight:700;" id="table-val-3">--</td>
+              </tr>
+              <tr>
+                <td style="font-weight:600;" id="table-lbl-4">Headroom Before Missing Target</td>
+                <td style="text-align:end;font-weight:700;" id="table-val-4">--</td>
               </tr>
             </tbody>
           </table>

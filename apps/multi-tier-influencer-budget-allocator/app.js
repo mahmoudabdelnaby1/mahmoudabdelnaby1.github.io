@@ -38,7 +38,7 @@
 
   function calculateApp(inp, lang) {
     var num=function(v,d){var n=parseFloat(String(v==null?'':v).replace(/,/g,'').replace(/[^0-9.\-]/g,''));return isFinite(n)?n:d;}; var isAr=(lang==='ar');
-    var budget=Math.max(100,num(inp.total_budget,50000)), obj=inp.primary_objective||'conversions', country=inp.target_country||'saudi_arabia';
+    var budget=Math.max(0,num(inp.total_budget,50000)), obj=inp.primary_objective||'conversions', country=inp.target_country||'saudi_arabia';
     var splits={awareness:[10,25,30,35],conversions:[25,50,20,5],ugc:[45,40,15,0]}, split=splits[obj]||splits.conversions;
     var markets={saudi_arabia:{curr:'SAR',fee:[800,3500,12000,40000],reach:1},uae:{curr:'AED',fee:[700,3000,10000,35000],reach:0.85},egypt:{curr:'EGP',fee:[2500,10000,35000,120000],reach:1.6}};
     var m=markets[country]||markets.saudi_arabia;

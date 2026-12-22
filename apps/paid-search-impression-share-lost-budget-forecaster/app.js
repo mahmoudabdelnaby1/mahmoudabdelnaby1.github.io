@@ -39,23 +39,23 @@
   function calculateApp(inp, lang) {
     var num=function(v,d){var n=parseFloat(String(v==null?'':v).replace(/,/g,'').replace(/[^0-9.\-]/g,''));return isFinite(n)?n:d;}; var isAr=(lang==='ar');
     var impressions=Math.max(0,num(inp.current_impressions,42000));
-    var share=Math.min(95,Math.max(1,num(inp.impression_share_pct,42)));
+    var share=Math.min(100,Math.max(0,num(inp.impression_share_pct,42)));
     var lostB=Math.min(95,Math.max(0,num(inp.lost_is_budget_pct,38))), lostR=Math.min(95,Math.max(0,num(inp.lost_is_rank_pct,20)));
-    var cpc=Math.max(0,num(inp.average_cpc,4)), totalMarket=impressions/(share/100);
-    var lostBImpr=totalMarket*lostB/100, lostRImpr=totalMarket*lostR/100, ctr=0.05;
-    var extraClicks=lostBImpr*ctr, extraBudget=extraClicks*cpc;
-    var to80=Math.max(0,totalMarket*0.8-impressions)*ctr*cpc;
+    var cpc=Math.max(0,num(inp.average_cpc,4)), totalMarket=share>0?impressions/(share/100):null;
+    var lostBImpr=totalMarket==null?null:totalMarket*lostB/100, lostRImpr=totalMarket==null?null:totalMarket*lostR/100, ctr=0.05;
+    var extraClicks=lostBImpr==null?null:lostBImpr*ctr, extraBudget=extraClicks==null?null:extraClicks*cpc;
+    var to80=totalMarket==null?null:Math.max(0,totalMarket*0.8-impressions)*ctr*cpc;
     var priority=lostB>=lostR?(isAr?'زيادة الميزانية أولاً':'Add budget first'):(isAr?'تحسين الترتيب والجودة أولاً':'Fix rank / Quality Score first');
-    return {metrics:[{label:isAr?'مرات ظهور ضائعة بسبب الميزانية':'Impressions Lost to Budget',val:Math.round(lostBImpr).toLocaleString()},
-      {label:isAr?'إجمالي طلب السوق المتاح':'Total Available Market Impressions',val:Math.round(totalMarket).toLocaleString()},
-      {label:isAr?'ميزانية إضافية لالتقاط الضائع بالميزانية':'Extra Budget to Capture Budget-Lost Demand',val:Math.round(extraBudget).toLocaleString()}],
-    breakdown:[{label:isAr?'حصة الظهور الحالية':'Current Impression Share',val:share.toFixed(1)+'% · '+Math.round(impressions).toLocaleString()+' / '+Math.round(totalMarket).toLocaleString()},
-      {label:isAr?'ضائع بسبب الميزانية':'Lost IS (Budget)',val:lostB.toFixed(1)+'% · '+Math.round(lostBImpr).toLocaleString()+(isAr?' ظهور':' impressions')},
-      {label:isAr?'ضائع بسبب الترتيب':'Lost IS (Rank)',val:lostR.toFixed(1)+'% · '+Math.round(lostRImpr).toLocaleString()+(isAr?' ظهور':' impressions')},
-      {label:isAr?'نقرات إضافية متوقعة (افتراض CTR 5%)':'Extra Clicks at Assumed 5% CTR',val:Math.round(extraClicks).toLocaleString()+' × CPC '+cpc+' = '+Math.round(extraBudget).toLocaleString()},
-      {label:isAr?'ميزانية الوصول إلى 80% حصة ظهور':'Budget to Reach 80% Impression Share',val:Math.round(to80).toLocaleString()+' · '+priority}],
+    return {metrics:[{label:isAr?'مرات ظهور ضائعة بسبب الميزانية':'Impressions Lost to Budget',val:lostBImpr==null?'N/A':(lostBImpr==null?'N/A':Math.round(lostBImpr).toLocaleString())},
+      {label:isAr?'إجمالي طلب السوق المتاح':'Total Available Market Impressions',val:totalMarket==null?'N/A':(totalMarket==null?'N/A':Math.round(totalMarket).toLocaleString())},
+      {label:isAr?'ميزانية إضافية لالتقاط الضائع بالميزانية':'Extra Budget to Capture Budget-Lost Demand',val:extraBudget==null?'N/A':Math.round(extraBudget).toLocaleString()}],
+    breakdown:[{label:isAr?'حصة الظهور الحالية':'Current Impression Share',val:share.toFixed(1)+'% · '+Math.round(impressions).toLocaleString()+' / '+(totalMarket==null?'N/A':Math.round(totalMarket).toLocaleString())},
+      {label:isAr?'ضائع بسبب الميزانية':'Lost IS (Budget)',val:lostB.toFixed(1)+'% · '+(lostBImpr==null?'N/A':Math.round(lostBImpr).toLocaleString())+(isAr?' ظهور':' impressions')},
+      {label:isAr?'ضائع بسبب الترتيب':'Lost IS (Rank)',val:lostR.toFixed(1)+'% · '+(lostRImpr==null?'N/A':Math.round(lostRImpr).toLocaleString())+(isAr?' ظهور':' impressions')},
+      {label:isAr?'نقرات إضافية متوقعة (افتراض CTR 5%)':'Extra Clicks at Assumed 5% CTR',val:extraClicks==null?'N/A':Math.round(extraClicks).toLocaleString()+' × CPC '+cpc+' = '+Math.round(extraBudget).toLocaleString()},
+      {label:isAr?'ميزانية الوصول إلى 80% حصة ظهور':'Budget to Reach 80% Impression Share',val:(to80==null?'N/A':Math.round(to80).toLocaleString())+' · '+priority}],
     alert:{type:lostB>25?'warning':'success',title:priority,
-      text:isAr?'إذا كان الضائع بالميزانية أكبر، فالحملة مقيدة بالإنفاق وزيادة الحد اليومي تلتقط طلبًا موجودًا؛ وإذا كان الضائع بالترتيب أكبر، حسّن الجودة والعروض أولاً. تقدير النقرات يفترض CTR قدره 5%.':'If budget-lost share dominates, the campaign is spend-capped and raising caps captures existing demand; if rank-lost dominates, fix quality and bids first. Click estimates assume 5% CTR.'}};
+      text:share===0?(isAr?'حصة ظهور صفر تعني أن إجمالي السوق غير قابل للحساب من مرات الظهور الحالية.':'Zero impression share means total market cannot be derived from current impressions.'):(isAr?'إذا كان الضائع بالميزانية أكبر، فالحملة مقيدة بالإنفاق وزيادة الحد اليومي تلتقط طلبًا موجودًا؛ وإذا كان الضائع بالترتيب أكبر، حسّن الجودة والعروض أولاً. تقدير النقرات يفترض CTR قدره 5%.':'If budget-lost share dominates, the campaign is spend-capped and raising caps captures existing demand; if rank-lost dominates, fix quality and bids first. Click estimates assume 5% CTR.')}};
   }
 
   function updateUI() {

@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
+        inputs[el.id] = String(el.value).trim() === '' ? NaN : parseFloat(String(el.value).replace(/[^0-9.\-]/g, ''));
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,24 +36,26 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var phone = String(inp.merchant_phone || '').replace(/\D/g, '') || '966501234567';
+    var phone = String(inp.merchant_phone || '').replace(/\D/g, '');
+    var phoneValid = phone.length >= 8;
     var product = (inp.product_name || '').trim() || 'المنتج';
-    var price = Math.max(0, inp.price || 0);
+    var priceValid = !isNaN(inp.price) && inp.price >= 0;
+    var price = priceValid ? inp.price : 0;
     var variants = String(inp.available_variants || '').split(/[,،\/\n]+/).map(function(s) { return s.trim(); }).filter(Boolean);
     var isAr = (lang === 'ar');
     var variantLines = variants.length ? variants.map(function(v) { return '• ' + v; }).join('\n') : (isAr ? '• الخيار الأساسي' : '• Standard option');
     var orderMsg = (isAr ? 'مرحباً، أرغب في طلب:\n' : 'Hello, I would like to order:\n') +
       '📦 ' + product + '\n' +
-      (isAr ? '💰 السعر: ' : '💰 Price: ') + price.toFixed(2) + '\n' +
+      (isAr ? '💰 السعر: ' : '💰 Price: ') + (priceValid ? price.toFixed(2) : (isAr ? 'يُؤكد عند الطلب' : 'to be confirmed')) + '\n' +
       (isAr ? '🎨 الخيارات المتوفرة:\n' : '🎨 Available variants:\n') + variantLines + '\n' +
       (isAr ? 'يرجى تأكيد التوفر وطريقة الدفع والتوصيل. شكراً!' : 'Please confirm availability, payment and delivery. Thank you!');
-    var waLink = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(orderMsg);
+    var waLink = phoneValid ? 'https://wa.me/' + phone + '?text=' + encodeURIComponent(orderMsg) : (isAr ? 'غير صالح — أدخل رقم متجر صحيح' : 'Invalid — enter a valid merchant number');
     var buttonCode = '<a href="' + waLink + '" target="_blank" rel="noopener">' + (isAr ? 'اطلب عبر واتساب' : 'Order via WhatsApp') + '</a>';
     return {
       metrics: [
         { label: isAr ? 'طول رسالة الطلب' : 'Order Message Length', val: orderMsg.length + ' chars' },
-        { label: isAr ? 'عدد الخيارات المتوفرة' : 'Available Variants Count', val: Math.max(1, variants.length).toString() },
-        { label: isAr ? 'سعر المنتج في الرسالة' : 'Product Price in Message', val: price.toFixed(2) }
+        { label: isAr ? 'عدد الخيارات المتوفرة' : 'Available Variants Count', val: variants.length.toString() },
+        { label: isAr ? 'سعر المنتج في الرسالة' : 'Product Price in Message', val: priceValid ? price.toFixed(2) : 'N/A' }
       ],
       breakdown: [
         { label: isAr ? 'نص رسالة الطلب الجاهزة' : 'Ready Order Message', val: orderMsg },
@@ -62,8 +64,8 @@
         { label: isAr ? 'رقم واتساب المتجر' : 'Merchant WhatsApp Number', val: phone }
       ],
       alert: {
-        type: 'success',
-        title: isAr ? 'رسالة طلب جاهزة برابط مباشر' : 'Order Message with Direct Link Ready',
+        type: phoneValid ? 'success' : 'warning',
+        title: phoneValid ? (isAr ? 'رسالة طلب جاهزة برابط مباشر' : 'Order Message with Direct Link Ready') : (isAr ? 'رقم المتجر غير صالح' : 'Invalid merchant number'),
         text: isAr ? ('الرابط يفتح واتساب على رقم ' + phone + ' ورسالة طلب ' + product + ' بسعر ' + price.toFixed(2) + ' مكتوبة مسبقاً مع الخيارات المتوفرة.') : ('The link opens WhatsApp to ' + phone + ' with the order for ' + product + ' at ' + price.toFixed(2) + ' prefilled, including the available variants.')
       }
     };
@@ -89,8 +91,26 @@
       }
     }
 
-    // Update table breakdown rows
+    // Update table breakdown rows (dynamic: create missing rows)
     if (res.breakdown) {
+      var firstLbl = document.getElementById('table-lbl-0');
+      if (firstLbl && firstLbl.parentNode) {
+        var tbody = (firstLbl.closest ? firstLbl.closest('tbody') : null) || (firstLbl.parentNode && firstLbl.parentNode.parentNode);
+        for (var r = 0; r < res.breakdown.length; r++) {
+          if (!document.getElementById('table-lbl-' + r)) {
+            var tr = document.createElement('tr');
+            tr.innerHTML = '<td style="font-weight:600;" id="table-lbl-' + r + '"></td><td style="text-align:end;font-weight:700;" id="table-val-' + r + '">--</td>';
+            tbody.appendChild(tr);
+          }
+        }
+        for (var r2 = res.breakdown.length; document.getElementById('table-lbl-' + r2); r2++) {
+          var row = document.getElementById('table-lbl-' + r2).parentNode;
+          row.style.display = 'none';
+        }
+        for (var r3 = 0; r3 < res.breakdown.length; r3++) {
+          document.getElementById('table-lbl-' + r3).parentNode.style.display = '';
+        }
+      }
       for (var b = 0; b < res.breakdown.length; b++) {
         var tLbl = document.getElementById('table-lbl-' + b);
         var tVal = document.getElementById('table-val-' + b);

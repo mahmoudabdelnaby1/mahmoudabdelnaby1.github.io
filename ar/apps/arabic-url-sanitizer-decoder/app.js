@@ -53,6 +53,7 @@
       if (hIndex !== -1) { hash = query.substring(hIndex); query = query.substring(0, hIndex); }
       query.split('&').filter(function(p) { return p.length > 0; }).forEach(function(pair) {
         var key = pair.split('=')[0].toLowerCase();
+        try { key = decodeURIComponent(key); } catch (e) {}
         var isTracking = key.indexOf('utm_') === 0 || ['fbclid','gclid','dclid','msclkid','ttclid','ref','mc_cid','mc_eid'].indexOf(key) !== -1;
         if (strip && isTracking) { removed.push(key); } else { keptParams.push(pair); }
       });
@@ -87,7 +88,9 @@
       try { cleaned = encodeURI(decodeURIComponent(cleaned)); } catch (e) { try { cleaned = encodeURI(cleaned); } catch (e2) {} }
     }
 
-    var isValidUrl = /^https?:\/\/[^\s\/?#]+\.[a-z]{2,}([\/?#][^\s]*)?$/i.test(cleaned);
+    var hostMatch = cleaned.match(/^https?:\/\/(?:[^\s\/?#@]+@)?([^\s\/?#:]+)(?::\d+)?(?:[\/?#][^\s]*)?$/i);
+    var isValidUrl = !!hostMatch && (hostMatch[1].indexOf('.') !== -1 || hostMatch[1].toLowerCase() === 'localhost');
+    var malformedEncoding = /%(?![0-9A-Fa-f]{2})/.test(cleaned);
     var actionLabel = action === 'encode' ? (isAr ? 'مشفر وآمن للمشاركة' : 'Encoded, share-safe')
       : action === 'beautify' ? (isAr ? 'مجمّل: أحرف صغيرة وشرطات وبدون رموز غير آمنة' : 'Beautified: lowercase, hyphenated, unsafe chars stripped')
       : (isAr ? 'مفكوك التشفير ومقروء' : 'Decoded & readable');
@@ -97,6 +100,11 @@
       alertType = 'warning';
       alertTitle = isAr ? 'أدخل رابطًا للبدء' : 'Enter a URL to Start';
       alertText = isAr ? 'الحقل فارغ، فلا يوجد ما يمكن تنظيفه أو مشاركته بعد.' : 'The field is empty, so there is nothing to clean or share yet.';
+    } else if (malformedEncoding) {
+      verdict = isAr ? 'غير صالح للمشاركة — ترميز % ناقص أو تالف في الرابط' : 'Not shareable — malformed % encoding in the URL';
+      alertType = 'warning';
+      alertTitle = isAr ? 'ترميز تالف في الرابط' : 'Malformed Encoding in URL';
+      alertText = isAr ? 'يوجد رمز % غير متبوع برقمين سداسيين صحيحين، فالرابط قد ينكسر عند فتحه. صحّح الجزء التالف أو اختر إجراء التشفير لإصلاحه.' : 'A % is not followed by two valid hex digits, so the link may break when opened. Fix the damaged part or choose the Encode action to repair it.';
     } else if (!isValidUrl) {
       verdict = isAr ? 'غير صالح للمشاركة — ليس رابطًا صحيحًا (يحتاج https:// ونطاقًا)' : 'Not shareable — not a valid URL (needs https:// and a domain)';
       alertType = 'warning';

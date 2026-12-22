@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
+        inputs[el.id] = String(el.value).trim() === '' ? NaN : parseFloat(String(el.value).replace(/[^0-9.\-]/g, ''));
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,8 +36,15 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var stdAov = Math.max(1, inp.standard_aov || 320);
-    var bnplAov = Math.max(1, inp.expected_bnpl_aov || stdAov * 1.3);
+    var isAr0 = (lang === 'ar');
+    if (!(inp.standard_aov > 0) || !(inp.expected_bnpl_aov > 0) || isNaN(inp.gross_margin_pct) || isNaN(inp.bnpl_fee_pct) || isNaN(inp.bnpl_fixed_fee) || isNaN(inp.standard_gateway_pct)) {
+      var na = isAr0 ? 'غير قابل للحساب — أدخل قيمًا صالحة أكبر من صفر للسلال' : 'N/A — enter valid basket values above zero';
+      return { metrics:[{label:isAr0?'سلة التقسيط المتوقعة':'Projected BNPL Basket AOV',val:na},{label:isAr0?'الربح الإضافي لكل طلب':'Incremental Profit per Order',val:na},{label:isAr0?'عمولة التقسيط':'BNPL Fee',val:na}],
+        breakdown:[{label:isAr0?'الحالة':'Status',val:na}],
+        alert:{type:'warning',title:isAr0?'مدخلات غير صالحة':'Invalid inputs',text:na} };
+    }
+    var stdAov = inp.standard_aov;
+    var bnplAov = inp.expected_bnpl_aov;
     var margin = Math.min(100, Math.max(0, inp.gross_margin_pct || 0));
     var feePct = Math.min(100, Math.max(0, inp.bnpl_fee_pct || 0));
     var fixedFee = Math.max(0, inp.bnpl_fixed_fee || 0);
@@ -50,7 +57,7 @@
     var aovLift = ((bnplAov - stdAov) / stdAov) * 100;
     var denom = (margin - feePct) / 100;
     var requiredAov = denom > 0 ? (stdProfit + fixedFee) / denom : 0;
-    var verdict = incrementalProfit > 0 ? 'accretive' : (incrementalProfit >= -(stdAov * 0.02) ? 'marginal' : 'dilutive');
+    var verdict = (bnplProfit < 0) ? 'dilutive' : (incrementalProfit > 0 ? 'accretive' : (incrementalProfit >= -(stdAov * 0.02) ? 'marginal' : 'dilutive'));
     var isAr = (lang === 'ar');
     return {
       metrics: [
@@ -62,7 +69,7 @@
         { label: isAr ? 'صافي ربح الطلب العادي بعد عمولة البطاقة' : 'Standard Order Profit After Card Fee', val: stdProfit.toFixed(2) + ' SAR (card fee ' + gatewayCost.toFixed(2) + ')' },
         { label: isAr ? 'متوسط السلة مع تابي/تمارا' : 'Lifted BNPL Basket Size', val: bnplAov.toFixed(2) + ' SAR' },
         { label: isAr ? 'عمولة تابي/تمارا (' + feePct + '% + ' + fixedFee + ')' : 'Total BNPL Merchant Deduction (' + feePct + '% + ' + fixedFee + ')', val: bnplFee.toFixed(2) + ' SAR' },
-        { label: isAr ? 'صافي ربح الطلب مع التقسيط' : 'Net Profit per BNPL Order', val: bnplProfit.toFixed(2) + ' SAR' },
+        { label: isAr ? 'مساهمة الطلب مع التقسيط (قبل باقي التكاليف)' : 'Contribution per BNPL Order (before other costs)', val: bnplProfit.toFixed(2) + ' SAR' },
         { label: isAr ? 'أقل سلة تقسيط تبرر العمولة' : 'Minimum BNPL AOV to Justify Fees', val: requiredAov > 0 ? requiredAov.toFixed(2) + ' SAR' : (isAr ? 'غير ممكنة بهذا الهامش والعمولة' : 'Not achievable at this margin and fee') },
         { label: isAr ? 'الجدوى الاقتصادية لاعتماد التقسيط' : 'Economic Feasibility Verdict', val: verdict === 'accretive' ? (isAr ? 'مربحة وترفع الأرباح' : 'Highly Accretive to Profit') : (verdict === 'marginal' ? (isAr ? 'حدّية — راقب حجم السلة الفعلي' : 'Marginal — watch actual basket size') : (isAr ? 'غير مربحة وتستنزف الهامش' : 'Margin Dilutive')) }
       ],
@@ -94,8 +101,26 @@
       }
     }
 
-    // Update table breakdown rows
+    // Update table breakdown rows (dynamic: create missing rows)
     if (res.breakdown) {
+      var firstLbl = document.getElementById('table-lbl-0');
+      if (firstLbl && firstLbl.parentNode) {
+        var tbody = (firstLbl.closest ? firstLbl.closest('tbody') : null) || (firstLbl.parentNode && firstLbl.parentNode.parentNode);
+        for (var r = 0; r < res.breakdown.length; r++) {
+          if (!document.getElementById('table-lbl-' + r)) {
+            var tr = document.createElement('tr');
+            tr.innerHTML = '<td style="font-weight:600;" id="table-lbl-' + r + '"></td><td style="text-align:end;font-weight:700;" id="table-val-' + r + '">--</td>';
+            tbody.appendChild(tr);
+          }
+        }
+        for (var r2 = res.breakdown.length; document.getElementById('table-lbl-' + r2); r2++) {
+          var row = document.getElementById('table-lbl-' + r2).parentNode;
+          row.style.display = 'none';
+        }
+        for (var r3 = 0; r3 < res.breakdown.length; r3++) {
+          document.getElementById('table-lbl-' + r3).parentNode.style.display = '';
+        }
+      }
       for (var b = 0; b < res.breakdown.length; b++) {
         var tLbl = document.getElementById('table-lbl-' + b);
         var tVal = document.getElementById('table-val-' + b);

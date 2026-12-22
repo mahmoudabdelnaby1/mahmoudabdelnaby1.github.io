@@ -41,18 +41,18 @@
     var aSize=Math.max(0,num(inp.audience_a_size,0)), bSize=Math.max(0,num(inp.audience_b_size,0));
     var overlap=Math.min(100,Math.max(0,num(inp.estimated_overlap_pct,0))), spend=Math.max(0,num(inp.total_daily_spend,0));
     var shared=Math.round(Math.min(aSize,bSize)*overlap/100), union=Math.max(0,aSize+bSize-shared);
-    var pctA=aSize?shared/aSize*100:0, pctB=bSize?shared/bSize*100:0;
+    var pctA=aSize?shared/aSize*100:null, pctB=bSize?shared/bSize*100:null;
     var wastedDaily=spend*overlap/100*0.35, wastedMonthly=wastedDaily*30;
     var severity=overlap>25?(isAr?'مرتفع جداً (High)':'High'):(overlap>=15?(isAr?'متوسط (Moderate)':'Moderate'):(isAr?'منخفض (Low)':'Low'));
     return {metrics:[{label:isAr?'الهدر الشهري المتوقع':'Projected Monthly Wasted Spend',val:'$'+wastedMonthly.toFixed(2)},
       {label:isAr?'درجة التنافس الداخلي':'Auction Overlap Severity',val:severity},
       {label:isAr?'الجمهور المشترك':'Shared Audience Headcount',val:shared.toLocaleString()}],
-    breakdown:[{label:isAr?'الجمهور المشترك ونسبته من كل مجموعة':'Shared Audience & Share of Each Set',val:shared.toLocaleString()+' '+(isAr?'مستخدم':'users')+' ('+pctA.toFixed(1)+'% A · '+pctB.toFixed(1)+'% B)'},
+    breakdown:[{label:isAr?'الجمهور المشترك ونسبته من كل مجموعة':'Shared Audience & Share of Each Set',val:shared.toLocaleString()+' '+(isAr?'مستخدم':'users')+' ('+(pctA==null?'N/A':pctA.toFixed(1))+'% A · '+(pctB==null?'N/A':pctB.toFixed(1))+'% B)'},
       {label:isAr?'إجمالي الجمهور الفريد بعد الدمج':'Unique Combined Audience (Union)',val:union.toLocaleString()+' '+(isAr?'مستخدم':'users')+' (A '+aSize.toLocaleString()+' + B '+bSize.toLocaleString()+')'},
       {label:isAr?'الهدر اليومي والشهري على التنافس الذاتي':'Daily / Monthly Self-Competition Waste',val:'$'+wastedDaily.toFixed(2)+' / $'+wastedMonthly.toFixed(2)},
       {label:isAr?'التوصية الفورية':'Consolidation Recommendation',val:overlap>25?(isAr?'دمج المجموعتين في مجموعة Advantage+ واحدة فوراً':'Consolidate into a single Advantage+ ad set now'):(overlap>=15?(isAr?'استبعد جمهور إحدى المجموعتين من الأخرى وراقب التكرار':'Exclude one audience from the other and monitor frequency'):(isAr?'الإبقاء منفصلتين مع مراقبة التكرار':'Keep separated and monitor frequency'))}],
     alert:{type:overlap>25?'danger':(overlap>=15?'warning':'success'),title:(isAr?'مستوى التداخل: ':'Overlap Severity: ')+severity,
-      text:overlap>25?(isAr?'تداخل خطير يرفع CPM لأن حسابك يزايد ضد نفسه؛ ادمج المجموعتين.':'Dangerous self-bidding inflates CPM; consolidate the ad sets.'):(isAr?'التداخل ضمن حدود يمكن إدارتها مع الاستبعادات ومراقبة التكرار.':'Overlap is manageable with exclusions and frequency monitoring.')}};
+      text:(isAr?'تقدير الهدر افتراض تخطيطي (35% من الإنفاق × نسبة التداخل) وليس قياسًا فعليًا. ':'Waste is a planning assumption (35% of spend × overlap), not a measured loss. ')+(overlap>25?(isAr?'تداخل خطير يرفع CPM لأن حسابك يزايد ضد نفسه؛ ادمج المجموعتين.':'Dangerous self-bidding inflates CPM; consolidate the ad sets.'):(isAr?'التداخل ضمن حدود يمكن إدارتها مع الاستبعادات ومراقبة التكرار.':'Overlap is manageable with exclusions and frequency monitoring.'))}};
   }
 
   function updateUI() {

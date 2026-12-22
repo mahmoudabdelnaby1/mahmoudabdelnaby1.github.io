@@ -37,12 +37,12 @@
 
 
   function calculateApp(inp, lang) {
-    var isAr=(lang==='ar'), sender=String(inp.sender_id||'').trim(), code=String(inp.opt_out_code||'').trim()||'500123';
+    var isAr=(lang==='ar'), sender=String(inp.sender_id||'').trim(), code=String(inp.opt_out_code||'').trim();
     var rules={saudi_cst:{auth:isAr?'هيئة الاتصالات السعودية CST':'Saudi CST/CITC',ar:'لإلغاء الاشتراك أرسل ق إلى ',en:'To unsubscribe send STOP to '},
       egypt_ntra:{auth:isAr?'الجهاز القومي لتنظيم الاتصالات NTRA':'Egypt NTRA',ar:'للإلغاء أرسل قف إلى ',en:'To unsubscribe send STOP to '},
       uae_tdra:{auth:isAr?'هيئة تنظيم الاتصالات TDRA':'UAE TDRA',ar:'لإلغاء الاشتراك أرسل STOP إلى ',en:'To unsubscribe send STOP to '}};
     var rule=rules[inp.jurisdiction]||rules.saudi_cst, valid=/^[A-Za-z0-9]{1,11}$/.test(sender);
-    var footerAr=rule.ar+code, footerEn=rule.en+code;
+    var footerAr=code?rule.ar+code:(isAr?'أدخل كود إلغاء الاشتراك':'Enter opt-out code'), footerEn=code?rule.en+code:'Enter opt-out code';
     var template=(isAr?'[نص رسالتك التسويقية]':'[Your campaign message]')+'\n'+(isAr?footerAr:footerEn);
     var segments=Math.max(1,Math.ceil(template.length/67));
     return {metrics:[{label:isAr?'صلاحية اسم المرسل':'Sender ID Validity',val:valid?(isAr?'صالح':'Valid'):(isAr?'غير صالح':'Invalid')},

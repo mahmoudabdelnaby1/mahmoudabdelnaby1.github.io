@@ -62,12 +62,13 @@
         { label: isAr ? 'سعر بيع الباقة بعد الخصم' : 'Bundle Selling Price', val: bundlePrice.toFixed(2) },
         { label: isAr ? 'تكلفة البضاعة المجمعة (COGS)' : 'Combined Product Cost (COGS)', val: totalCogs.toFixed(2) },
         { label: isAr ? 'الربح الصافي للباقة لكل شحنة' : 'Bundle Net Profit per Order', val: bundleProfit.toFixed(2) },
-        { label: isAr ? 'فارق الربح مقارنة ببيعهما منفصلين' : 'Profit Difference vs Separate Sales', val: (diff >= 0 ? '+' : '') + diff.toFixed(2) }
+        { label: isAr ? 'فارق الربح مقارنة ببيعهما منفصلين' : 'Profit Difference vs Separate Sales', val: (diff >= 0 ? '+' : '') + diff.toFixed(2) },
+        { label: isAr ? 'مضاعف الحجم اللازم لمعادلة ربح المنفصل' : 'Volume Multiplier to Match Separate Profit', val: bundleProfit > 0 && standaloneProfit > 0 ? (standaloneProfit / bundleProfit).toFixed(2) + 'x' : (bundleProfit <= 0 ? (isAr ? 'غير ممكن — الباقة تخسر لكل طلب، وزيادة الحجم تزيد الخسارة' : 'Impossible — bundle loses per order; more volume increases loss') : 'N/A') }
       ],
       alert: {
         type: bundleProfit > 0 ? 'success' : 'danger',
-        title: isAr ? (bundleProfit > standaloneProfit ? 'باقة رابحة جداً وتوفر مصاريف الشحن' : 'باقة مقبولة تسهم في سرعة تصريف المخزون') : 'Bundle Profitability Alert',
-        text: isAr ? 'دمج المنتجين في طرد واحد يوفر تكلفة شحن كاملة ويعوض الخصم الممنوح للمشتري.' : 'Consolidating into a single parcel preserves margins despite the bundle discount.'
+        title: bundleProfit <= 0 ? (isAr ? 'الباقة خاسرة لكل طلب' : 'Bundle Loses Money per Order') : (isAr ? (bundleProfit > standaloneProfit ? 'باقة رابحة وتوفر مصاريف الشحن' : 'باقة رابحة لكن أقل من البيع المنفصل') : (bundleProfit > standaloneProfit ? 'Profitable Bundle, Beats Separate Sales' : 'Profitable but Below Separate Sales')),
+        text: bundleProfit <= 0 ? (isAr ? 'سعر الباقة لا يغطي تكلفة البضاعة والشحن؛ زيادة الحجم تزيد الخسارة. ارفع السعر أو قلّل الخصم.' : 'Bundle price does not cover COGS + shipping; more volume increases the loss. Raise price or cut the discount.') : (isAr ? 'دمج المنتجين في طرد واحد يوفر تكلفة شحن كاملة.' : 'Consolidating into a single parcel saves one shipping cost.')
       }
     };
   }
@@ -92,8 +93,18 @@
       }
     }
 
-    // Update table breakdown rows
+    // Update table breakdown rows (dynamic: all engine rows, stale cleared)
     if (res.breakdown) {
+      var tbody = document.querySelector ? document.querySelector('tbody') : null;
+      if (tbody && document.createElement) {
+        tbody.innerHTML = '';
+        res.breakdown.forEach(function(row, b) {
+          var tr = document.createElement('tr');
+          var td1 = document.createElement('td'); td1.id = 'table-lbl-' + b; td1.style.fontWeight = '600'; td1.textContent = row.label;
+          var td2 = document.createElement('td'); td2.id = 'table-val-' + b; td2.style.textAlign = 'end'; td2.style.fontWeight = '700'; td2.textContent = row.val;
+          tr.appendChild(td1); tr.appendChild(td2); tbody.appendChild(tr);
+        });
+      }
       for (var b = 0; b < res.breakdown.length; b++) {
         var tLbl = document.getElementById('table-lbl-' + b);
         var tVal = document.getElementById('table-val-' + b);

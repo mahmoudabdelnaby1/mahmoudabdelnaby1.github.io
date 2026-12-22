@@ -49,7 +49,7 @@
 
     if (reverseCharge) {
       netSpend = budget;
-      vatAmount = 0; // Handled internally by company accountant
+      vatAmount = budget * vatRate; // self-assessed reverse-charge VAT, not charged by platform
       totalBilled = budget;
     } else {
       if (isGross) {
@@ -81,7 +81,7 @@
       alert: reverseCharge ? {
         type: 'success',
         title: isAr ? 'آلية التكليف العكسي مفعلة (Reverse Charge)' : 'Reverse Charge Active',
-        text: isAr ? 'لن تقوم منصات ميتا/جوجل/تيك توك بخصم الضريبة منك مباشرة. يتم الإقرار عنها في إقرارك الضريبي الدوري.' : 'Platform will not charge VAT on invoice; declare through regular VAT return.'
+        text: isAr ? 'المنصة لا تخصم الضريبة منك مباشرة، لكن مبلغ الضريبة أعلاه التزام تكليف عكسي تُقرّ عنه بنفسك في إقرارك الضريبي (قابل للخصم عادة إن كنت خاضعاً بالكامل — تأكد من محاسبك). الحد اليومي = الصافي ÷ 30 يوماً كافتراض تخطيط.' : 'Platform does not charge VAT directly, but the VAT amount above is a reverse-charge liability you self-declare in your VAT return (usually recoverable if fully taxable — confirm with your accountant). Daily limit = net ÷ 30 days as a planning assumption.'
       } : {
         type: 'info',
         title: isAr ? 'استقطاع ضريبي مباشر' : 'Direct VAT Invoicing',
@@ -110,8 +110,18 @@
       }
     }
 
-    // Update table breakdown rows
+    // Update table breakdown rows (dynamic: all engine rows, stale cleared)
     if (res.breakdown) {
+      var tbody = document.querySelector ? document.querySelector('tbody') : null;
+      if (tbody && document.createElement) {
+        tbody.innerHTML = '';
+        res.breakdown.forEach(function(row, b) {
+          var tr = document.createElement('tr');
+          var td1 = document.createElement('td'); td1.id = 'table-lbl-' + b; td1.style.fontWeight = '600'; td1.textContent = row.label;
+          var td2 = document.createElement('td'); td2.id = 'table-val-' + b; td2.style.textAlign = 'end'; td2.style.fontWeight = '700'; td2.textContent = row.val;
+          tr.appendChild(td1); tr.appendChild(td2); tbody.appendChild(tr);
+        });
+      }
       for (var b = 0; b < res.breakdown.length; b++) {
         var tLbl = document.getElementById('table-lbl-' + b);
         var tVal = document.getElementById('table-val-' + b);

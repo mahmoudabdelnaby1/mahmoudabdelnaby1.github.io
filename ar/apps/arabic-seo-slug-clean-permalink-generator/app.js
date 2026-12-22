@@ -41,13 +41,15 @@
     var rmStop = (inp.remove_arabic_stop_words === 'yes');
 
     // 1. Strip Tashkeel
-    var clean = rawTitle.replace(/[\u064B-\u065F\u0670]/g, '');
+    var clean = rawTitle.replace(/[\u064B-\u065F\u0670\u0640]/g, '');
+    clean = clean.replace(/[٠-٩]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); })
+                 .replace(/[۰-۹]/g, function (d) { return String(d.charCodeAt(0) - 0x06F0); });
     // Normalize Alef, Yaa, Taa Marbuta
     clean = clean.replace(/[إأآا]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
     // Remove non-alphanumeric except spaces
-    clean = clean.replace(/[^\w\s\u0600-\u06FF-]/g, ' ');
+    clean = clean.replace(/_/g, ' ').replace(/[^\w\s\u0600-\u06FF-]/g, ' ');
 
-    var words = clean.trim().split(/\s+/);
+    var words = clean.trim().split(/\s+/).filter(function (w) { return w.length > 0; });
     var stopWords = ['في', 'من', 'الي', 'علي', 'عن', 'مع', 'هذا', 'هذه', 'ان', 'او', 'ثم', 'حتي', 'كل', 'ذلك', 'كان'];
 
     if (rmStop) {
@@ -59,32 +61,35 @@
       slug = words.join('-').toLowerCase();
     } else {
       // Basic transliteration
-      var map = { 'ا':'a', 'ب':'b', 'ت':'t', 'ث':'th', 'ج':'j', 'ح':'h', 'خ':'kh', 'د':'d', 'ذ':'th', 'ر':'r', 'ز':'z', 'س':'s', 'ش':'sh', 'ص':'s', 'ض':'d', 'ط':'t', 'ظ':'z', 'ع':'3', 'غ':'gh', 'ف':'f', 'ق':'q', 'ك':'k', 'ل':'l', 'م':'m', 'ن':'n', 'ه':'h', 'و':'w', 'ي':'y' };
+      var map = { 'ا':'a', 'ب':'b', 'ت':'t', 'ث':'th', 'ج':'j', 'ح':'h', 'خ':'kh', 'د':'d', 'ذ':'th', 'ر':'r', 'ز':'z', 'س':'s', 'ش':'sh', 'ص':'s', 'ض':'d', 'ط':'t', 'ظ':'z', 'ع':'3', 'غ':'gh', 'ف':'f', 'ق':'q', 'ك':'k', 'ل':'l', 'م':'m', 'ن':'n', 'ه':'h', 'و':'w', 'ي':'y', 'ؤ':'w', 'ئ':'y', 'ء':'', 'ة':'h' };
       slug = words.map(function(w) {
         return w.split('').map(function(ch) { return map[ch] || ch; }).join('');
       }).join('-').toLowerCase();
     }
     slug = slug.replace(/--+/g, '-').replace(/^-|-$/g, '');
 
-    var encoded = encodeURIComponent(slug);
+    var encoded = slug ? encodeURIComponent(slug) : '';
+    var utf8Bytes = 0;
+    for (var bi = 0; bi < slug.length; bi++) { var bc = slug.charCodeAt(bi); utf8Bytes += bc < 0x80 ? 1 : bc < 0x800 ? 2 : (bc >= 0xD800 && bc <= 0xDBFF) ? 4 : 3; if (bc >= 0xD800 && bc <= 0xDBFF) bi++; }
     var isAr = (lang === 'ar');
+    var emptySlug = !slug;
 
     return {
       metrics: [
-        { label: isAr ? 'الرابط الدائم المولد (Slug)' : 'Generated Clean Slug', val: slug || 'none' },
+        { label: isAr ? 'الرابط الدائم المولد (Slug)' : 'Generated Clean Slug', val: slug || (isAr ? '(فارغ)' : '(empty)') },
         { label: isAr ? 'طول الرابط (حرف)' : 'Character Length', val: slug.length + ' chars' },
-        { label: isAr ? 'طول الرابط المشفر %' : 'Percent-Encoded Bytes', val: encoded.length + ' bytes' }
+        { label: isAr ? 'حجم الرابط بترميز UTF-8' : 'UTF-8 Byte Size', val: utf8Bytes + ' bytes' }
       ],
       breakdown: [
-        { label: isAr ? 'السلاج النظيف المعياري' : 'Clean Normalized SEO Slug', val: slug },
-        { label: isAr ? 'معاينة الرابط الكامل' : 'Full Canonical URL Preview', val: 'https://example.com/blog/' + slug },
-        { label: isAr ? 'المقارنة مع الرابط المشفر' : 'Percent-Encoded Length', val: encoded.substring(0, 45) + '... (' + encoded.length + ' bytes)' },
+        { label: isAr ? 'السلاج النظيف المعياري' : 'Clean Normalized SEO Slug', val: slug || (isAr ? '(فارغ — أدخل عنوانًا)' : '(empty — enter a title)') },
+        { label: isAr ? 'معاينة الرابط الكامل' : 'Full Canonical URL Preview', val: emptySlug ? (isAr ? '(لا يوجد رابط بعد)' : '(no URL yet)') : 'https://example.com/blog/' + slug },
+        { label: isAr ? 'المقارنة مع الرابط المشفر' : 'Percent-Encoded Length', val: emptySlug ? (isAr ? '(فارغ)' : '(empty)') : encoded.substring(0, 45) + (encoded.length > 45 ? '...' : '') + ' (' + encoded.length + ' chars · ' + utf8Bytes + ' UTF-8 bytes)' },
         { label: isAr ? 'عدد الكلمات الفعالة بعد الفلترة' : 'Filtered Keyword Count', val: words.length + ' ' + (isAr?'كلمات':'words') }
       ],
       alert: {
-        type: slug.length <= 65 ? 'success' : 'warning',
-        title: isAr ? 'توافق تام مع معايير جوجل' : 'Google SEO Friendly',
-        text: isAr ? (slug.length <= 65 ? 'رابط مثالي وخالٍ من الرموز المشفرة (%D9) وسهل القراءة للمستخدم ومحركات البحث.' : 'الرابط طويل نسبياً (أكثر من 65 حرفاً). يُفضل تقصيره لتركيز الكلمات المفتاحية.') : 'Clean URL without ugly percent encodings.'
+        type: (!emptySlug && slug.length <= 65) ? 'success' : 'warning',
+        title: emptySlug ? (isAr ? 'لا يوجد سلاج بعد' : 'No Slug Yet') : slug.length <= 65 ? (isAr ? 'رابط مقروء ضمن الطول المفضل' : 'Readable Slug Within Preferred Length') : (isAr ? 'الرابط طويل نسبيًا' : 'Slug Is Rather Long'),
+        text: emptySlug ? (isAr ? 'العنوان فارغ أو كله كلمات محذوفة/رموز، فلا يوجد ما يمكن تحويله إلى رابط.' : 'The title is empty or only stop words/symbols, so there is nothing to convert into a slug.') : slug.length <= 65 ? (mode === 'arabic' ? (isAr ? 'رابط عربي مقروء للمستخدم؛ عند النسخ قد تحوّله بعض المتصفحات والمنصات إلى الصيغة المشفرة (%D9) تلقائيًا، وهذا طبيعي.' : 'Readable Arabic slug; some browsers/platforms convert it to the percent-encoded (%D9) form when copied, which is normal.') : (isAr ? 'رابط بحروف إنجليزية مفصول بشرطات، آمن للنسخ كما هو.' : 'Latin-letter hyphenated slug, safe to copy as-is.')) : (isAr ? 'الرابط طويل نسبياً (أكثر من 65 حرفاً). يُفضل تقصيره لتركيز الكلمات المفتاحية.' : 'The slug is rather long (over 65 chars). Shorten it to focus the keywords.')
       }
     };
   }

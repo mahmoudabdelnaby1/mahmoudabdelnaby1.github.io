@@ -36,28 +36,28 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var units = Math.max(1, inp.total_inventory_units || 20);
-    var price = Math.max(1000, inp.average_unit_value || 500000);
-    var months = Math.max(1, inp.launch_campaign_duration_months || 6);
-    var leadsPerSale = Math.max(1, inp.benchmark_leads_per_sale == null ? 50 : inp.benchmark_leads_per_sale);
+    var units = Math.max(0, inp.total_inventory_units || 0);
+    var price = Math.max(0, inp.average_unit_value || 0);
+    var months = Math.max(0, inp.launch_campaign_duration_months || 0);
+    var leadsPerSale = Math.max(0, inp.benchmark_leads_per_sale == null ? 0 : inp.benchmark_leads_per_sale);
     var requiredLeads = Math.round(units * leadsPerSale);
     var inventoryValue = units * price;
     var recommendedBudget = inventoryValue * 0.01;
-    var monthlyBudget = recommendedBudget / months;
-    var monthlyLeads = requiredLeads / months;
-    var monthlySales = units / months;
-    var maxCpl = requiredLeads > 0 ? recommendedBudget / requiredLeads : 0;
+    var monthlyBudget = months > 0 ? recommendedBudget / months : null;
+    var monthlyLeads = months > 0 ? requiredLeads / months : null;
+    var monthlySales = months > 0 ? units / months : null;
+    var maxCpl = requiredLeads > 0 ? recommendedBudget / requiredLeads : null;
     var isAr = (lang === 'ar');
     return {
       metrics: [
         { label: isAr ? 'الميزانية الإعلانية الموصى بها للإطلاق' : 'Recommended Launch Ad Budget', val: Math.round(recommendedBudget).toLocaleString() },
         { label: isAr ? 'عدد العملاء المهتمين المطلوب (Leads)' : 'Total Leads Required', val: requiredLeads.toLocaleString() + ' leads' },
-        { label: isAr ? 'الميزانية الشهرية على مدة الحملة' : 'Monthly Budget Over Campaign', val: Math.round(monthlyBudget).toLocaleString() + ' / ' + months + (isAr ? ' شهور' : ' months') }],
+        { label: isAr ? 'الميزانية الشهرية على مدة الحملة' : 'Monthly Budget Over Campaign', val: monthlyBudget == null ? 'N/A' : Math.round(monthlyBudget).toLocaleString() + ' / ' + months + (isAr ? ' شهور' : ' months') }],
       breakdown: [
         { label: isAr ? 'إجمالي قيمة الوحدات المعروضة للبيع' : 'Gross Real Estate Inventory Value', val: inventoryValue.toLocaleString() },
-        { label: isAr ? 'هدف توليد العملاء الشهري' : 'Monthly Lead Generation Target', val: Math.round(monthlyLeads).toLocaleString() + (isAr ? ' عميل/شهر' : ' leads/month') },
-        { label: isAr ? 'معدل البيع الشهري المطلوب' : 'Required Monthly Sales Pace', val: monthlySales.toFixed(1) + (isAr ? ' وحدة/شهر' : ' units/month') },
-        { label: isAr ? 'أقصى تكلفة عميل مسموحة ضمن الميزانية' : 'Maximum Affordable Cost per Lead', val: maxCpl.toFixed(2) },
+        { label: isAr ? 'هدف توليد العملاء الشهري' : 'Monthly Lead Generation Target', val: monthlyLeads == null ? 'N/A' : Math.round(monthlyLeads).toLocaleString() + (isAr ? ' عميل/شهر' : ' leads/month') },
+        { label: isAr ? 'معدل البيع الشهري المطلوب' : 'Required Monthly Sales Pace', val: monthlySales == null ? 'N/A' : monthlySales.toFixed(1) + (isAr ? ' وحدة/شهر' : ' units/month') },
+        { label: isAr ? 'أقصى تكلفة عميل مسموحة ضمن الميزانية' : 'Maximum Affordable Cost per Lead', val: maxCpl == null ? 'N/A' : maxCpl.toFixed(2) },
         { label: isAr ? 'أساس تقدير الميزانية' : 'Budget Sizing Basis', val: isAr ? '1% من قيمة المشروع (ضمن نطاق المطورين 0.5% - 1.5%)' : '1% of inventory value (developer range 0.5% - 1.5%)' }],
       alert: { type: 'info', title: isAr ? 'خطة تسويق الإطلاق العقاري المكتملة' : 'Launch Campaign Budget Sized',
         text: isAr ? ('لتصريف ' + units + ' وحدة خلال ' + months + ' شهور بمعدل ' + leadsPerSale + ' عميل لكل عملية بيع، تحتاج ' + requiredLeads.toLocaleString() + ' عميل محتمل.') : ('To sell ' + units + ' units in ' + months + ' months at ' + leadsPerSale + ' leads per sale, generate ' + requiredLeads.toLocaleString() + ' leads.') }
@@ -84,8 +84,18 @@
       }
     }
 
-    // Update table breakdown rows
+    // Update table breakdown rows (dynamic: all engine rows, stale cleared)
     if (res.breakdown) {
+      var tbody = document.querySelector ? document.querySelector('tbody') : null;
+      if (tbody && document.createElement) {
+        tbody.innerHTML = '';
+        res.breakdown.forEach(function(row, b) {
+          var tr = document.createElement('tr');
+          var td1 = document.createElement('td'); td1.id = 'table-lbl-' + b; td1.style.fontWeight = '600'; td1.textContent = row.label;
+          var td2 = document.createElement('td'); td2.id = 'table-val-' + b; td2.style.textAlign = 'end'; td2.style.fontWeight = '700'; td2.textContent = row.val;
+          tr.appendChild(td1); tr.appendChild(td2); tbody.appendChild(tr);
+        });
+      }
       for (var b = 0; b < res.breakdown.length; b++) {
         var tLbl = document.getElementById('table-lbl-' + b);
         var tVal = document.getElementById('table-val-' + b);

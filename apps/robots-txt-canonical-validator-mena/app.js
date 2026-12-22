@@ -37,7 +37,7 @@
 
   function calculateApp(inp, lang) {
     var platform = inp.platform_cms || 'woocommerce';
-    var sitemap = String(inp.sitemap_url || '').trim() || 'https://example.com/sitemap.xml';
+    var sitemap = String(inp.sitemap_url || '').trim();
     var blockSearch = (inp.block_internal_search || 'yes') === 'yes';
     var platformPaths = {
       woocommerce: ['/cart/', '/checkout/', '/my-account/', '/wp-admin/', '/?add-to-cart=*'],
@@ -48,12 +48,13 @@
     var paths = (platformPaths[platform] || platformPaths.custom).slice();
     var searchRules = blockSearch ? ['/*?s=*', '/*?q=*', '/*?filter=*'] : [];
     var originMatch = sitemap.match(/^https?:\/\/[^\/]+/i);
-    var site = originMatch ? originMatch[0] : 'https://example.com';
+    var site = originMatch ? originMatch[0] : (isArSite(lang));
+    function isArSite(l) { return l === 'ar' ? 'غير مُدخل' : 'Not entered'; }
     var sitemapValid = /^https?:\/\/\S+\.xml(\?\S*)?$/i.test(sitemap);
     var lines = ['User-agent: *'];
     paths.forEach(function(p) { lines.push('Disallow: ' + p); });
     searchRules.forEach(function(p) { lines.push('Disallow: ' + p); });
-    lines.push('', 'Sitemap: ' + sitemap);
+    if (sitemap) lines.push('', 'Sitemap: ' + sitemap);
     var robotsTxt = lines.join('\n');
     var platformName = { woocommerce: 'WooCommerce', shopify: 'Shopify', salla: isArName(lang), custom: lang === 'ar' ? 'مخصص' : 'Custom' }[platform] || platform;
     function isArName(l) { return l === 'ar' ? 'سلة' : 'Salla'; }
@@ -94,8 +95,18 @@
       }
     }
 
-    // Update table breakdown rows
+    // Update table breakdown rows (dynamic: all engine rows, stale cleared)
     if (res.breakdown) {
+      var tbody = document.querySelector ? document.querySelector('tbody') : null;
+      if (tbody && document.createElement) {
+        tbody.innerHTML = '';
+        res.breakdown.forEach(function(row, b) {
+          var tr = document.createElement('tr');
+          var td1 = document.createElement('td'); td1.id = 'table-lbl-' + b; td1.style.fontWeight = '600'; td1.textContent = row.label;
+          var td2 = document.createElement('td'); td2.id = 'table-val-' + b; td2.style.textAlign = 'end'; td2.style.fontWeight = '700'; td2.textContent = row.val;
+          tr.appendChild(td1); tr.appendChild(td2); tbody.appendChild(tr);
+        });
+      }
       for (var b = 0; b < res.breakdown.length; b++) {
         var tLbl = document.getElementById('table-lbl-' + b);
         var tVal = document.getElementById('table-val-' + b);

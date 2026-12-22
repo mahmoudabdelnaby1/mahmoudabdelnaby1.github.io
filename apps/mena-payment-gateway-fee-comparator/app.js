@@ -38,7 +38,7 @@
 
   function calculateApp(inp, lang) {
     var num=function(v,d){var n=parseFloat(String(v==null?'':v).replace(/,/g,'').replace(/[^0-9.\-]/g,''));return isFinite(n)?n:d;}; var isAr=(lang==='ar');
-    var gmv=Math.max(100,num(inp.monthly_sales_volume,150000)), ticket=Math.max(1,num(inp.average_ticket_size,350));
+    var gmv=Math.max(0,num(inp.monthly_sales_volume,150000)), ticket=Math.max(0,num(inp.average_ticket_size,350));
     var country=inp.country||'ksa', mix=inp.payment_mix||'local_debit';
     // Benchmark estimates only (not quotes) for the providers named on this page.
     // pct = % fee by card mix, fixed = per-transaction fee in local currency.
@@ -56,11 +56,11 @@
         {name:'Telr',nameAr:'تيلر (Telr)',local_debit:2.40,mixed:2.65,international_cards:2.85,fixed:1.5},
         {name:'Checkout',nameAr:'تشيك آوت (Checkout)',local_debit:2.50,mixed:2.60,international_cards:2.80,fixed:0.8}]}};
     var c=catalog[country]||catalog.ksa;
-    var orders=Math.max(1,Math.round(gmv/ticket));
+    var orders=ticket>0?Math.round(gmv/ticket):0;
     var rows=c.providers.map(function(g){
       var pct=(g[mix]!=null?g[mix]:g.mixed);
       var total=gmv*pct/100+orders*g.fixed;
-      return {name:isAr?g.nameAr:g.name,pct:pct,fixed:g.fixed,total:total,eff:total/Math.max(1,gmv)*100,net:gmv-total};
+      return {name:isAr?g.nameAr:g.name,pct:pct,fixed:g.fixed,total:total,eff:gmv>0?total/gmv*100:null,net:gmv-total};
     }).sort(function(a,b){return a.total-b.total;});
     var best=rows[0], worst=rows[rows.length-1];
     var mixName={local_debit:isAr?'بطاقات محلية (مدى/ميزة)':'Local debit (Mada/Meeza)',mixed:isAr?'مزيج محلي + فيزا/ماستركارد':'Mixed local + Visa/Mastercard',international_cards:'Visa / Mastercard'}[mix]||mix;
@@ -68,12 +68,12 @@
       return (isBest?(isAr?'★ الأرخص تقديريًا — ':'★ Cheapest (estimate) — '):'')+
         (isAr?'رسوم تقديرية ':'Est. fees ')+Math.round(r.total).toLocaleString()+' '+c.curr+
         ' ('+r.pct.toFixed(2)+'% + '+r.fixed+' '+c.curr+(isAr?'/عملية':'/txn')+') · '+
-        (isAr?'النسبة الفعالة ':'Effective ')+r.eff.toFixed(2)+'% · '+
+        (isAr?'النسبة الفعالة ':'Effective ')+(r.eff==null?0:r.eff).toFixed(2)+'% · '+
         (isAr?'الصافي ':'Net ')+Math.round(r.net).toLocaleString()+' '+c.curr;
     }
     return {metrics:[
       {label:(isAr?'الأرخص تقديريًا: ':'Cheapest (estimate): ')+best.name,val:Math.round(best.total).toLocaleString()+' '+c.curr+(isAr?' / شهر':' / month')},
-      {label:isAr?'النسبة الفعالة للأرخص':'Effective Take Rate (cheapest)',val:best.eff.toFixed(2)+'%'},
+      {label:isAr?'النسبة الفعالة للأرخص':'Effective Take Rate (cheapest)',val:best.eff==null?'N/A':(best.eff==null?'N/A':best.eff.toFixed(2)+'%')},
       {label:isAr?'صافي التحصيل مع الأرخص':'Net Settled Payout (cheapest)',val:Math.round(best.net).toLocaleString()+' '+c.curr}],
     breakdown:[
       {label:isAr?'أساس المقارنة':'Comparison Basis',val:Math.round(gmv).toLocaleString()+' '+c.curr+' · '+orders.toLocaleString()+(isAr?' عملية · متوسط ':' txns · avg ')+ticket.toLocaleString()+' '+c.curr+' · '+mixName},

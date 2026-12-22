@@ -10,13 +10,15 @@
   var outputsList = ["Executive Case Study One-Pager (Bilingual Arabic/English)", "Prominent Metric Callout Cards (+X% Uplift, $ Saved, Time Cut)", "LinkedIn Carousel Storyboard Ready to Post", "Copyable Client Quote Pull-Out Snippet"];
   var defaultValues = {"client_industry": "متجر أزياء فاخرة في الرياض", "core_challenge": "ارتفاع تكلفة الـ CAC بنسبة 60% وانخفاض نسبة استلام طلبات الدفع عند الاستلام RTO إلى 65%", "solution_implemented": "تفعيل مسار تأكيد تلقائي عبر واتساب وإعادة هيكلة الإعلانات لتطبيق عروض الشحن المجاني الذكي", "quantifiable_results": "رفع نسبة الاستلام إلى 88% وخفض تكلفة الشحن المرتجع بنسبة 45% ومضاعفة الـ ROAS إلى 4.2x"};
 
+  function num(v, def) { return (typeof v === 'number' && isFinite(v)) ? v : def; }
+  function na(isAr) { return isAr ? 'غير قابل للحساب' : 'N/A'; }
   function getInputs() {
     var inputs = {};
     var formElements = document.querySelectorAll('#app-form input, #app-form select, #app-form textarea');
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : 0; })(el.value);
+        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : NaN; })(el.value);
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,15 +38,15 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var client = inp.client_industry || 'العميل';
-    var chal = inp.core_challenge || 'التحدي الأولي';
-    var sol = inp.solution_implemented || 'الحل المنفذ';
-    var res = inp.quantifiable_results || 'النتائج المحققة';
+    var client = (inp.client_industry || '').trim();
+    var chal = (inp.core_challenge || '').trim();
+    var sol = (inp.solution_implemented || '').trim();
+    var res = (inp.quantifiable_results || '').trim();
 
     var storyboard = [
-      { step: '1. التحدي والوضع السابق (Situation & Obstacle)', content: 'كان ' + client + ' يواجه: ' + chal },
-      { step: '2. الحل والتنفيذ العملي (Strategy & Action)', content: 'تم تطبيق استراتيجية متكاملة شملت: ' + sol },
-      { step: '3. النتائج الملموسة بالأرقام (Quantified Results)', content: 'خلال 60 يوماً تحققت قفزة استثنائية: ' + res },
+      { step: '1. التحدي والوضع السابق (Situation & Obstacle)', content: client && chal ? ('كان ' + client + ' يواجه: ' + chal) : '—' },
+      { step: '2. الحل والتنفيذ العملي (Strategy & Action)', content: sol ? ('تم تطبيق استراتيجية متكاملة شملت: ' + sol) : '—' },
+      { step: '3. النتائج الملموسة بالأرقام (Quantified Results)', content: res ? ('النتائج المدخلة: ' + res) : '—' },
       { step: '4. الدرس المستفاد والدعوة للإجراء (Takeaway & CTA)', content: 'إذا كان متجرك يواجه نفس التحدي، احجز جلسة تدقيق مجانية لحسابك الآن.' }
     ];
 
@@ -52,14 +54,14 @@
     return {
       metrics: [
         { label: isAr ? 'هيكل قصة النجاح' : 'Case Study Structure', val: '4-Step Enterprise Framework' },
-        { label: isAr ? 'النتائج الملموسة' : 'Proof Points', val: 'Quantified Data Metrics' },
-        { label: isAr ? 'جاهزية العرض البيعي' : 'Sales Pitch Deck Ready', val: '100% Formatted' }
+        { label: isAr ? 'النتائج الملموسة' : 'Proof Points', val: res ? res : '—' },
+        { label: isAr ? 'جاهزية العرض البيعي' : 'Sales Pitch Deck Ready', val: [client,chal,sol,res].filter(Boolean).length + ' / 4' }
       ],
       breakdown: storyboard.map(function(s) {
         return { label: s.step, val: s.content };
       }),
       alert: {
-        type: 'success',
+        type: [client,chal,sol,res].every(Boolean) ? 'success' : 'warning',
         title: isAr ? 'دراسة حالة مقنعة جاهزة لصفقات B2B' : 'B2B Case Study Storyboard Ready',
         text: isAr ? 'دراسات الحالة المدعومة بالأرقام الحقيقية تعتبر أداة الإقناع الأقوى على الإطلاق لمدراء المبيعات لإغلاق الصفقات الكبرى.' : 'Quantified proof points drive enterprise B2B sales cycles to rapid closing.'
       }
@@ -100,6 +102,12 @@
       }
     }
 
+    // hide stale extra rows
+    for (var x = (res.breakdown ? res.breakdown.length : 0); x < 12; x++) {
+      var xl = document.getElementById('table-lbl-' + x), xv = document.getElementById('table-val-' + x);
+      if (xl) xl.textContent = ''; if (xv) xv.textContent = '';
+      var row = xl && xl.parentElement; if (row && row.style) row.style.display = 'none';
+    }
     // Update alert recommendation banner
     var alertBox = document.getElementById('alert-banner');
     var alertTitle = document.getElementById('alert-banner-title');

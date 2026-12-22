@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
+        inputs[el.id] = String(el.value).trim() === '' ? NaN : parseFloat(String(el.value).replace(/[^0-9.\-]/g, ''));
       } else {
         inputs[el.id] = el.value;
       }
@@ -47,7 +47,13 @@
     };
     var rel = rels[inp.relationship_type] || rels.existing_customers;
     var age = ages[inp.phone_type] || ages.aged_account;
-    var audience = Math.max(1, Math.round(inp.total_contacts || 1000));
+    var isAr0 = (lang === 'ar');
+    if (!(inp.total_contacts > 0)) {
+      var na = isAr0 ? 'غير قابل للحساب — أدخل عدد جهات اتصال أكبر من صفر' : 'N/A — enter contacts above zero';
+      return { metrics:[{label:isAr0?'الأيام المطلوبة':'Safe Duration',val:na},{label:isAr0?'الحد اليومي':'Daily Cap',val:na},{label:isAr0?'الفاصل':'Delay',val:na}],
+        breakdown:[{label:isAr0?'الحالة':'Status',val:na}], alert:{type:'warning',title:isAr0?'مدخلات غير صالحة':'Invalid inputs',text:na} };
+    }
+    var audience = Math.round(inp.total_contacts);
     var limit = Math.max(10, Math.round(age.cap * rel.factor));
     var daysNeeded = Math.ceil(audience / limit);
     var messagesPerHour = Math.max(1, Math.round(limit / 10));
@@ -69,7 +75,7 @@
       ],
       alert: {
         type: daysNeeded > 1 ? 'warning' : 'success',
-        title: isAr ? 'خطة جدولة آمنة لتفادي حظر الرقم' : 'Anti-Ban Throttling Plan',
+        title: isAr ? 'خطة جدولة (افتراضات تخطيطية، ليست ضمانًا ضد الحظر)' : 'Throttling Plan (planning assumptions, not a ban guarantee)',
         text: isAr ? ('لجمهور ' + rel.ar + ' على ' + age.ar + '، الحد الآمن ' + limit.toLocaleString() + ' رسالة يومياً بدفعات من ' + rel.batch + ' وفاصل ' + rel.delay + ' ثانية، فينتهي الإرسال خلال ' + daysNeeded + ' أيام.') : ('For ' + rel.en + ' on an ' + age.en + ', the safe cap is ' + limit.toLocaleString() + '/day in batches of ' + rel.batch + ' with ' + rel.delay + 's delays, finishing in ' + daysNeeded + ' days.')
       }
     };
@@ -95,8 +101,26 @@
       }
     }
 
-    // Update table breakdown rows
+    // Update table breakdown rows (dynamic: create missing rows)
     if (res.breakdown) {
+      var firstLbl = document.getElementById('table-lbl-0');
+      if (firstLbl && firstLbl.parentNode) {
+        var tbody = (firstLbl.closest ? firstLbl.closest('tbody') : null) || (firstLbl.parentNode && firstLbl.parentNode.parentNode);
+        for (var r = 0; r < res.breakdown.length; r++) {
+          if (!document.getElementById('table-lbl-' + r)) {
+            var tr = document.createElement('tr');
+            tr.innerHTML = '<td style="font-weight:600;" id="table-lbl-' + r + '"></td><td style="text-align:end;font-weight:700;" id="table-val-' + r + '">--</td>';
+            tbody.appendChild(tr);
+          }
+        }
+        for (var r2 = res.breakdown.length; document.getElementById('table-lbl-' + r2); r2++) {
+          var row = document.getElementById('table-lbl-' + r2).parentNode;
+          row.style.display = 'none';
+        }
+        for (var r3 = 0; r3 < res.breakdown.length; r3++) {
+          document.getElementById('table-lbl-' + r3).parentNode.style.display = '';
+        }
+      }
       for (var b = 0; b < res.breakdown.length; b++) {
         var tLbl = document.getElementById('table-lbl-' + b);
         var tVal = document.getElementById('table-val-' + b);

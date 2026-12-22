@@ -7,29 +7,32 @@
   'use strict';
 
   var APP_ID = 'APP-029';
-  var outputsList = ["Total Maximum Page Weight Budget (KB)", "Allocated Budget Breakdown (Images KB, JS KB, CSS KB, Fonts KB, HTML KB)", "Estimated LCP and INP Performance Score", "Actionable Optimization Checklist (WebP/AVIF, Font Subsetting, Lazy Loading)"];
+  var outputsList = ["Total Maximum Page Weight Budget (KB)", "Allocated Budget Breakdown (Images KB, JS KB, CSS KB, Fonts KB, HTML KB)", "Estimated LCP Transfer Time and INP (N/A from these inputs)", "Actionable Optimization Checklist (WebP/AVIF, Font Subsetting, Lazy Loading)", "Headroom Before Missing Target"];
   var defaultValues = {"target_load_time_seconds": "", "network_profile": "egypt_4g", "page_type": "landing_page"};
 
 
-  function parseNum(v, def) {
-    if (typeof v === 'number' && isFinite(v)) return v;
-    var m = String(v === null || v === undefined ? '' : v).replace(/,/g, '').match(/-?\d+(?:\.\d+)?/);
-    var n = m ? parseFloat(m[0]) : NaN;
-    return isFinite(n) ? n : def;
+
+  // Empty, true zero and invalid are three different states: empty is never
+  // silently replaced by an example/default, 0 is honoured, invalid is flagged.
+  function parseField(v) {
+    if (v === null || v === undefined) return { state: 'empty', value: null };
+    if (typeof v === 'number') return isFinite(v) ? { state: 'ok', value: v } : { state: 'invalid', value: null };
+    var s = String(v).trim().replace(/,/g, '');
+    if (s === '') return { state: 'empty', value: null };
+    if (!/^-?\d+(?:\.\d+)?$/.test(s)) return { state: 'invalid', value: null };
+    var n = parseFloat(s);
+    return isFinite(n) ? { state: 'ok', value: n } : { state: 'invalid', value: null };
   }
-  function pos(v, def) { var n = parseNum(v, 0); return n > 0 ? n : def; }
   function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
+  function fmtMoney(n) { return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function fmtTrim(n, dp) { return String(parseFloat(n.toFixed(dp))); }
 
   function getInputs() {
     var inputs = {};
     var formElements = document.querySelectorAll('#app-form input, #app-form select, #app-form textarea');
     for (var i = 0; i < formElements.length; i++) {
-      var el = formElements[i];
-      if (el.type === 'number') {
-        inputs[el.id] = parseNum(el.value, 0);
-      } else {
-        inputs[el.id] = el.value;
-      }
+      // Keep the raw value so empty vs 0 vs invalid stays distinguishable.
+      inputs[formElements[i].id] = formElements[i].value;
     }
     return inputs;
   }
@@ -43,47 +46,83 @@
     }
   }
 
+
   // Specific Application Calculation Engine
   function calculateApp(inp, lang) {
     var isAr = (lang === 'ar');
-    var targetLcp = Math.max(0.5, pos(inp.target_load_time_seconds, 2.5));
-    var network = inp.network_profile || 'egypt_4g';
-    var pageType = inp.page_type || 'landing_page';
+    var NA = 'N/A';
     var networks = { egypt_4g: { kbps: 1500, rtt: 0.24, en: 'Average 4G Egypt', ar: '4G مصر المتوسطة' }, gulf_5g: { kbps: 6250, rtt: 0.08, en: 'Fast 5G Gulf', ar: '5G الخليج السريعة' } };
     var pages = {
-      landing_page: { en: 'Landing Page', ar: 'صفحة هبوط', img: 450, js: 250, css: 80, fonts: 60 },
-      ecommerce_product: { en: 'E-commerce Product', ar: 'صفحة منتج متجر', img: 850, js: 450, css: 120, fonts: 80 },
-      blog: { en: 'Blog', ar: 'مدونة', img: 650, js: 200, css: 90, fonts: 70 }
+      landing_page: { en: 'Landing Page', ar: 'صفحة هبوط', img: 450, js: 250, css: 80, fonts: 60, html: 40 },
+      ecommerce_product: { en: 'E-commerce Product', ar: 'صفحة منتج متجر', img: 850, js: 450, css: 120, fonts: 80, html: 60 },
+      blog: { en: 'Blog', ar: 'مدونة', img: 650, js: 200, css: 90, fonts: 70, html: 50 }
     };
-    var net = networks[network] || networks.egypt_4g;
-    var page = pages[pageType] || pages.landing_page;
-    var typicalKb = page.img + page.js + page.css + page.fonts;
-    // Network speed is in kilobits/second; page weight is in kilobytes.
-    // 1 byte = 8 bits, so effective throughput in KB/s is kbps / 8.
+    var net = networks[inp.network_profile], page = pages[inp.page_type];
+    var L = {
+      total: isAr ? 'إجمالي ميزانية وزن الصفحة القصوى (KB)' : 'Total Maximum Page Weight Budget (KB)',
+      alloc: isAr ? 'توزيع الميزانية (صور، جافاسكريبت، CSS، خطوط، HTML بالكيلوبايت)' : 'Allocated Budget Breakdown (Images KB, JS KB, CSS KB, Fonts KB, HTML KB)',
+      lcpInp: isAr ? 'تقدير LCP وINP' : 'Estimated LCP and INP Performance',
+      checklist: isAr ? 'قائمة تحسين قابلة للتنفيذ (WebP/AVIF، تقليص الخطوط، التحميل الكسول)' : 'Actionable Optimization Checklist (WebP/AVIF, Font Subsetting, Lazy Loading)',
+      headroom: isAr ? 'الهامش المتاح قبل تجاوز الهدف' : 'Headroom Before Missing Target'
+    };
+    var p = parseField(inp.target_load_time_seconds);
+    var targetState = p.state === 'ok' && p.value < 0 ? 'invalid' : p.state;
+    var setup = (net ? (isAr ? net.ar : net.en) : NA) + ' · ' + (page ? (isAr ? page.ar : page.en) : NA);
+    if (!net || !page || targetState !== 'ok') {
+      var alert = (!net || !page)
+        ? { type: 'danger', title: isAr ? 'اختيار غير صالح' : 'Invalid Selection', text: isAr ? 'اختر ملف شبكة ونوع صفحة من القوائم.' : 'Choose a network profile and page type from the lists.' }
+        : targetState === 'empty'
+          ? { type: 'warning', title: isAr ? 'أدخل زمن التحميل المستهدف' : 'Enter the Target Load Time', text: (isAr ? 'لم يُدخل هدف بعد، فلا تُعرض ميزانية مثال. الإعداد الحالي: ' : 'No target entered yet, so no example budget is shown. Current setup: ') + setup + '.' }
+          : { type: 'danger', title: isAr ? 'هدف غير صالح' : 'Invalid Target', text: (isAr ? 'يجب أن يكون الهدف رقماً غير سالب بالثواني. الإعداد الحالي: ' : 'The target must be a non-negative number of seconds. Current setup: ') + setup + '.' };
+      return {
+        metrics: [{ label: L.total, val: NA }, { label: L.alloc, val: NA }, { label: L.lcpInp, val: NA }],
+        breakdown: [
+          { label: L.total, val: NA + ' · ' + setup },
+          { label: L.alloc, val: NA },
+          { label: L.lcpInp, val: NA },
+          { label: L.checklist, val: isAr ? 'حوّل الصور إلى WebP/AVIF مع تحميل كسول، وأجّل الجافاسكريبت وقسّمه، وقلّص الخطوط، وصغّر CSS وHTML.' : 'Convert images to WebP/AVIF with lazy loading, defer and split JavaScript, subset fonts, and minify CSS and HTML.' },
+          { label: L.headroom, val: NA }
+        ],
+        alert: alert
+      };
+    }
+    var target = p.value;
+    var typicalKb = page.img + page.js + page.css + page.fonts + page.html;
+    // kbps is kilobits/second; page weight is kilobytes (1 byte = 8 bits).
     var kbPerSec = net.kbps / 8;
-    var budgetKb = Math.max(0, (targetLcp - net.rtt) * kbPerSec);
+    var budgetKb = Math.max(0, (target - net.rtt) * kbPerSec);
     var projected = typicalKb / kbPerSec + net.rtt;
-    var pass = projected <= targetLcp;
-    var imgBudget = budgetKb * (page.img / typicalKb);
-    var jsBudget = budgetKb * (page.js / typicalKb);
+    var pass = target > 0 && projected <= target;
+    var keys = ['img', 'js', 'css', 'fonts', 'html'];
+    var alloc = {}, allocSum = 0;
+    keys.forEach(function (k) { alloc[k] = Math.round(budgetKb * page[k] / typicalKb); allocSum += alloc[k]; });
+    alloc.img += Math.round(budgetKb) - allocSum; // rounded parts sum to the rounded total
+    var allocVal = (isAr ? 'صور ' : 'Images ') + fmt(alloc.img) + ' · JS ' + fmt(alloc.js) + ' · CSS ' + fmt(alloc.css) + (isAr ? ' · خطوط ' : ' · Fonts ') + fmt(alloc.fonts) + ' · HTML ' + fmt(alloc.html) + ' KB';
     var headroom = budgetKb - typicalKb;
+    var verdict = pass ? (isAr ? 'ضمن الهدف' : 'Within target') : (isAr ? 'يحتاج تحسين' : 'Needs Work');
+    var lcpVal = (isAr ? 'زمن نقل تقديري لصفحة نموذجية ' : 'Estimated transfer time for a typical page ') + projected.toFixed(2) + 's / ' + fmtTrim(target, 2) + 's — ' + verdict + (isAr ? '؛ INP: غير قابل للتقدير من هذه المدخلات' : '; INP: N/A (not estimable from these inputs)');
+    var checklist = pass
+      ? (isAr ? 'حافظ على الوزن الحالي: صور WebP/AVIF مع تحميل كسول، وجافاسكريبت مؤجلة، وخطوط مقلّصة، وCSS وHTML مصغّرة.' : 'Hold current weight: WebP/AVIF images with lazy loading, deferred JavaScript, subset fonts, minified CSS and HTML.')
+      : (isAr ? 'اخفض نحو ' + fmt(Math.max(0, -headroom)) + ' KB: حوّل الصور إلى WebP/AVIF مع تحميل كسول، وأجّل الجافاسكريبت وقسّمه، وقلّص الخطوط، وصغّر CSS وHTML.' : 'Cut about ' + fmt(Math.max(0, -headroom)) + ' KB: convert images to WebP/AVIF with lazy loading, defer and split JavaScript, subset fonts, and minify CSS and HTML.');
+    var alertText = (isAr
+      ? 'على شبكة ' + net.ar + ' المفترضة (' + fmt(net.kbps) + ' kbps = ' + fmtTrim(kbPerSec, 1) + ' KB/s)، ' + page.ar + ' نموذجية بوزن ' + fmt(typicalKb) + ' KB تستغرق نقلاً تقديرياً ' + projected.toFixed(2) + ' ثانية مقابل هدف ' + fmtTrim(target, 2) + ' ثانية. هذا تقدير نقل فقط، وليس قياس LCP أو INP فعلياً.'
+      : 'On the assumed ' + net.en + ' profile (' + fmt(net.kbps) + ' kbps = ' + fmtTrim(kbPerSec, 1) + ' KB/s), a typical ' + page.en + ' at ' + fmt(typicalKb) + ' KB takes an estimated ' + projected.toFixed(2) + 's to transfer against a ' + fmtTrim(target, 2) + 's target. This is a transfer estimate only, not a measured LCP or INP.');
+    if (target === 0) alertText += isAr ? ' هدف صفر ثانية مستحيل، لذا الميزانية صفر.' : ' A zero-second target is impossible, so the budget is zero.';
+    else if (target <= net.rtt) alertText += isAr ? ' زمن الاستجابة وحده يتجاوز الهدف، لذا الميزانية صفر.' : ' Round-trip time alone exceeds the target, so the budget is zero.';
     return {
       metrics: [
-        { label: isAr ? 'زمن التحميل المتوقع لصفحة نموذجية' : 'Projected Load Time (Typical Page)', val: projected.toFixed(2) + 's' },
-        { label: isAr ? 'ميزانية الموارد القصوى للهدف' : 'Max Resource Budget for Target', val: fmt(budgetKb) + ' KB' },
-        { label: isAr ? 'حالة اجتياز مؤشر LCP' : 'Core Web Vitals Verdict', val: pass ? (isAr ? 'ناجح' : 'Good') : (isAr ? 'يحتاج تحسين' : 'Needs Work') }
+        { label: L.total, val: fmt(budgetKb) + ' KB' },
+        { label: L.alloc, val: allocVal },
+        { label: L.lcpInp, val: lcpVal }
       ],
       breakdown: [
-        { label: isAr ? 'الهدف والشبكة ونوع الصفحة' : 'Target, Network & Page Type', val: targetLcp.toFixed(1) + 's · ' + (isAr ? net.ar : net.en) + ' (' + fmt(net.kbps) + ' kbps = ' + fmt(kbPerSec) + ' KB/s) · ' + (isAr ? page.ar : page.en) },
-        { label: isAr ? 'ميزانية الصور الموصى بها' : 'Recommended Image Budget', val: fmt(imgBudget) + ' KB (typical ' + fmt(page.img) + ' KB)' },
-        { label: isAr ? 'ميزانية الجافاسكريبت الموصى بها' : 'Recommended JavaScript Budget', val: fmt(jsBudget) + ' KB (typical ' + fmt(page.js) + ' KB)' },
-        { label: isAr ? 'الهامش المتاح قبل تجاوز الهدف' : 'Headroom Before Missing Target', val: (headroom >= 0 ? '+' : '') + fmt(headroom) + ' KB vs ' + fmt(typicalKb) + ' KB typical weight' }
+        { label: L.total, val: fmt(budgetKb) + ' KB · ' + fmtTrim(target, 2) + 's · ' + setup + ' (' + fmt(net.kbps) + ' kbps = ' + fmtTrim(kbPerSec, 1) + ' KB/s)' },
+        { label: L.alloc, val: allocVal + (isAr ? ' (نموذجي: ' : ' (typical: ') + fmt(typicalKb) + ' KB)' },
+        { label: L.lcpInp, val: lcpVal },
+        { label: L.checklist, val: checklist },
+        { label: L.headroom, val: (headroom >= 0 ? '+' : '-') + fmt(Math.abs(headroom)) + ' KB vs ' + fmt(typicalKb) + ' KB ' + (isAr ? 'وزن نموذجي' : 'typical weight') }
       ],
-      alert: {
-        type: pass ? 'success' : 'danger',
-        title: isAr ? (pass ? 'الصفحة ضمن ميزانية الأداء' : 'وزن الصفحة يتجاوز ميزانية الأداء') : (pass ? 'Within Performance Budget' : 'Performance Budget Exceeded'),
-        text: isAr ? ('على شبكة ' + net.ar + ' (' + fmt(net.kbps) + ' kbps = ' + fmt(kbPerSec) + ' KB/s)، صفحة ' + page.ar + ' نموذجية بوزن ' + fmt(typicalKb) + ' KB تحمل في ' + projected.toFixed(2) + ' ثانية مقابل هدف ' + targetLcp.toFixed(1) + ' ثانية.') : ('On ' + net.en + ' (' + fmt(net.kbps) + ' kbps = ' + fmt(kbPerSec) + ' KB/s), a typical ' + page.en + ' at ' + fmt(typicalKb) + ' KB loads in ' + projected.toFixed(2) + 's against a ' + targetLcp.toFixed(1) + 's target.')
-      }
+      alert: { type: pass ? 'success' : 'danger', title: pass ? (isAr ? 'الصفحة النموذجية ضمن ميزانية الأداء' : 'Typical Page Within Performance Budget') : (isAr ? 'وزن الصفحة النموذجية يتجاوز ميزانية الأداء' : 'Typical Page Weight Exceeds Performance Budget'), text: alertText }
     };
   }
 
@@ -121,6 +160,16 @@
       }
     }
 
+    // Clear any rows/cards beyond what the engine returned (no stale values)
+    for (var x = (res.metrics || []).length; x < 8; x++) {
+      var xv = document.getElementById('val-metric-' + x), xl = document.getElementById('lbl-metric-' + x);
+      if (xv) xv.textContent = ''; if (xl) xl.textContent = '';
+    }
+    for (var y = (res.breakdown || []).length; y < 8; y++) {
+      var yl = document.getElementById('table-lbl-' + y), yv = document.getElementById('table-val-' + y);
+      if (yl) yl.textContent = ''; if (yv) yv.textContent = '';
+    }
+
     // Update alert recommendation banner
     var alertBox = document.getElementById('alert-banner');
     var alertTitle = document.getElementById('alert-banner-title');
@@ -138,21 +187,14 @@
     var lang = (window.DMApp && window.DMApp.getLanguage) ? window.DMApp.getLanguage() : 'ar';
     var res = calculateApp(inputs, lang);
     var isAr = (lang === 'ar');
-
-    var text = (isAr ? '=== تقرير ' : '=== Report: ') + 'مخطط ميزانية سرعة الموقع وحجم الأصول لمعايير تجربة الصفحة في الشرق الأوسط' + ' (' + APP_ID + ') ===\n\n';
+    var text = (isAr ? '=== تقرير: مخطط ميزانية سرعة الموقع وحجم الأصول لمعايير تجربة الصفحة في الشرق الأوسط' : '=== Report: Core Web Vitals Budget & Resource Weight Planner') + ' (' + APP_ID + ') ===\n\n';
     text += (isAr ? '[المدخلات]:\n' : '[Inputs]:\n');
-    for (var k in inputs) {
-      text += '  • ' + k + ': ' + inputs[k] + '\n';
-    }
+    for (var k in inputs) text += '  • ' + k + ': ' + (inputs[k] === '' ? (isAr ? '(فارغ)' : '(empty)') : inputs[k]) + '\n';
     text += '\n' + (isAr ? '[النتائج الرئيسية]:\n' : '[Key Results]:\n');
-    if (res.breakdown) {
-      for (var i = 0; i < res.breakdown.length; i++) {
-        text += '  • ' + res.breakdown[i].label + ': ' + res.breakdown[i].val + '\n';
-      }
-    }
-    if (res.alert) {
-      text += '\n' + (isAr ? '[التوصية]: ' : '[Recommendation]: ') + res.alert.title + ' - ' + res.alert.text + '\n';
-    }
+    (res.metrics || []).forEach(function (r) { text += '  • ' + r.label + ': ' + r.val + '\n'; });
+    text += '\n' + (isAr ? '[التفصيل]:\n' : '[Breakdown]:\n');
+    (res.breakdown || []).forEach(function (r) { text += '  • ' + r.label + ': ' + r.val + '\n'; });
+    if (res.alert) text += '\n' + (isAr ? '[التوصية]: ' : '[Recommendation]: ') + res.alert.title + ' - ' + res.alert.text + '\n';
     text += '\n' + (isAr ? 'تم الإنشاء عبر منظومة أدوات التسويق الرقمي الثابتة v2.0' : 'Generated by DM Static App Suite v2.0 (Zero Backend, Private)');
     return text;
   }
@@ -180,7 +222,7 @@
     var btnSave = document.getElementById('btn-save-state');
     if (btnSave) {
       btnSave.addEventListener('click', function () {
-        if (window.DMApp) window.DMApp.saveAppState(APP_ID, getInputs());
+        if (window.DMApp) window.DMApp.saveAppState(APP_ID, getInputs()); else if (window.localStorage) window.localStorage.setItem(APP_ID, JSON.stringify(getInputs()));
       });
     }
 
@@ -188,7 +230,7 @@
     if (btnCopy) {
       btnCopy.addEventListener('click', function () {
         var report = generateReportText();
-        if (window.DMApp) window.DMApp.copyToClipboard(report);
+        if (window.DMApp) window.DMApp.copyToClipboard(report); else if (navigator.clipboard) navigator.clipboard.writeText(report);
       });
     }
 

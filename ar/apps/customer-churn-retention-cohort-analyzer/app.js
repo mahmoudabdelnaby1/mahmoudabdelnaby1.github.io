@@ -10,13 +10,15 @@
   var outputsList = ["Monthly Churn Rate %", "Monthly Customer Retention Rate %", "Average Customer Lifespan (Months)", "Projected Annual Revenue Lost to Churn", "Profit Impact of Reducing Churn by 2% and 5%"];
   var defaultValues = {"start_customers": 1000, "new_customers_acquired": 150, "end_customers": 1085, "arpu_monthly": 45};
 
+  function num(v, def) { return (typeof v === 'number' && isFinite(v)) ? v : def; }
+  function na(isAr) { return isAr ? 'غير قابل للحساب' : 'N/A'; }
   function getInputs() {
     var inputs = {};
     var formElements = document.querySelectorAll('#app-form input, #app-form select, #app-form textarea');
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : 0; })(el.value);
+        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : NaN; })(el.value);
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,32 +38,32 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var start = Math.max(1, inp.start_customers || 1000);
-    var acquired = Math.max(0, inp.new_customers_acquired || 0);
-    var end = Math.max(0, inp.end_customers || 0);
-    var arpu = Math.max(0, inp.arpu_monthly || 0);
+    var start = Math.max(0, num(inp.start_customers, 1000));
+    var acquired = Math.max(0, num(inp.new_customers_acquired, 0));
+    var end = Math.max(0, num(inp.end_customers, 0));
+    var arpu = Math.max(0, num(inp.arpu_monthly, 0));
     var churned = Math.max(0, start + acquired - end);
-    var churn = Math.min(0.99, churned / start);
-    var retention = Math.max(0, 1 - churn);
-    var lifespan = churn > 0 ? Math.min(120, 1 / churn) : 120;
+    var churn = start > 0 ? churned / start : NaN;
+    var retention = isFinite(churn) ? 1 - churn : NaN;
+    var lifespan = (isFinite(churn) && churn > 0 && churn < 1) ? 1 / churn : NaN;
     var monthlyRevenue = end * arpu;
     var annualRevenueLost = churned * arpu * 12;
-    var halfLifeMonths = churn > 0 ? Math.round(Math.log(0.5) / Math.log(1 - churn)) : 120;
+    var halfLifeMonths = (isFinite(churn) && churn > 0 && churn < 1) ? Math.round(Math.log(0.5) / Math.log(1 - churn)) : NaN;
     var isAr = (lang === 'ar');
     return {
       metrics: [
-        { label: isAr ? 'معدل التسرب الشهري' : 'Monthly Churn Rate', val: (churn * 100).toFixed(1) + '%' },
-        { label: isAr ? 'معدل الاحتفاظ الشهري' : 'Monthly Retention Rate', val: (retention * 100).toFixed(1) + '%' },
-        { label: isAr ? 'متوسط عمر العميل' : 'Average Customer Lifespan', val: lifespan.toFixed(1) + ' ' + (isAr ? 'شهر' : 'months') }
+        { label: isAr ? 'معدل التسرب الشهري' : 'Monthly Churn Rate', val: isFinite(churn) ? (churn * 100).toFixed(1) + '%' : na(isAr) },
+        { label: isAr ? 'معدل الاحتفاظ الشهري' : 'Monthly Retention Rate', val: isFinite(retention) ? (retention * 100).toFixed(1) + '%' : na(isAr) },
+        { label: isAr ? 'متوسط عمر العميل' : 'Average Customer Lifespan', val: isFinite(lifespan) ? lifespan.toFixed(1) + ' ' + (isAr ? 'شهر' : 'months') : na(isAr) }
       ],
       breakdown: [
         { label: isAr ? 'العملاء المفقودون هذا الشهر' : 'Customers Lost This Month', val: Math.round(churned).toLocaleString() + ' / ' + Math.round(start).toLocaleString() },
         { label: isAr ? 'الإيراد الشهري من العملاء الحاليين' : 'Monthly Revenue from Active Customers', val: '$' + Math.round(monthlyRevenue).toLocaleString() + ' (' + Math.round(end).toLocaleString() + ' × $' + arpu.toLocaleString() + ')' },
         { label: isAr ? 'إيراد سنوي مهدد بسبب التسرب' : 'Annual Revenue Lost to Churn', val: '$' + Math.round(annualRevenueLost).toLocaleString() },
-        { label: isAr ? 'عمر النصف للعملاء (Half-Life)' : 'Retention Half-Life', val: halfLifeMonths + ' ' + (isAr ? 'شهر' : 'months') + ' · +' + Math.round(acquired).toLocaleString() + (isAr ? ' عميل جديد' : ' new') }
+        { label: isAr ? 'عمر النصف للعملاء (Half-Life)' : 'Retention Half-Life', val: isFinite(halfLifeMonths) ? halfLifeMonths + ' ' + (isAr ? 'شهر' : 'months') : na(isAr) + ' · +' + Math.round(acquired).toLocaleString() + (isAr ? ' عميل جديد' : ' new') }
       ],
       alert: {
-        type: churn <= 0.05 ? 'success' : (churn <= 0.08 ? 'warning' : 'danger'),
+        type: !isFinite(churn) ? 'warning' : (churn <= 0.05 ? 'success' : (churn <= 0.08 ? 'warning' : 'danger')),
         title: isAr ? ('تقييم الاحتفاظ: معدل تسرب ' + (churn*100).toFixed(1) + '%') : ('Retention Verdict: ' + (churn*100).toFixed(1) + '% Churn'),
         text: isAr ? (churn > 0.07 ? 'نسبة التسرب مرتفعة وتستنزف العملاء بسرعة، مما يرفع تكلفة الاستحواذ ويحد من النمو.' : 'منحنى احتفاظ صحي يضمن قيمة تراكمية مرتفعة واستقراراً تدفقياً.') : 'Churn is derived from start + new - end customers; lowering it compounds revenue.'
       }
@@ -102,6 +104,12 @@
       }
     }
 
+    // hide stale extra rows
+    for (var x = (res.breakdown ? res.breakdown.length : 0); x < 12; x++) {
+      var xl = document.getElementById('table-lbl-' + x), xv = document.getElementById('table-val-' + x);
+      if (xl) xl.textContent = ''; if (xv) xv.textContent = '';
+      var row = xl && xl.parentElement; if (row && row.style) row.style.display = 'none';
+    }
     // Update alert recommendation banner
     var alertBox = document.getElementById('alert-banner');
     var alertTitle = document.getElementById('alert-banner-title');

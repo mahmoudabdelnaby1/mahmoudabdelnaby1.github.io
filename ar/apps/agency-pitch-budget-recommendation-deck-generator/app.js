@@ -16,7 +16,8 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
+        var raw = String(el.value).trim();
+        inputs[el.id] = raw === '' ? NaN : parseFloat(raw.replace(/,/g, ''));
       } else {
         inputs[el.id] = el.value;
       }
@@ -28,18 +29,51 @@
     for (var k in values) {
       var el = document.getElementById(k);
       if (el) {
-        el.value = values[k];
+        el.value = (values[k] === null || values[k] === undefined) ? '' : values[k];
       }
     }
   }
 
   // Specific Application Calculation Engine
 
+
+  function num(v) { return (typeof v === 'number' && isFinite(v)) ? v : NaN; }
+  // Empty/invalid/negative/out-of-range input is never silently replaced by a
+  // default or a clamped value: every output becomes N/A with the reason.
+  function naResult(lang, metricLabels, rowCount, reasonEn, reasonAr) {
+    var isAr = (lang === 'ar');
+    var reason = isAr ? reasonAr : reasonEn;
+    var breakdown = [];
+    for (var i = 0; i < rowCount; i++) {
+      breakdown.push({ label: isAr ? 'التفاصيل' : 'Breakdown', val: 'N/A — ' + reason });
+    }
+    return {
+      metrics: metricLabels.map(function (l) { return { label: isAr ? l[1] : l[0], val: 'N/A' }; }),
+      breakdown: breakdown,
+      alert: { type: 'warning', title: isAr ? 'مدخلات ناقصة أو غير صالحة' : 'Missing or invalid input', text: reason }
+    };
+  }
+
   function calculateApp(inp, lang) {
     var isAr = (lang === 'ar');
-    var b = Math.max(0, isFinite(inp.target_monthly_budget) && inp.target_monthly_budget > 0 ? inp.target_monthly_budget : 20000);
-    var aov = Math.max(1, isFinite(inp.average_order_value) && inp.average_order_value > 0 ? inp.average_order_value : 200);
-    var brand = (inp.client_brand_name || '').trim() || (isAr ? 'العميل' : 'the client');
+    var labels = [
+      ['Projected Monthly Revenue / Leads', 'المبيعات أو العملاء المتوقعون شهرياً'],
+      ['Planning Assumption', 'افتراض التخطيط'],
+      ['Projected Orders / Pipeline Value', 'الطلبات المتوقعة أو قيمة الصفقات المحتملة']
+    ];
+    var b = num(inp.target_monthly_budget);
+    var aov = num(inp.average_order_value);
+    if (!isFinite(b) || !isFinite(aov)) {
+      return naResult(lang, labels, 4,
+        'Enter budget and order/deal value — an empty or invalid field is not treated as 0 or as a default.',
+        'أدخل الميزانية وقيمة الطلب أو الصفقة — الحقل الفارغ أو غير الصالح لا يُعامل كصفر ولا كقيمة افتراضية.');
+    }
+    if (b < 0 || aov < 0) {
+      return naResult(lang, labels, 4,
+        'Budget and order/deal value cannot be negative.',
+        'لا يمكن أن تكون الميزانية أو قيمة الطلب أو الصفقة سالبة.');
+    }
+    var brand = String(inp.client_brand_name || '').trim() || (isAr ? 'العميل' : 'the client');
     // All money figures are in the SAME currency the user entered the budget
     // and order/deal value in — no currency symbol is forced.
     function money(n) { return Math.round(n).toLocaleString('en-US') + (isAr ? ' وحدة عملة' : ' currency units'); }
@@ -61,8 +95,10 @@
     function tierVal(budget) {
       if (ind.kind === 'revenue') {
         var revLow = budget * ind.low, revHigh = budget * ind.high;
-        return money(budget) + (isAr ? ' ← مبيعات متوقعة ' : ' → projected revenue ') + money(revLow) + '–' + money(revHigh) +
-          ' · ' + Math.round(revLow / aov).toLocaleString('en-US') + '–' + Math.round(revHigh / aov).toLocaleString('en-US') + (isAr ? ' طلب' : ' orders');
+        var orders = aov > 0
+          ? Math.round(revLow / aov).toLocaleString('en-US') + '–' + Math.round(revHigh / aov).toLocaleString('en-US') + (isAr ? ' طلب' : ' orders')
+          : (isAr ? 'الطلبات N/A — قيمة الطلب صفر (قسمة على صفر)' : 'orders N/A — order value is 0 (division by zero)');
+        return money(budget) + (isAr ? ' ← مبيعات متوقعة ' : ' → projected revenue ') + money(revLow) + '–' + money(revHigh) + ' · ' + orders;
       }
       var leadsLow = budget / ind.cplHigh, leadsHigh = budget / ind.cplLow;
       var pipeLow = leadsLow * ind.closeRate * aov, pipeHigh = leadsHigh * ind.closeRate * aov;
@@ -77,7 +113,7 @@
       metrics = [
         { label: isAr ? 'المبيعات الشهرية المتوقعة' : 'Projected Monthly Revenue', val: money(b * ind.low) + '–' + money(b * ind.high) },
         { label: isAr ? 'افتراض عائد الإعلانات (ROAS)' : 'Assumed ROAS Range', val: ind.low.toFixed(1) + 'x–' + ind.high.toFixed(1) + 'x' },
-        { label: isAr ? 'الطلبات الشهرية المتوقعة' : 'Projected Monthly Orders', val: Math.round(b * ind.low / aov).toLocaleString('en-US') + '–' + Math.round(b * ind.high / aov).toLocaleString('en-US') + (isAr ? ' طلب' : ' orders') }
+        { label: isAr ? 'الطلبات الشهرية المتوقعة' : 'Projected Monthly Orders', val: aov > 0 ? Math.round(b * ind.low / aov).toLocaleString('en-US') + '–' + Math.round(b * ind.high / aov).toLocaleString('en-US') + (isAr ? ' طلب' : ' orders') : (isAr ? 'N/A — قيمة الطلب صفر (قسمة على صفر)' : 'N/A — order value is 0 (division by zero)') }
       ];
     } else {
       assumption = isAr
@@ -97,16 +133,18 @@
         { label: isAr ? 'عنوان العرض والافتراضات' : 'Pitch Headline & Assumptions', val: (isAr ? 'خطة نمو ' : 'Growth plan for ') + brand + ' — ' + (isAr ? ind.ar : ind.en) + '. ' + assumption }
       ]),
       alert: {
-        type: 'info',
-        title: isAr ? ('هيكل ميزانية ثلاثي جاهز للعرض على ' + brand) : ('3-Tier Pitch Recommendation Ready for ' + brand),
-        text: assumption
+        type: b === 0 ? 'warning' : 'info',
+        title: b === 0
+          ? (isAr ? 'ميزانية صفر — كل الباقات تتوقع صفراً' : 'Zero budget — every tier projects zero')
+          : (isAr ? ('هيكل ميزانية ثلاثي جاهز للعرض على ' + brand) : ('3-Tier Pitch Recommendation Ready for ' + brand)),
+        text: (b === 0 ? (isAr ? 'الميزانية المدخلة صفر، فكل الباقات الثلاث تتوقع صفراً. هذا صفر حقيقي من مدخلاتك وليس قيمة افتراضية. ' : 'The entered budget is zero, so all three tiers project zero. This is a real zero from your inputs, not a default. ') : '') + assumption
       }
     };
   }
 
   function updateUI() {
     var inputs = getInputs();
-    var lang = (window.DMApp && window.DMApp.getLanguage) ? window.DMApp.getLanguage() : 'ar';
+    var lang = (window.DMApp && window.DMApp.getLanguage) ? window.DMApp.getLanguage() : (document.documentElement.lang || 'en');
     var res = calculateApp(inputs, lang);
 
     // Update metric cards
@@ -137,6 +175,20 @@
       }
     }
 
+    // Clear any stale rows beyond what the engine returned
+    for (var cm = (res.metrics ? res.metrics.length : 0); cm < 3; cm++) {
+      var cVal = document.getElementById('val-metric-' + cm);
+      var cLbl = document.getElementById('lbl-metric-' + cm);
+      if (cVal) cVal.textContent = '';
+      if (cLbl) cLbl.textContent = '';
+    }
+    for (var cb = (res.breakdown ? res.breakdown.length : 0); cb < 8; cb++) {
+      var ctLbl = document.getElementById('table-lbl-' + cb);
+      var ctVal = document.getElementById('table-val-' + cb);
+      if (ctLbl) ctLbl.textContent = '';
+      if (ctVal) ctVal.textContent = '';
+    }
+
     // Update alert recommendation banner
     var alertBox = document.getElementById('alert-banner');
     var alertTitle = document.getElementById('alert-banner-title');
@@ -151,14 +203,15 @@
   // Bilingual report generator
   function generateReportText() {
     var inputs = getInputs();
-    var lang = (window.DMApp && window.DMApp.getLanguage) ? window.DMApp.getLanguage() : 'ar';
+    var lang = (window.DMApp && window.DMApp.getLanguage) ? window.DMApp.getLanguage() : (document.documentElement.lang || 'en');
     var res = calculateApp(inputs, lang);
     var isAr = (lang === 'ar');
 
-    var text = (isAr ? '=== تقرير ' : '=== Report: ') + 'مولد توصيات الميزانيات وتوقعات العائد لعروض وكالات التسويق' + ' (' + APP_ID + ') ===\n\n';
+    var text = (isAr ? '=== تقرير ' : '=== Report: ') + (isAr ? 'مولد توصيات الميزانيات وتوقعات العائد لعروض وكالات التسويق' : 'Agency Pitch Budget Recommendation Deck Generator') + ' (' + APP_ID + ') ===\n\n';
     text += (isAr ? '[المدخلات]:\n' : '[Inputs]:\n');
     for (var k in inputs) {
-      text += '  • ' + k + ': ' + inputs[k] + '\n';
+      var iv = inputs[k];
+      text += '  • ' + k + ': ' + ((typeof iv === 'number' && !isFinite(iv)) ? (isAr ? '(فارغ/غير صالح)' : '(empty/invalid)') : iv) + '\n';
     }
     text += '\n' + (isAr ? '[النتائج الرئيسية]:\n' : '[Key Results]:\n');
     if (res.breakdown) {

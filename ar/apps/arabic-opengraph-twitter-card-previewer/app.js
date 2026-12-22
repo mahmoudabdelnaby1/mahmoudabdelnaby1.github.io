@@ -36,13 +36,26 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var title = (inp.page_title || '').trim() || 'Page Title';
-    var desc = (inp.page_description || '').trim() || 'Page Description';
-    var img = (inp.image_url || '').trim() || 'https://via.placeholder.com/1200x630';
-    var canonical = (inp.canonical_url || '').trim() || 'https://example.com/';
-    var domain = canonical.replace(/^https?:\/\//i, '').split('/')[0] || 'example.com';
+    var title = (inp.page_title || '').trim();
+    var desc = (inp.page_description || '').trim();
+    var img = (inp.image_url || '').trim();
+    var canonical = (inp.canonical_url || '').trim();
+    var domain = canonical.replace(/^https?:\/\//i, '').split(/[\/?#]/)[0].replace(/:\d+$/, '');
+    var esc = function (t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+    var validUrl = function (u) { var m = u.match(/^https?:\/\/([^\s\/?#:]+)(:\d+)?([\/?#][^\s]*)?$/i); return !!m && (m[1].indexOf('.') !== -1 || m[1].toLowerCase() === 'localhost'); };
+    if (!validUrl(canonical)) domain = '';
+    title = esc(title); desc = esc(desc); img = esc(img); canonical = esc(canonical); domain = esc(domain);
 
     var isAr = (lang === 'ar');
+    var issues = [];
+    if (!title) issues.push(isAr ? 'العنوان فارغ' : 'title is empty');
+    if (!desc) issues.push(isAr ? 'الوصف فارغ' : 'description is empty');
+    if (!canonical) issues.push(isAr ? 'الرابط الأساسي فارغ' : 'canonical URL is empty');
+    else if (!validUrl(inp.canonical_url.trim())) issues.push(isAr ? 'الرابط الأساسي ليس رابطًا صحيحًا (يحتاج https:// ونطاقًا)' : 'canonical URL is not a valid URL (needs https:// and a domain)');
+    if (!img) issues.push(isAr ? 'رابط الصورة فارغ' : 'image URL is empty');
+    else if (!validUrl(inp.image_url.trim())) issues.push(isAr ? 'رابط الصورة ليس رابطًا صحيحًا (يحتاج https:// ونطاقًا)' : 'image URL is not a valid URL (needs https:// and a domain)');
+    if ((inp.page_title || '').trim().length > 60) issues.push(isAr ? 'العنوان أطول من 60 حرفًا وقد يُقص في بعض المنصات' : 'title exceeds 60 chars and may be truncated on some platforms');
+    if ((inp.page_description || '').trim().length > 200) issues.push(isAr ? 'الوصف أطول من 200 حرف وقد يُقص في بعض المنصات' : 'description exceeds 200 chars and may be truncated on some platforms');
     var tags = [
       '<meta property="og:type" content="article" />',
       '<meta property="og:title" content="' + title + '" />',
@@ -58,20 +71,20 @@
 
     return {
       metrics: [
-        { label: isAr ? 'طول عنوان المشاركة' : 'OG Title Length', val: title.length + ' chars' },
-        { label: isAr ? 'طول الوصف الاجتماعي' : 'OG Description Length', val: desc.length + ' chars' },
+        { label: isAr ? 'طول عنوان المشاركة' : 'OG Title Length', val: (inp.page_title || '').trim().length + ' chars' },
+        { label: isAr ? 'طول الوصف الاجتماعي' : 'OG Description Length', val: (inp.page_description || '').trim().length + ' chars' },
         { label: isAr ? 'الأبعاد المثالية للصورة' : 'Ideal Image Ratio', val: '1200 x 630 px (1.91:1)' }
       ],
       breakdown: [
-        { label: isAr ? 'وسوم Open Graph الكاملة' : 'Full Open Graph HTML Tags', val: tags.join(' ') },
-        { label: isAr ? 'نوع بطاقة تويتر' : 'Twitter Card Format', val: 'summary_large_image' },
-        { label: isAr ? 'رابط الصورة البصرية' : 'Social Share Image Asset', val: img },
-        { label: isAr ? 'النطاق المعروض للمستخدم' : 'Destination Domain Snippet', val: domain }
+        { label: isAr ? 'وسوم Open Graph الكاملة' : 'Full Open Graph HTML Tags', val: tags.join('\n') },
+        { label: isAr ? 'نوع بطاقة تويتر' : 'Twitter Card Format', val: 'summary_large_image' + (issues.length ? (isAr ? ' — توجد ملاحظات بالأسفل' : ' — see issues below') : (isAr ? ' — جاهزة' : ' — ready')) },
+        { label: isAr ? 'رابط الصورة البصرية' : 'Social Share Image Asset', val: img || (isAr ? '(فارغ)' : '(empty)') },
+        { label: isAr ? 'النطاق المعروض للمستخدم' : 'Destination Domain Snippet', val: domain || (isAr ? '(لا يوجد رابط أساسي)' : '(no canonical URL)') }
       ],
       alert: {
-        type: 'info',
-        title: isAr ? 'معاينة المشاركة في واتساب وتويتر ولينكد إن' : 'Social Card Ready',
-        text: isAr ? 'هذه الوسوم تضمن ظهور عنوان وصورة ووصف جذاب باللغة العربية عند مشاركة رابط الموقع على شبكات التواصل.' : 'Tags ensure rich visual preview rendering across WhatsApp, X, and LinkedIn.'
+        type: issues.length ? 'warning' : 'success',
+        title: issues.length ? (isAr ? 'البطاقة غير جاهزة بعد' : 'Social Card Not Ready Yet') : (isAr ? 'معاينة المشاركة في واتساب وتويتر ولينكد إن' : 'Social Card Ready'),
+        text: issues.length ? (isAr ? 'صحّح ما يلي قبل النشر: ' : 'Fix before publishing: ') + issues.join(isAr ? '؛ ' : '; ') + '.' : (isAr ? 'هذه الوسوم تعرض عنوانًا وصورة ووصفًا باللغة العربية عند مشاركة رابط الموقع على شبكات التواصل، بشرط أن تكون الصورة فعليًا بمقاس 1200×630.' : 'These tags render an Arabic title, image and description when the link is shared, provided the image really is 1200x630.')
       }
     };
   }

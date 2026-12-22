@@ -36,15 +36,15 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var cohort = Math.max(1, inp.initial_user_cohort || 500);
+    var cohort = Math.max(0, inp.initial_user_cohort || 0);
     var invites = Math.max(0, inp.invites_sent_per_user || 0);
     var acceptance = Math.min(100, Math.max(0, inp.invite_acceptance_rate_pct || 0)) / 100;
-    var cycleDays = Math.max(1, inp.cycle_time_days || 14);
+    var cycleDays = Math.max(0, inp.cycle_time_days || 0);
     var kFactor = invites * acceptance;
     var isViral = (kFactor >= 1.0);
     var gen1 = Math.round(cohort * kFactor), gen2 = Math.round(gen1 * kFactor), gen3 = Math.round(gen2 * kFactor);
     var totalViralGain = gen1 + gen2 + gen3;
-    var cyclesIn90 = Math.max(1, Math.floor(90 / cycleDays));
+    var cyclesIn90 = cycleDays > 0 ? Math.floor(90 / cycleDays) : 0;
     var gainByDay90 = 0, currentGen = cohort;
     for (var i = 0; i < cyclesIn90; i++) { currentGen = currentGen * kFactor; gainByDay90 += currentGen; }
     var isAr = (lang === 'ar');
@@ -85,8 +85,18 @@
       }
     }
 
-    // Update table breakdown rows
+    // Update table breakdown rows (dynamic: all engine rows, stale cleared)
     if (res.breakdown) {
+      var tbody = document.querySelector ? document.querySelector('tbody') : null;
+      if (tbody && document.createElement) {
+        tbody.innerHTML = '';
+        res.breakdown.forEach(function(row, b) {
+          var tr = document.createElement('tr');
+          var td1 = document.createElement('td'); td1.id = 'table-lbl-' + b; td1.style.fontWeight = '600'; td1.textContent = row.label;
+          var td2 = document.createElement('td'); td2.id = 'table-val-' + b; td2.style.textAlign = 'end'; td2.style.fontWeight = '700'; td2.textContent = row.val;
+          tr.appendChild(td1); tr.appendChild(td2); tbody.appendChild(tr);
+        });
+      }
       for (var b = 0; b < res.breakdown.length; b++) {
         var tLbl = document.getElementById('table-lbl-' + b);
         var tVal = document.getElementById('table-val-' + b);

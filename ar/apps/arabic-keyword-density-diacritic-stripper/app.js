@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
+        var rawNum = String(el.value).trim(); inputs[el.id] = rawNum === '' ? NaN : parseFloat(rawNum.replace(/[^0-9.\-]/g, ''));
       } else {
         inputs[el.id] = el.value;
       }
@@ -35,9 +35,11 @@
 
   // Specific Application Calculation Engine
 
+
   function calculateApp(inp, lang) {
     var text = inp.content_text || '';
     var kw = (inp.target_keyword || '').trim();
+    var isAr = (lang === 'ar');
 
     // Strip Tashkeel & normalize
     function norm(s) {
@@ -45,52 +47,82 @@
               .replace(/[إأآا]/g, 'ا')
               .replace(/ة/g, 'ه')
               .replace(/ى/g, 'ي')
-              .replace(/[^\w\s\u0600-\u06FF]/g, ' ')
+              .replace(/[،؛؟«»]/g, ' ').replace(/[^\w\s\u0600-\u06FF]/g, ' ')
               .toLowerCase();
     }
-
-    var cleanText = norm(text);
-    var cleanKw = norm(kw);
-
-    var allWords = cleanText.split(/\s+/).filter(function(w) { return w.length > 0; });
-    var stopWords = ['في','من','الى','إلى','على','عن','ان','أن','إن','ما','لا','لم','لن','هو','هي','كان','مع','هذا','هذه','ذلك','التي','الذي','بعد','قبل','عند','لدى','بين','غير','اكثر','أكثر','حيث','لضمان','باستخدام','يحرص','تعتبر','كل','اي','أي','ذو','ذات','نحو','لدى','لدي','فيه','فيها','منه','منها','به','بها','له','لها','و','ثم','او','أو','بل','لكن','قد','لقد','سوف','حتى','اذا','إذا','لو','كي','لذا','عبر','ضمن','خلال','نحو','لدى'];
-    var stopSet = {};
-    stopWords.forEach(function(w) { stopSet[norm(w)] = true; });
-    var excludeStops = (inp.ignore_common_words !== 'no');
-    var words = excludeStops ? allWords.filter(function(w) { return !stopSet[w]; }) : allWords;
-    var stoppedCount = allWords.length - words.length;
-    var totalWords = words.length;
-
-    var kwOccurrences = 0;
-    if (cleanKw) {
-      words.forEach(function(w) {
-        if (w === cleanKw || w.indexOf(cleanKw) !== -1) kwOccurrences++;
-      });
+    // Strip Arabic clitic prefixes (و/ف + ال/لل/بال/كال/ل) so للقهوة matches القهوة exactly,
+    // instead of substring matching which also fires inside unrelated longer words.
+    function stem(w) {
+      var s = w.replace(/^[وف](?=(ال|لل|بال|كال))/, '');
+      s = s.replace(/^(بال|كال|لل|ال)/, '');
+      return s;
     }
 
-    var density = totalWords > 0 ? ((kwOccurrences / totalWords) * 100) : 0;
-    var isAr = (lang === 'ar');
+    var cleanText = norm(text).replace(/\s+/g, ' ').trim();
+    var kwTokens = norm(kw).split(/\s+/).filter(function (w) { return w.length > 0; }).map(stem);
+    var allWords = cleanText ? cleanText.split(/\s+/) : [];
+    var stopWords = ['في','من','الى','على','عن','ان','ما','لا','لم','لن','هو','هي','كان','مع','هذا','هذه','ذلك','التي','الذي','بعد','قبل','عند','بين','غير','حيث','كل','اي','ذو','ذات','نحو','فيه','فيها','منه','منها','به','بها','له','لها','و','ثم','او','بل','لكن','قد','لقد','سوف','حتى','اذا','لو','كي','لذا','عبر','ضمن','خلال'];
+    var stopSet = {};
+    stopWords.forEach(function(w) { stopSet[stem(norm(w))] = true; });
+    var excludeStops = (inp.ignore_common_words !== 'no');
+    var contentWords = allWords.filter(function(w) { return !stopSet[stem(w)]; });
+    var stoppedCount = allWords.length - contentWords.length;
 
-    var status = density > 3.5 ? (isAr ? 'حشو مفرط خطير (Keyword Stuffing)' : 'Over-optimized / Keyword Stuffing') : (density >= 1.0 ? (isAr ? 'مثالي ومطابق لمعايير السيو (1% - 3%)' : 'Optimal Density (1% - 3%)') : (isAr ? 'منخفض وغير كافٍ (< 1%)' : 'Under-optimized (< 1%)'));
-    var alertType = density > 3.5 ? 'danger' : (density >= 1.0 ? 'success' : 'warning');
+    // Occurrences are counted over ALL words (a stop-word keyword still counts),
+    // supporting multi-word phrases as an exact normalized token sequence.
+    var kwOccurrences = null;
+    if (kwTokens.length) {
+      kwOccurrences = 0;
+      var stems = allWords.map(stem);
+      for (var i = 0; i + kwTokens.length <= stems.length; i++) {
+        var match = true;
+        for (var j = 0; j < kwTokens.length; j++) { if (stems[i + j] !== kwTokens[j]) { match = false; break; } }
+        if (match) kwOccurrences++;
+      }
+    }
+    // Density denominator is total words; phrase density weights by phrase length.
+    var density = (kwOccurrences !== null && allWords.length > 0)
+      ? (kwOccurrences * kwTokens.length / allWords.length) * 100 : null;
+
+    var status, alertType, alertText;
+    if (!allWords.length) {
+      status = isAr ? 'لا يوجد نص — الكثافة غير قابلة للحساب' : 'No text — density N/A'; alertType = 'warning';
+      alertText = isAr ? 'النص فارغ، لذا الكثافة غير قابلة للحساب (قسمة على صفر كلمة) وليست 0%. الصق نص المقال أولاً.' : 'The text is empty, so density is N/A (division by zero words), not 0%. Paste the article text first.';
+    } else if (density === null) {
+      status = isAr ? 'لم تُدخل كلمة مفتاحية — الكثافة غير قابلة للحساب' : 'No keyword entered — density N/A'; alertType = 'warning';
+      alertText = isAr ? 'الكلمة المفتاحية فارغة، لذا لا توجد كثافة لتقييمها. عدد الكلمات والنص المنظّف بالأسفل، وأدخل كلمة مفتاحية لحساب كثافتها.' : 'The keyword is empty, so there is no density to assess. Word count and cleaned text are below; enter a keyword to measure its density.';
+    } else if (kwOccurrences === 0) {
+      status = isAr ? 'الكلمة غير موجودة في النص (0%)' : 'Keyword not found in text (0%)'; alertType = 'warning';
+      alertText = isAr ? 'الكلمة المفتاحية "' + kw + '" لا تظهر في النص إطلاقاً. أضفها بشكل طبيعي في العنوان والمقدمة والنص.' : 'The keyword "' + kw + '" never appears in the text. Add it naturally in the title, introduction and body.';
+    } else if (density > 3.5) {
+      status = isAr ? 'حشو مفرط خطير (Keyword Stuffing)' : 'Over-optimized / Keyword Stuffing'; alertType = 'danger';
+      alertText = isAr ? 'تكرار الكلمة مرتفع جداً وقد يعرض الصفحة لعقوبة الحشو المفرط (Stuffing). قلل التكرار واستخدم مرادفات.' : 'High density risk. Reduce keyword occurrences and use synonyms.';
+    } else if (density >= 1.0) {
+      status = isAr ? 'مثالي ومطابق لمعايير السيو (1% - 3.5%)' : 'Optimal Density (1% - 3.5%)'; alertType = 'success';
+      alertText = isAr ? 'توزيع الكلمة المفتاحية سليم وطبيعي ويعزز صلة الصفحة بمحركات البحث.' : 'Natural keyword distribution aligned with modern SEO.';
+    } else {
+      status = isAr ? 'منخفض وغير كافٍ (< 1%)' : 'Under-optimized (< 1%)'; alertType = 'warning';
+      alertText = isAr ? 'كثافة الكلمة أقل من 1%، فقد لا يدرك محرك البحث موضوع الصفحة بوضوح. زد ظهورها بشكل طبيعي دون حشو.' : 'Density is under 1%, so search engines may not read the page topic clearly. Increase natural occurrences without stuffing.';
+    }
 
     return {
       metrics: [
-        { label: isAr ? 'كثافة الكلمة المفتاحية' : 'Keyword Density %', val: density.toFixed(2) + '%' },
-        { label: isAr ? 'عدد مرات التكرار' : 'Keyword Occurrences', val: kwOccurrences + ' ' + (isAr?'مرات':'times') },
-        { label: isAr ? 'إجمالي عدد الكلمات' : 'Total Word Count', val: totalWords + ' ' + (isAr?'كلمة':'words') }
+        { label: isAr ? 'كثافة الكلمة المفتاحية' : 'Keyword Density %', val: density === null ? 'N/A' : density.toFixed(2) + '%' },
+        { label: isAr ? 'عدد مرات التكرار' : 'Keyword Occurrences', val: kwOccurrences === null ? 'N/A' : kwOccurrences + ' ' + (isAr ? 'مرات' : 'times') },
+        { label: isAr ? 'إجمالي عدد الكلمات' : 'Total Word Count', val: allWords.length + ' ' + (isAr ? 'كلمة' : 'words') }
       ],
       breakdown: [
         { label: isAr ? 'الكلمة المفتاحية المستهدفة' : 'Target Keyword Analyzed', val: kw || 'N/A' },
-        { label: isAr ? 'عدد مرات ظهور الكلمة' : 'Exact Occurrences in Text', val: kwOccurrences.toString() },
-        { label: isAr ? 'إجمالي كلمات المقال' : 'Total Word Count', val: totalWords.toString() + (excludeStops ? (isAr ? ' (بعد استبعاد ' + stoppedCount + ' كلمة ربط من أصل ' + allWords.length + ')' : ' (excl. ' + stoppedCount + ' stop words of ' + allWords.length + ')') : (isAr ? ' (شامل كل الكلمات)' : ' (all words counted)')) },
-        { label: isAr ? 'النسبة المئوية للكثافة' : 'Exact Keyword Density %', val: density.toFixed(2) + '%' },
-        { label: isAr ? 'تقييم التوافق مع خوارزميات جوجل' : 'Google Algorithm Verdict', val: status }
+        { label: isAr ? 'عدد مرات الظهور (بعد التطبيع، شاملاً الصيغ المتصلة مثل للقهوة)' : 'Occurrences (normalized, incl. prefixed forms)', val: kwOccurrences === null ? 'N/A' : kwOccurrences.toString() },
+        { label: isAr ? 'إجمالي كلمات المقال (مقام الكثافة)' : 'Total Word Count (density denominator)', val: allWords.length.toString() + (excludeStops ? (isAr ? ' كلمة، منها ' + contentWords.length + ' كلمة محتوى بعد استبعاد ' + stoppedCount + ' كلمة ربط' : ' words, of which ' + contentWords.length + ' content words excl. ' + stoppedCount + ' stop words') : (isAr ? ' كلمة شاملة كل الكلمات (منها ' + stoppedCount + ' كلمة ربط)' : ' words, all counted (incl. ' + stoppedCount + ' stop words)')) },
+        { label: isAr ? 'النسبة المئوية للكثافة' : 'Exact Keyword Density %', val: density === null ? 'N/A' : density.toFixed(2) + '%' },
+        { label: isAr ? 'تقييم التوافق مع خوارزميات جوجل' : 'Google Algorithm Verdict', val: status },
+        { label: isAr ? 'النص المنظّف (بدون تشكيل، همزات موحّدة)' : 'Cleaned Normalized Text (diacritics stripped)', val: cleanText || 'N/A' }
       ],
       alert: {
         type: alertType,
         title: isAr ? ('تقييم الكثافة: ' + status) : ('Keyword Density: ' + status),
-        text: isAr ? (density > 3.5 ? 'تكرار الكلمة مرتفع جداً وقد يعرض الصفحة لعقوبة الحشو المفرط (Stuffing). قلل التكرار واستخدم مرادفات.' : 'توزيع الكلمة المفتاحية سليم وطبيعي ويعزز صلة الصفحة بمحركات البحث.') : (density > 3.5 ? 'High density risk trigger. Reduce keyword occurrences and use synonyms.' : 'Natural keyword distribution aligned with modern SEO.')
+        text: alertText
       }
     };
   }
@@ -115,6 +147,7 @@
       }
     }
 
+    for (var cm = (res.metrics ? res.metrics.length : 0); cm < 8; cm++) { var cv = document.getElementById('val-metric-' + cm); var cl = document.getElementById('lbl-metric-' + cm); if (cv) cv.textContent = ''; if (cl) cl.textContent = ''; }
     // Update table breakdown rows
     if (res.breakdown) {
       for (var b = 0; b < res.breakdown.length; b++) {
@@ -129,6 +162,7 @@
       }
     }
 
+    for (var cb = (res.breakdown ? res.breakdown.length : 0); cb < 12; cb++) { var bl = document.getElementById('table-lbl-' + cb); var bv = document.getElementById('table-val-' + cb); if (bl) bl.textContent = ''; if (bv) bv.textContent = ''; }
     // Update alert recommendation banner
     var alertBox = document.getElementById('alert-banner');
     var alertTitle = document.getElementById('alert-banner-title');
@@ -150,7 +184,7 @@
     var text = (isAr ? '=== تقرير ' : '=== Report: ') + 'محلل كثافة الكلمات المفتاحية باللغة العربية مع معالج إزالة التشكيل والهمزات' + ' (' + APP_ID + ') ===\n\n';
     text += (isAr ? '[المدخلات]:\n' : '[Inputs]:\n');
     for (var k in inputs) {
-      text += '  • ' + k + ': ' + inputs[k] + '\n';
+      text += '  • ' + k + ': ' + ((typeof inputs[k] === 'number' && !isFinite(inputs[k])) ? (isAr ? '(فارغ/غير صالح)' : '(empty/invalid)') : inputs[k]) + '\n';
     }
     text += '\n' + (isAr ? '[النتائج الرئيسية]:\n' : '[Key Results]:\n');
     if (res.breakdown) {
