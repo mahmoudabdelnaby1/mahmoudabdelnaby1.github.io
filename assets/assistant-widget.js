@@ -478,7 +478,7 @@
       '<a href="' + (ar?'/ar/#expertise':'/#expertise') + '">' + (ar?'التخصصات':'Expertise') + '</a>' +
       '<span class="ma-lib"><button type="button">' + (ar?'المكتبات':'Libraries') + ' ▾</button><span class="ma-lib-menu">' +
       lib.map(function(i){ return '<a href="'+i[1]+'">'+i[0]+'</a>'; }).join('') + '</span></span>' +
-      '<button type="button" class="ma-pill ma-search">⌕ ' + (ar?'ابحث':'Search') + '</button>' +
+      '<button type="button" class="ma-pill ma-search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="flex:none"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg> ' + (ar?'ابحث':'Search') + '</button>' +
       '<a class="ma-pill" href="' + (ar?'/':'/ar/') + '">' + (ar?'English':'عربي') + '</a>' +
       '<a class="ma-pill ma-wa" href="https://wa.me/201205904700" target="_blank" rel="noopener">WhatsApp</a>';
     var headerNav = document.querySelector('header .nav, header nav, .topbar .nav, .framework-topbar nav, .framework-topbar .nav');
@@ -507,6 +507,12 @@
       el.style.setProperty('top','auto','important');
     });
     host.classList.add('ma-unified-nav');
+    host.querySelectorAll('.ma-lib-menu a').forEach(function(el){
+      el.style.setProperty('padding','9px 14px','important');
+      el.style.setProperty('margin','0','important');
+      el.style.setProperty('line-height','1.3','important');
+      el.style.setProperty('height','auto','important');
+    });
     var libBtn = host.querySelector('.ma-lib > button');
     libBtn.addEventListener('click', function(e){ e.stopPropagation(); host.querySelector('.ma-lib').classList.toggle('ma-lib-open'); });
     document.addEventListener('click', function(){ var l=host.querySelector('.ma-lib'); if(l) l.classList.remove('ma-lib-open'); });
