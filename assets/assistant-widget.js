@@ -298,6 +298,7 @@
   /* ---------- open / close / restore ---------- */
   function setOpen(open) {
     panel.classList.toggle('ma-open', open);
+    if (open) document.querySelectorAll('.ma-selbtn').forEach(function(b){ b.style.display='none'; });
     fab.style.display = open ? 'none' : 'flex';
     if (open) setTimeout(function () { if(!history.length) msgs.scrollTop=0; input.focus(); }, 80);
     save();
@@ -424,7 +425,7 @@
   function onSelect() {
     var sel = window.getSelection();
     var txt = sel ? String(sel.toString()).trim() : '';
-    if (!txt || txt.length < 3 || panel.contains(sel.anchorNode)) { hideSel(); return; }
+    if (!txt || txt.length < 3 || panel.contains(sel.anchorNode) || panel.classList.contains('ma-open')) { hideSel(); return; }
     selText = txt.slice(0, 600);
     try {
       var r = sel.getRangeAt(0).getBoundingClientRect();
@@ -453,7 +454,7 @@
   document.body.appendChild(hoverBtn);
   var hoverTitle = '', hoverTimer = null, hoverSuppress = 0;
   document.addEventListener('mouseover', function (e) {
-    if (Date.now() < hoverSuppress) return;
+    if (Date.now() < hoverSuppress || panel.classList.contains('ma-open')) { hoverBtn.style.display='none'; return; }
     var a = e.target.closest ? e.target.closest('a[href],article,section,[class*="card"],h1,h2,h3,li') : null;
     if (!a || panel.contains(a) || a === hoverBtn || a.closest('#ma-panel,#ma-fab')) return;
     var title = (a.querySelector && a.querySelector('h1,h2,h3,h4') ? a.querySelector('h1,h2,h3,h4') : a).textContent.trim().replace(/\s+/g, ' ').slice(0, 140);
