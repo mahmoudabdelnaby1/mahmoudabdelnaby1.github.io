@@ -447,38 +447,6 @@
   });
   document.addEventListener('scroll', function () { var sel = window.getSelection(); if (!sel || !String(sel.toString()).trim()) hideSel(); }, true);
 
-  /* hover ask on page cards/links */
-  var hoverBtn = document.createElement('button');
-  hoverBtn.className = 'ma-selbtn'; hoverBtn.type = 'button';
-  hoverBtn.innerHTML = '<img src="/assets/assistant-avatar-sm.jpg" alt="">' + (pageLang === 'ar' ? 'اسأل محمود عن دي' : 'Ask Mahmoud about this');
-  document.body.appendChild(hoverBtn);
-  var hoverTitle = '', hoverTimer = null, hoverSuppress = 0;
-  document.addEventListener('mouseover', function (e) {
-    if (Date.now() < hoverSuppress || panel.classList.contains('ma-open')) { hoverBtn.style.display='none'; return; }
-    var a = e.target.closest ? e.target.closest('a[href],article,section,[class*="card"],h1,h2,h3,li') : null;
-    if (!a || panel.contains(a) || a === hoverBtn || a.closest('#ma-panel,#ma-fab,header,nav,footer,[class*="menu"],[class*="nav"],[id*="menu"],[id*="nav"]')) return;
-    var title = (a.querySelector && a.querySelector('h1,h2,h3,h4') ? a.querySelector('h1,h2,h3,h4') : a).textContent.trim().replace(/\s+/g, ' ').slice(0, 140);
-    if (title.length < 8) return;
-    if (!title) return;
-    hoverTitle = title;
-    clearTimeout(hoverTimer);
-    hoverTimer = setTimeout(function () {
-      var r = a.getBoundingClientRect();
-      hoverBtn.style.display = 'inline-flex';
-      hoverBtn.style.left = Math.max(8, Math.min(innerWidth - 220, r.right - 200)) + 'px';
-      hoverBtn.style.top = Math.max(8, r.top - 44) + 'px';
-    }, 450);
-  });
-  document.addEventListener('mouseout', function (e) {
-    if (e.relatedTarget === hoverBtn) return;
-    clearTimeout(hoverTimer);
-    setTimeout(function () { if (!hoverBtn.matches(':hover')) hoverBtn.style.display = 'none'; }, 250);
-  });
-  hoverBtn.addEventListener('click', function () {
-    hoverBtn.style.display = 'none'; hoverSuppress = Date.now() + 4000; setOpen(true);
-    send(pageLang === 'ar' ? ('اشرح لي «' + hoverTitle + '» دي بتعمل إيه؟') : ('Explain "' + hoverTitle + '" — what does it do?'));
-  });
-
   /* chips restored from sessionStorage lose handlers: rebind by text */
   msgs.querySelectorAll('.ma-chip').forEach(function (b) {
     if (!b.onclick) b.addEventListener('click', function () {
