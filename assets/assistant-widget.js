@@ -280,6 +280,10 @@
     var lang = detectLang(text);
     addMsg(text, 'user');
     history.push({ role: 'user', content: text });
+    if (/(أكلم محمود|اكلم محمود|تواصل مع محمود|واتساب|whatsapp|contact mahmoud|talk to mahmoud)/i.test(text)) {
+      addMsg(lang==='ar' ? 'تمام، محمود بيرد بنفسه على واتساب. اضغط الزر اللي تحت وهتفتح المحادثة على طول.' : 'Mahmoud replies personally on WhatsApp. Tap the button below to start the chat.', 'bot');
+      busy=false; sendBtn.disabled=false; save(); return;
+    }
     var typing = showTyping();
     function done() { typing.remove(); busy = false; sendBtn.disabled = false; save(); }
     if (WORKER_URL) {
