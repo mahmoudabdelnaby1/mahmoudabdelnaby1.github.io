@@ -500,6 +500,11 @@
       el.style.setProperty('line-height','42px','important');
       el.style.setProperty('display','inline-flex','important');
       el.style.setProperty('align-items','center','important');
+      el.style.setProperty('margin','0','important');
+      el.style.setProperty('vertical-align','middle','important');
+      el.style.setProperty('transform','none','important');
+      el.style.setProperty('position','static','important');
+      el.style.setProperty('top','auto','important');
     });
     host.classList.add('ma-unified-nav');
     var libBtn = host.querySelector('.ma-lib > button');
