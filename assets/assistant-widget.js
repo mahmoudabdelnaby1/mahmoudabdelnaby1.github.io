@@ -376,7 +376,7 @@
   var restored = false;
   try {
     var saved = JSON.parse(sessionStorage.getItem('ma-state') || 'null');
-    if (saved && saved.html && saved.lang === pageLang && saved.path === location.pathname) {
+    if (saved && saved.html && saved.lang === pageLang && saved.path === location.pathname && saved.html.indexOf("ma-chip") === -1) {
       msgs.innerHTML = saved.html;
       history = saved.history || [];
       restored = true;
