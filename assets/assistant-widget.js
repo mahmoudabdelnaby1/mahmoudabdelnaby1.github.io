@@ -310,10 +310,13 @@
       var cur = null;
       items.forEach(function (it) { if (it.url_en === location.pathname || it.url_ar === location.pathname) cur = it; });
       if (!cur) return;
-      var related = items.filter(function (it) { return it !== cur && it.category === cur.category && it.type === cur.type; }).slice(0, 3);
+      var curToks = {}; (cur._title || []).forEach(function (w) { curToks[w] = 1; });
+      var related = items.filter(function (it) { return it !== cur && it.type === cur.type; })
+        .map(function (it) { var sc = (it.category === cur.category ? 2 : 0); (it._title || []).forEach(function (w) { if (curToks[w]) sc += 3; }); (it._body || []).forEach(function (w) { if (curToks[w]) sc += 1; }); return { it: it, sc: sc }; })
+        .sort(function (a, b) { return b.sc - a.sc; }).slice(0, 3).map(function (x) { return x.it; });
       addMsg(pageLang === 'ar' ? ('إنت واقف على «' + (cur.title_ar || cur.title_en) + '». دي الصفحة وأقرب حاجات ليها، أو قولي هدفك وأرشح لك الأنسب.') : ('You are on "' + cur.title_en + '". Here it is with its closest matches, or tell me your goal.'), 'bot');
       addCards([cur].concat(related), pageLang);
-      msgs.scrollTop = 0;
+      setTimeout(function () { msgs.scrollTop = 0; }, 450);
     }).catch(function () {});
   }
   fab.addEventListener('click', function () { teaser.classList.remove('ma-show'); setOpen(true); showPageCards(); });
