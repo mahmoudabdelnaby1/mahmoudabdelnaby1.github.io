@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-026';
   var outputsList = ["Live Interactive WhatsApp Chat Link Preview Card", "Live Interactive X (Twitter) Summary Card Preview", "Live Interactive LinkedIn / Facebook Feed Post Preview", "Ready-to-Paste HTML <meta> Tags Header Block"];
-  var defaultValues = {"og_title": "دليل التسويق الرقمي والتجارة الإلكترونية في الخليج 2026", "og_description": "اكتشف أفضل الممارسات وحاسبات الميزانيات المخصصة للأسواق السعودية والإماراتية والمصرية لزيادة المبيعات والعائد.", "og_image_url": "https://example.com/images/mena-ecommerce-cover.jpg", "destination_domain": "marketinghub.com"};
+  var defaultValues = {"page_title": "دليل التسويق الرقمي والتجارة الإلكترونية في الخليج 2026", "page_description": "اكتشف أفضل الممارسات وحاسبات الميزانيات المخصصة للأسواق السعودية والإماراتية والمصرية لزيادة المبيعات والعائد.", "canonical_url": "https://marketinghub.com/mena-ecommerce-guide", "image_url": "https://example.com/images/mena-ecommerce-cover.jpg"};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,16 +36,18 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var title = inp.og_title || 'Page Title';
-    var desc = inp.og_description || 'Page Description';
-    var img = inp.og_image_url || 'https://via.placeholder.com/1200x630';
-    var domain = (inp.destination_domain || 'example.com').replace(/^https?:\/\//, '');
+    var title = (inp.page_title || '').trim() || 'Page Title';
+    var desc = (inp.page_description || '').trim() || 'Page Description';
+    var img = (inp.image_url || '').trim() || 'https://via.placeholder.com/1200x630';
+    var canonical = (inp.canonical_url || '').trim() || 'https://example.com/';
+    var domain = canonical.replace(/^https?:\/\//i, '').split('/')[0] || 'example.com';
 
     var isAr = (lang === 'ar');
     var tags = [
       '<meta property="og:type" content="article" />',
       '<meta property="og:title" content="' + title + '" />',
       '<meta property="og:description" content="' + desc + '" />',
+      '<meta property="og:url" content="' + canonical + '" />',
       '<meta property="og:image" content="' + img + '" />',
       '<meta property="og:site_name" content="' + domain + '" />',
       '<meta name="twitter:card" content="summary_large_image" />',

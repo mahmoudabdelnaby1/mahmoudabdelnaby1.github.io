@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-069';
   var outputsList = ["Projected Recovered Orders (at 3% baseline conversion)", "Gross Revenue Recovered from Bouncing Traffic", "Net Profit Realized After Discount Deductions", "Discount Breakeven Limit (Maximum allowable exit discount before margin loss)", "Live Interactive Arabic Exit-Popup HTML/CSS Preview Card"];
-  var defaultValues = {"monthly_unconverted_visitors": 25000, "average_order_value": 280, "exit_popup_conversion_rate_pct": 3.2, "discount_pct": 10};
+  var defaultValues = {"monthly_bouncing_visitors": 25000, "average_order_value": 280, "gross_margin_pct": 40, "exit_discount_pct": 10};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : 0; })(el.value);
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,33 +36,33 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var v = Math.max(1, inp.monthly_unconverted_visitors || 10000);
-    var aov = Math.max(1, inp.average_order_value || 100);
-    var popCvr = Math.min(20, Math.max(0.1, inp.exit_popup_conversion_rate_pct || 3.0)) / 100;
-    var disc = Math.min(50, Math.max(0, inp.discount_pct || 0)) / 100;
-
+    var v = Math.max(1, inp.monthly_bouncing_visitors || 25000);
+    var aov = Math.max(1, inp.average_order_value || 280);
+    var margin = Math.min(100, Math.max(0, inp.gross_margin_pct || 0)) / 100;
+    var discPct = Math.min(50, Math.max(0, inp.exit_discount_pct || 0));
+    var disc = discPct / 100;
+    var popCvr = Math.min(0.08, 0.015 + disc * 0.18);
     var recoveredOrders = Math.round(v * popCvr);
     var netAov = aov * (1 - disc);
     var grossRecovered = recoveredOrders * netAov;
-    var netProfitGain = grossRecovered * 0.40; // Assuming 40% gross product margin
-
+    var netProfitGain = grossRecovered * margin;
     var isAr = (lang === 'ar');
     return {
       metrics: [
-        { label: isAr ? 'المبيعات المستردة شهرياً' : 'Monthly Recovered Revenue', val: grossRecovered.toLocaleString() + ' SAR/EGP' },
+        { label: isAr ? 'المبيعات المستردة شهرياً' : 'Monthly Recovered Revenue', val: Math.round(grossRecovered).toLocaleString() + ' SAR/EGP' },
         { label: isAr ? 'الطلبات الإضافية المنقذة' : 'Saved Orders Count', val: recoveredOrders.toLocaleString() + ' orders' },
-        { label: isAr ? 'صافي الربح الإضافي المحقق' : 'Net Incremental Profit', val: netProfitGain.toLocaleString() + ' SAR/EGP' }
+        { label: isAr ? 'صافي الربح الإضافي المحقق' : 'Net Incremental Profit', val: Math.round(netProfitGain).toLocaleString() + ' SAR/EGP' }
       ],
       breakdown: [
-        { label: isAr ? 'الزوار المغادرون بدون شراء' : 'Unconverted Exit Traffic Pool', val: v.toLocaleString() },
-        { label: isAr ? 'معدل تحويل نافذة الخروج (Exit Popup)' : 'Exit-Intent Conversion Rate', val: (popCvr*100).toFixed(1) + '%' },
-        { label: isAr ? 'عدد الطلبات التي تم إنقاذها' : 'Total Rescued Orders', val: recoveredOrders.toLocaleString() },
-        { label: isAr ? 'قيمة المبيعات المستردة الصافية' : 'Net Recovered Revenue', val: grossRecovered.toLocaleString() }
+        { label: isAr ? 'الزوار المغادرون بدون شراء' : 'Unconverted Exit Traffic Pool', val: Math.round(v).toLocaleString() },
+        { label: isAr ? 'معدل تحويل نافذة الخروج عند خصم ' + discPct + '%' : 'Exit-Intent Conversion Rate at ' + discPct + '% Off', val: (popCvr*100).toFixed(2) + '%' },
+        { label: isAr ? 'قيمة الطلب بعد الخصم / الهامش' : 'Net AOV After Discount / Margin', val: netAov.toFixed(2) + ' · ' + (margin*100).toFixed(1) + '%' },
+        { label: isAr ? 'قيمة المبيعات المستردة الصافية' : 'Net Recovered Revenue', val: Math.round(grossRecovered).toLocaleString() }
       ],
       alert: {
-        type: 'success',
+        type: netProfitGain > 0 ? 'success' : 'warning',
         title: isAr ? 'إيرادات مستردة بدون دفع أي سنت إعلاني إضافي' : 'Zero-CAC Revenue Unlock',
-        text: isAr ? ('تفعيل نافذة الخروج الذكية بعرض خصم ' + (disc*100).toFixed(0) + '% ينقذ ' + recoveredOrders.toLocaleString() + ' طلب شهرياً بقيمة ' + grossRecovered.toLocaleString() + '!') : ('Exit popups rescue high-intent abandoning shoppers before bounce.')
+        text: isAr ? ('عرض خصم ' + discPct + '% عند الخروج ينقذ ' + recoveredOrders.toLocaleString() + ' طلب شهرياً، وصافي ربحه بعد الهامش ' + Math.round(netProfitGain).toLocaleString() + '.') : ('A ' + discPct + '% exit offer rescues ' + recoveredOrders.toLocaleString() + ' orders monthly.')
       }
     };
   }

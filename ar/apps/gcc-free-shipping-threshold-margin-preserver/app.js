@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-012';
   var outputsList = ["Recommended Free Shipping Threshold (SAR/AED/EGP)", "Required Basket Size Uplift (+% to reach threshold)", "Net Profit per Order at the Threshold", "Threshold Comparison Matrix (Conservative / Balanced / Aggressive)"];
-  var defaultValues = {"current_aov": 180, "gross_margin_pct": 45, "actual_shipping_cost_paid_to_courier": 25, "proposed_free_shipping_threshold": 250};
+  var defaultValues = {"current_aov": 180, "gross_margin_pct": 45, "shipping_subsidy_cost": 25, "desired_target_margin_pct": 20};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -35,34 +35,45 @@
 
   // Specific Application Calculation Engine
 
+
+  function num(v, def) {
+    if (v === null || v === undefined || v === '') return def;
+    var n = parseFloat(String(v).replace(/[^0-9.\-]/g, ''));
+    return isNaN(n) ? def : n;
+  }
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
   function calculateApp(inp, lang) {
-    var aov = Math.max(1, inp.current_aov || 100);
-    var margin = Math.min(100, Math.max(1, inp.gross_margin_pct || 40));
-    var shipCost = Math.max(0, inp.actual_shipping_cost_paid_to_courier || 20);
-    var threshold = Math.max(aov, inp.proposed_free_shipping_threshold || 200);
-
-    var optimalThreshold = Math.round(aov * 1.30);
-    var grossPerOrder = threshold * (margin / 100);
-    var netContribution = grossPerOrder - shipCost;
-    var minBasketToAbsorb = Math.round(shipCost / (margin / 100));
-
+    var aov = Math.max(1, num(inp.current_aov, 180));
+    var margin = Math.min(95, Math.max(1, num(inp.gross_margin_pct, 45)));
+    var shipCost = Math.max(0, num(inp.shipping_subsidy_cost, 25));
+    var target = Math.min(95, Math.max(0, num(inp.desired_target_margin_pct, 20)));
+    var spread = margin - target;
+    var feasible = spread > 0;
+    var minBasket = feasible ? Math.ceil(shipCost / (spread / 100)) : 0;
+    var optimalThreshold = Math.round(Math.max(aov * 1.30, minBasket));
+    var netContribution = optimalThreshold * (margin / 100) - shipCost;
+    var netMarginAfter = optimalThreshold > 0 ? (netContribution / optimalThreshold) * 100 : 0;
     var isAr = (lang === 'ar');
     return {
       metrics: [
-        { label: isAr ? 'الحد الأدنى لحماية الربح' : 'Min Basket to Absorb Shipping', val: minBasketToAbsorb.toFixed(0) + ' SAR/AED' },
-        { label: isAr ? 'العتبة المثلى الموصى بها' : 'Optimal Threshold (+30%)', val: optimalThreshold.toFixed(0) + ' SAR/AED' },
-        { label: isAr ? 'المساهمة الربحية عند الحد المقترح' : 'Net Contribution at Threshold', val: netContribution.toFixed(2) + ' SAR/AED' }
+        { label: isAr ? 'الحد الأدنى لحماية الربح' : 'Min Basket to Preserve Target Margin', val: feasible ? minBasket.toLocaleString() + ' SAR/AED' : (isAr ? 'غير قابل للتحقيق' : 'Not achievable') },
+        { label: isAr ? 'العتبة المثلى الموصى بها' : 'Optimal Recommended Threshold', val: optimalThreshold.toLocaleString() + ' SAR/AED' },
+        { label: isAr ? 'المساهمة الربحية عند العتبة الموصى بها' : 'Net Contribution at Recommended Threshold', val: netContribution.toFixed(2) + ' SAR/AED' }
       ],
       breakdown: [
         { label: isAr ? 'متوسط السلة الحالي' : 'Current Average Order Value (AOV)', val: aov.toFixed(2) },
-        { label: isAr ? 'الحد الأدنى الإلزامي لتغطية تكلفة الشحن' : 'Break-Even Free Shipping Floor', val: minBasketToAbsorb.toFixed(2) },
-        { label: isAr ? 'عتبة الشحن المجاني المقترحة' : 'Proposed Threshold', val: threshold.toFixed(2) },
-        { label: isAr ? 'هامش الربح بعد امتصاص تكلفة الشحن' : 'Net Gross Margin After Absorbing Shipping', val: ((netContribution / threshold) * 100).toFixed(1) + '%' }
+        { label: isAr ? 'تكلفة الشحن التي يتحملها المتجر' : 'Merchant Absorbed Shipping Cost', val: shipCost.toFixed(2) },
+        { label: isAr ? 'هامش الربح الصافي المستهدف' : 'Target Net Margin to Preserve', val: target.toFixed(1) + '%' },
+        { label: isAr ? 'هامش الربح بعد امتصاص تكلفة الشحن' : 'Net Margin After Absorbing Shipping', val: netMarginAfter.toFixed(1) + '%' }
       ],
       alert: {
-        type: threshold < minBasketToAbsorb ? 'danger' : 'success',
-        title: isAr ? (threshold < minBasketToAbsorb ? 'تحذير: عتبة الشحن تسبب خسائر' : 'عتبة شحن ممتازة ومحمية') : (threshold < minBasketToAbsorb ? 'Deficit Threshold Alert' : 'Safe Margin Preserving Threshold'),
-        text: isAr ? (threshold < minBasketToAbsorb ? 'العتبة المقترحة أقل من الحد الأدنى لتغطية الشحن! ارفع الحد إلى ' + minBasketToAbsorb + ' على الأقل.' : 'العتبة تحفز العملاء على إضافة منتجات إضافية وتغطي تكلفة التوصيل بالكامل.') : (threshold < minBasketToAbsorb ? 'Proposed threshold is below break-even floor. Increase threshold.' : 'Threshold safely covers shipping cost while lifting AOV.')
+        type: feasible ? 'success' : 'danger',
+        title: isAr ? (feasible ? 'عتبة شحن ممتازة ومحمية' : 'الهامش المستهدف أعلى من الهامش الإجمالي') : (feasible ? 'Safe Margin Preserving Threshold' : 'Target Margin Above Gross Margin'),
+        text: feasible
+          ? (isAr ? 'العتبة الموصى بها تحفز العملاء على إضافة منتجات وتغطي تكلفة التوصيل مع الحفاظ على الهامش المستهدف.' : 'Recommended threshold lifts basket size, covers shipping, and preserves your target net margin.')
+          : (isAr ? 'لا يمكن الحفاظ على هامش صافٍ يساوي أو يتجاوز الهامش الإجمالي بعد دفع الشحن — اخفض الهامش المستهدف أو ارفع هامش المنتج.' : 'A net margin at or above gross margin cannot survive absorbed shipping — lower the target or raise product margin.')
       }
     };
   }

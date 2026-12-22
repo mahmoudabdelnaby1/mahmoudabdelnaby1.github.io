@@ -8,7 +8,17 @@
 
   var APP_ID = 'APP-038';
   var outputsList = ["Cost Per Started Conversation (CPMC)", "Chat-to-Sale Closing Rate %", "True Cost Per Acquired Order (CPA/CPO)", "Real WhatsApp Campaign ROAS", "Sales Agent Performance Benchmark (Healthy >15% closing vs Low <8%)"];
-  var defaultValues = {"campaign_name": "ramadan_wa_conversations", "target_cpc": 0.65, "chat_to_order_conversion_rate_pct": 18, "average_order_value": 320};
+  var defaultValues = {"campaign_ad_spend": "", "conversations_started": "", "closed_orders_count": "", "total_sales_revenue": ""};
+
+
+  function parseNum(v, def) {
+    if (typeof v === 'number' && isFinite(v)) return v;
+    var m = String(v === null || v === undefined ? '' : v).replace(/,/g, '').match(/-?\d+(?:\.\d+)?/);
+    var n = m ? parseFloat(m[0]) : NaN;
+    return isFinite(n) ? n : def;
+  }
+  function pos(v, def) { var n = parseNum(v, 0); return n > 0 ? n : def; }
+  function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +26,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseNum(el.value, 0);
       } else {
         inputs[el.id] = el.value;
       }
@@ -34,35 +44,34 @@
   }
 
   // Specific Application Calculation Engine
-
   function calculateApp(inp, lang) {
-    var cpc = Math.max(0.01, inp.target_cpc || 0.5);
-    var cvr = Math.min(100, Math.max(0.1, inp.chat_to_order_conversion_rate_pct || 15)) / 100;
-    var aov = Math.max(1, inp.average_order_value || 200);
-
-    // Assume 85% of ad clicks actually initiate a message thread
-    var costPerChat = cpc / 0.85;
-    var cac = costPerChat / cvr;
-    var roas = aov / cac;
-
     var isAr = (lang === 'ar');
+    var spend = pos(inp.campaign_ad_spend, 5000);
+    var chats = pos(inp.conversations_started, 1000);
+    var orders = pos(inp.closed_orders_count, 180);
+    var revenue = pos(inp.total_sales_revenue, 57600);
+    var costPerChat = chats > 0 ? spend / chats : 0;
+    var cac = orders > 0 ? spend / orders : 0;
+    var roas = spend > 0 ? revenue / spend : 0;
+    var closeRate = chats > 0 ? orders / chats * 100 : 0;
+    var aov = orders > 0 ? revenue / orders : 0;
+    var profit = revenue - spend;
     return {
       metrics: [
-        { label: isAr ? 'تكلفة المحادثة (Cost per Chat)' : 'Cost per Started Chat', val: '$' + costPerChat.toFixed(2) },
-        { label: isAr ? 'تكلفة اكتساب الطلب (CAC)' : 'Customer Acquisition Cost (CAC)', val: '$' + cac.toFixed(2) },
-        { label: isAr ? 'العائد على الإنفاق (ROAS)' : 'Projected Campaign ROAS', val: roas.toFixed(2) + 'x' }
+        { label: isAr ? 'تكلفة المحادثة (Cost per Chat)' : 'Cost per Started Chat', val: costPerChat.toFixed(2) },
+        { label: isAr ? 'تكلفة اكتساب الطلب (CAC)' : 'Customer Acquisition Cost (CAC)', val: cac.toFixed(2) },
+        { label: isAr ? 'العائد على الإنفاق (ROAS)' : 'True Campaign ROAS', val: roas.toFixed(2) + 'x' }
       ],
       breakdown: [
-        { label: isAr ? 'تكلفة النقرة في إعلان واتساب (CPC)' : 'Target Ad Click Cost (CPC)', val: '$' + cpc.toFixed(2) },
-        { label: isAr ? 'تكلفة بدء المحادثة الفعلية' : 'True Cost per Opened WhatsApp Thread', val: '$' + costPerChat.toFixed(2) },
-        { label: isAr ? 'معدل تحويل المحادثات إلى شراء' : 'Sales Close Rate (% of Chats)', val: (cvr*100).toFixed(1) + '%' },
-        { label: isAr ? 'تكلفة اكتساب العميل المشتري (CAC)' : 'Customer Acquisition Cost', val: '$' + cac.toFixed(2) },
-        { label: isAr ? 'العائد المتوقع على الإنفاق الإعلاني' : 'Implied Direct ROAS', val: roas.toFixed(2) + 'x' }
+        { label: isAr ? 'معدل إغلاق المحادثات إلى طلبات' : 'Chat-to-Order Close Rate', val: closeRate.toFixed(1) + '% (' + fmt(orders) + ' / ' + fmt(chats) + ')' },
+        { label: isAr ? 'متوسط قيمة الطلب المغلق' : 'Average Closed Order Value', val: aov.toFixed(2) },
+        { label: isAr ? 'إجمالي الإنفاق مقابل الإيراد المحصل' : 'Spend vs Collected Revenue', val: fmt(spend) + ' → ' + fmt(revenue) },
+        { label: isAr ? 'صافي الربح قبل تكلفة المنتج' : 'Gross Profit Before Product Cost', val: fmt(profit) }
       ],
       alert: {
-        type: roas >= 3.0 ? 'success' : (roas >= 1.8 ? 'warning' : 'danger'),
-        title: isAr ? ('عائد الحملة: ' + roas.toFixed(2) + 'x') : ('Campaign ROAS: ' + roas.toFixed(2) + 'x'),
-        text: isAr ? (roas >= 3.0 ? 'أرقام ممتازة! إعلانات التحويل إلى واتساب تحقق عائداً استثمارياً مرتفعاً.' : 'معدل إغلاق المبيعات داخل المحادثات يحتاج إلى تحسين أو تدريب فريق الرد.') : (roas >= 3.0 ? 'Highly profitable Click-to-WhatsApp funnel.' : 'Close rate inside chats needs improvement.')
+        type: roas >= 3 ? 'success' : (roas >= 1.8 ? 'warning' : 'danger'),
+        title: isAr ? ('عائد الحملة الحقيقي: ' + roas.toFixed(2) + 'x') : ('True Campaign ROAS: ' + roas.toFixed(2) + 'x'),
+        text: isAr ? ('كل محادثة تكلف ' + costPerChat.toFixed(2) + ' وتغلق بنسبة ' + closeRate.toFixed(1) + '%، فتكلفة الطلب ' + cac.toFixed(2) + '.') : ('Each chat costs ' + costPerChat.toFixed(2) + ' and closes at ' + closeRate.toFixed(1) + '%, making CAC ' + cac.toFixed(2) + ' per order.')
       }
     };
   }

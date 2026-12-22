@@ -8,7 +8,17 @@
 
   var APP_ID = 'APP-029';
   var outputsList = ["Total Maximum Page Weight Budget (KB)", "Allocated Budget Breakdown (Images KB, JS KB, CSS KB, Fonts KB, HTML KB)", "Estimated LCP and INP Performance Score", "Actionable Optimization Checklist (WebP/AVIF, Font Subsetting, Lazy Loading)"];
-  var defaultValues = {"target_lcp_seconds": 2.5, "image_weight_kb": 850, "javascript_weight_kb": 450};
+  var defaultValues = {"target_load_time_seconds": "", "network_profile": "egypt_4g", "page_type": "landing_page"};
+
+
+  function parseNum(v, def) {
+    if (typeof v === 'number' && isFinite(v)) return v;
+    var m = String(v === null || v === undefined ? '' : v).replace(/,/g, '').match(/-?\d+(?:\.\d+)?/);
+    var n = m ? parseFloat(m[0]) : NaN;
+    return isFinite(n) ? n : def;
+  }
+  function pos(v, def) { var n = parseNum(v, 0); return n > 0 ? n : def; }
+  function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +26,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseNum(el.value, 0);
       } else {
         inputs[el.id] = el.value;
       }
@@ -34,34 +44,45 @@
   }
 
   // Specific Application Calculation Engine
-
   function calculateApp(inp, lang) {
-    var targetLcp = Math.max(0.5, inp.target_lcp_seconds || 2.5);
-    var imgKb = Math.max(0, inp.image_weight_kb || 0);
-    var jsKb = Math.max(0, inp.javascript_weight_kb || 0);
-
-    var totalKb = imgKb + jsKb;
-    // Regional 4G mobile baseline: 12 Mbps real throughput (~1500 KB/s) + 120ms RTT
-    var downloadTimeSec = (totalKb / 1500) + 0.24;
-    var pass = (downloadTimeSec <= targetLcp);
-
     var isAr = (lang === 'ar');
+    var targetLcp = Math.max(0.5, pos(inp.target_load_time_seconds, 2.5));
+    var network = inp.network_profile || 'egypt_4g';
+    var pageType = inp.page_type || 'landing_page';
+    var networks = { egypt_4g: { kbps: 1500, rtt: 0.24, en: 'Average 4G Egypt', ar: '4G مصر المتوسطة' }, gulf_5g: { kbps: 6250, rtt: 0.08, en: 'Fast 5G Gulf', ar: '5G الخليج السريعة' } };
+    var pages = {
+      landing_page: { en: 'Landing Page', ar: 'صفحة هبوط', img: 450, js: 250, css: 80, fonts: 60 },
+      ecommerce_product: { en: 'E-commerce Product', ar: 'صفحة منتج متجر', img: 850, js: 450, css: 120, fonts: 80 },
+      blog: { en: 'Blog', ar: 'مدونة', img: 650, js: 200, css: 90, fonts: 70 }
+    };
+    var net = networks[network] || networks.egypt_4g;
+    var page = pages[pageType] || pages.landing_page;
+    var typicalKb = page.img + page.js + page.css + page.fonts;
+    // Network speed is in kilobits/second; page weight is in kilobytes.
+    // 1 byte = 8 bits, so effective throughput in KB/s is kbps / 8.
+    var kbPerSec = net.kbps / 8;
+    var budgetKb = Math.max(0, (targetLcp - net.rtt) * kbPerSec);
+    var projected = typicalKb / kbPerSec + net.rtt;
+    var pass = projected <= targetLcp;
+    var imgBudget = budgetKb * (page.img / typicalKb);
+    var jsBudget = budgetKb * (page.js / typicalKb);
+    var headroom = budgetKb - typicalKb;
     return {
       metrics: [
-        { label: isAr ? 'زمن التحميل المتوقع (4G)' : 'Projected 4G Load Time', val: downloadTimeSec.toFixed(2) + 's' },
-        { label: isAr ? 'حجم الموارد الكلي' : 'Total Asset Weight', val: totalKb.toLocaleString() + ' KB' },
-        { label: isAr ? 'حالة اجتياز مؤشر LCP' : 'Core Web Vitals Verdict', val: pass ? (isAr ? 'ناجح (Good)' : 'Good (<= 2.5s)') : (isAr ? 'يحتاج تحسين' : 'Needs Work (> 2.5s)') }
+        { label: isAr ? 'زمن التحميل المتوقع لصفحة نموذجية' : 'Projected Load Time (Typical Page)', val: projected.toFixed(2) + 's' },
+        { label: isAr ? 'ميزانية الموارد القصوى للهدف' : 'Max Resource Budget for Target', val: fmt(budgetKb) + ' KB' },
+        { label: isAr ? 'حالة اجتياز مؤشر LCP' : 'Core Web Vitals Verdict', val: pass ? (isAr ? 'ناجح' : 'Good') : (isAr ? 'يحتاج تحسين' : 'Needs Work') }
       ],
       breakdown: [
-        { label: isAr ? 'الميزانية المستهدفة للـ LCP' : 'Target LCP Threshold', val: targetLcp.toFixed(1) + 's' },
-        { label: isAr ? 'إجمالي وزن الصور والأصول' : 'Image Resource Weight', val: imgKb.toLocaleString() + ' KB' },
-        { label: isAr ? 'إجمالي وزن ملفات الجافاسكريبت' : 'JavaScript Payload Weight', val: jsKb.toLocaleString() + ' KB' },
-        { label: isAr ? 'الوقت المستغرق على شبكة 4G إقليمية' : 'Estimated Mobile Download Duration', val: downloadTimeSec.toFixed(2) + 's' }
+        { label: isAr ? 'الهدف والشبكة ونوع الصفحة' : 'Target, Network & Page Type', val: targetLcp.toFixed(1) + 's · ' + (isAr ? net.ar : net.en) + ' (' + fmt(net.kbps) + ' kbps = ' + fmt(kbPerSec) + ' KB/s) · ' + (isAr ? page.ar : page.en) },
+        { label: isAr ? 'ميزانية الصور الموصى بها' : 'Recommended Image Budget', val: fmt(imgBudget) + ' KB (typical ' + fmt(page.img) + ' KB)' },
+        { label: isAr ? 'ميزانية الجافاسكريبت الموصى بها' : 'Recommended JavaScript Budget', val: fmt(jsBudget) + ' KB (typical ' + fmt(page.js) + ' KB)' },
+        { label: isAr ? 'الهامش المتاح قبل تجاوز الهدف' : 'Headroom Before Missing Target', val: (headroom >= 0 ? '+' : '') + fmt(headroom) + ' KB vs ' + fmt(typicalKb) + ' KB typical weight' }
       ],
       alert: {
         type: pass ? 'success' : 'danger',
-        title: isAr ? (pass ? 'الصفحة سريعة ومطابقة لمعايير جوجل CWV' : 'تحذير: وزن الصفحة يعيق اجتياز مؤشرات الأداء!') : (pass ? 'Core Web Vitals Compliant' : 'Performance Budget Exceeded'),
-        text: isAr ? (pass ? 'حجم الأصول خفيف ويضمن سرعة تحميل ممتازة وتجربة مستخدم سلسة على الموبايل.' : 'حجم الصور وملفات السكربت كبير جداً ويؤخر الـ LCP عن 2.5 ثانية. اضغط الصور إلى صيغة WebP.') : (pass ? 'Assets comply with performance budget.' : 'Payload exceeds 2.5s LCP threshold; compress images to WebP.')
+        title: isAr ? (pass ? 'الصفحة ضمن ميزانية الأداء' : 'وزن الصفحة يتجاوز ميزانية الأداء') : (pass ? 'Within Performance Budget' : 'Performance Budget Exceeded'),
+        text: isAr ? ('على شبكة ' + net.ar + ' (' + fmt(net.kbps) + ' kbps = ' + fmt(kbPerSec) + ' KB/s)، صفحة ' + page.ar + ' نموذجية بوزن ' + fmt(typicalKb) + ' KB تحمل في ' + projected.toFixed(2) + ' ثانية مقابل هدف ' + targetLcp.toFixed(1) + ' ثانية.') : ('On ' + net.en + ' (' + fmt(net.kbps) + ' kbps = ' + fmt(kbPerSec) + ' KB/s), a typical ' + page.en + ' at ' + fmt(typicalKb) + ' KB loads in ' + projected.toFixed(2) + 's against a ' + targetLcp.toFixed(1) + 's target.')
       }
     };
   }

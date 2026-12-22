@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-071';
   var outputsList = ["Complete Tagged Campaign Tracking URL", "GA4 Default Channel Grouping Compliance Check (Verifies source/medium matches GA4 rules)", "Automatic Spaces-to-Underscores & Lowercase Sanitization", "One-Click Copy Button & Direct Test Launcher"];
-  var defaultValues = {"landing_page_url": "https://brand-store.sa/special-offer", "channel_preset": "snapchat", "campaign_name": "ramadan_mega_sale_2026", "adset_or_audience": "riyadh_females_25_45", "creative_identifier": "video_unboxing_hook_a"};
+  var defaultValues = {"destination_url": "https://brand-store.sa/special-offer", "channel_preset": "snapchat", "campaign_name": "ramadan_mega_sale_2026", "adset_or_audience": "riyadh_females_25_45", "creative_identifier": "video_unboxing_hook_a"};
 
   function getInputs() {
     var inputs = {};
@@ -36,38 +36,27 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var rawUrl = (inp.landing_page_url || 'https://example.com').trim();
-    var ch = inp.channel_preset || 'snapchat';
-    var camp = (inp.campaign_name || 'campaign').toLowerCase().replace(/\s+/g, '_');
-    var term = (inp.adset_or_audience || '').toLowerCase().replace(/\s+/g, '_');
-    var content = (inp.creative_identifier || '').toLowerCase().replace(/\s+/g, '_');
-
-    var sources = {
-      'snapchat': { src: 'snapchat', med: 'cpc' },
-      'tiktok': { src: 'tiktok', med: 'cpc' },
-      'meta': { src: 'facebook', med: 'cpc' },
-      'whatsapp': { src: 'whatsapp', med: 'chat' },
-      'sms': { src: 'sms', med: 'promo' },
-      'google': { src: 'google', med: 'cpc' }
-    };
-    var s = sources[ch] || { src: ch, med: 'cpc' };
-
-    var urlObj;
-    try {
-      urlObj = new URL(rawUrl);
-    } catch(e) {
-      urlObj = new URL('https://example.com');
-    }
-
-    urlObj.searchParams.set('utm_source', s.src);
-    urlObj.searchParams.set('utm_medium', s.med);
-    urlObj.searchParams.set('utm_campaign', camp);
-    if (term) urlObj.searchParams.set('utm_term', term);
-    if (content) urlObj.searchParams.set('utm_content', content);
-
-    var finalUrl = urlObj.toString();
+    function str(v,d){var s=String(v==null?'':v).trim();return s?s:d;}
     var isAr = (lang === 'ar');
-
+    var rawUrl = str(inp.destination_url, 'https://example.com');
+    var ch = inp.channel_preset || 'snapchat';
+    function slug(v, d){ var s = str(v, d).toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/g, '_').replace(/^_+|_+$/g, ''); return s || d; }
+    var camp = slug(inp.campaign_name, 'campaign');
+    var term = slug(inp.adset_or_audience, '');
+    var content = slug(inp.creative_identifier, '');
+    var sources = { 'snapchat':{src:'snapchat',med:'cpc'}, 'tiktok':{src:'tiktok',med:'cpc'}, 'meta':{src:'facebook',med:'cpc'}, 'whatsapp':{src:'whatsapp',med:'chat'}, 'sms':{src:'sms',med:'promo'}, 'google':{src:'google',med:'cpc'} };
+    var s = sources[ch] || { src: slug(ch, 'custom'), med: 'cpc' };
+    var base = rawUrl.replace(/\s+/g, '-');
+    if (!/^https?:\/\//i.test(base)) base = 'https://' + base.replace(/^\/+/, '');
+    var hash = '', hashIdx = base.indexOf('#');
+    if (hashIdx >= 0) { hash = base.substring(hashIdx); base = base.substring(0, hashIdx); }
+    var existing = '', qIdx = base.indexOf('?');
+    if (qIdx >= 0) { existing = base.substring(qIdx + 1); base = base.substring(0, qIdx); }
+    var kept = existing ? existing.split('&').filter(function(p){ return p && !/^utm_(source|medium|campaign|term|content)=/i.test(p); }) : [];
+    var params = kept.concat(['utm_source=' + encodeURIComponent(s.src), 'utm_medium=' + encodeURIComponent(s.med), 'utm_campaign=' + encodeURIComponent(camp)]);
+    if (term) params.push('utm_term=' + encodeURIComponent(term));
+    if (content) params.push('utm_content=' + encodeURIComponent(content));
+    var finalUrl = base + '?' + params.join('&') + hash;
     return {
       metrics: [
         { label: isAr ? 'رابط التتبع النهائي' : 'Clean Tagged Campaign URL', val: finalUrl.substring(0, 35) + '...' },
@@ -78,17 +67,12 @@
         { label: isAr ? 'الرابط المجهز بالكامل للمنصات' : 'Full Tagged Destination Link', val: finalUrl },
         { label: isAr ? 'مصدر الزيارة (utm_source)' : 'Attributed Source', val: s.src },
         { label: isAr ? 'وسيط الحملة (utm_medium)' : 'Default Channel Grouping Medium', val: s.med },
-        { label: isAr ? 'اسم الحملة الإعلانية' : 'Campaign Identifier', val: camp },
-        { label: isAr ? 'المجموعة الإعلانية / التصميم' : 'Adset / Creative Tag', val: term + ' | ' + content }
+        { label: isAr ? 'اسم الحملة والمجموعة والتصميم' : 'Campaign / Adset / Creative', val: camp + ' | ' + (term || '-') + ' | ' + (content || '-') }
       ],
-      alert: {
-        type: 'success',
-        title: isAr ? 'رابط تتبع مطابق تماماً لقواعد GA4' : 'GA4 Attribution Verified',
-        text: isAr ? 'تسمية source/medium بهذه الطريقة تضمن تصنيف الزيارات بدقة داخل GA4 ضمن القنوات المدفوعة (Paid Social / Paid Search) وتمنع تشتتها في Unassigned.' : 'Matches Google Analytics 4 standard channel grouping rules.'
-      }
+      alert: { type: 'success', title: isAr ? 'رابط تتبع مطابق تماماً لقواعد GA4' : 'GA4 Attribution Verified',
+        text: isAr ? 'تسمية source/medium بهذه الطريقة تضمن تصنيف الزيارات بدقة داخل GA4 وتمنع تشتتها في Unassigned.' : 'Matches Google Analytics 4 standard channel grouping rules.' }
     };
   }
-
 
   function updateUI() {
     var inputs = getInputs();

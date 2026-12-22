@@ -48,14 +48,16 @@
             <label class="form-label" for="total_contacts">
               <span data-en="Total Contacts to Message" data-ar="إجمالي جهات الاتصال">Total Contacts to Message</span><span class="required">*</span>
             </label>
-            <input type="number" id="total_contacts" class="form-control" value="" step="1">
+            <input type="number" id="total_contacts" class="form-control" value="12000" step="1">
           </div>
           <div class="form-group">
             <label class="form-label" for="relationship_type">
               <span data-en="Contact Relationship (Existing Customers / Warm Leads / Cold Opt-in)" data-ar="طبيعة العلاقة بالجمهور">Contact Relationship (Existing Customers / Warm Leads / Cold Opt-in)</span><span class="required">*</span>
             </label>
             <select id="relationship_type" class="form-control">
-
+              <option value="existing_customers" data-en="Existing Customers" data-ar="عملاء حاليون" selected>Existing Customers</option>
+              <option value="warm_leads" data-en="Warm Leads" data-ar="عملاء محتملون مهتمون">Warm Leads</option>
+              <option value="cold_opt_in" data-en="Cold Opt-in" data-ar="جمهور بارد بموافقة">Cold Opt-in</option>
             </select>
           </div>
           <div class="form-group">
@@ -63,7 +65,8 @@
               <span data-en="Account Age (New Account <30 days / Aged Account)" data-ar="عمر الحساب ورقم الواتساب">Account Age (New Account &lt;30 days / Aged Account)</span><span class="required">*</span>
             </label>
             <select id="phone_type" class="form-control">
-
+              <option value="aged_account" data-en="Aged Account" data-ar="حساب قديم ومستقر" selected>Aged Account</option>
+              <option value="new_account" data-en="New Account (under 30 days)" data-ar="حساب جديد (أقل من 30 يوم)">New Account (under 30 days)</option>
             </select>
           </div>
           <div style="display:flex;gap:0.75rem;margin-top:1.5rem;flex-wrap:wrap;">

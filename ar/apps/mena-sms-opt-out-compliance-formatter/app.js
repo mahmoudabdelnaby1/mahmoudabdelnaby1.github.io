@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-037';
   var outputsList = ["Sender ID Validity Check (Max 11 chars, no special symbols, alphanumeric rules)", "Mandatory Opt-Out Footer Code Snippet (Arabic & English)", "Regulatory Compliance Checklist", "Clean Formatted Ready-to-Send Template"];
-  var defaultValues = {"brand_name": "عطور أصايل", "campaign_message": "عروض العيد بدأت! خصم 40% على جميع العطور الفاخرة لفترة محدودة. تسوق الآن عبر متجرنا: asayel.sa", "regulatory_market": "cst_ksa"};
+  var defaultValues = {"jurisdiction":"saudi_cst","sender_id":"BRANDNAME","opt_out_code":"500123"};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/,/g, '').replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -35,44 +35,26 @@
 
   // Specific Application Calculation Engine
 
+
   function calculateApp(inp, lang) {
-    var brand = inp.brand_name || '';
-    var msg = inp.campaign_message || '';
-    var mkt = inp.regulatory_market || 'cst_ksa';
-
-    var optOutSuffix = '';
-    if (mkt === 'cst_ksa') {
-      optOutSuffix = '\nلإلغاء الاشتراك أرسل ق إلى 50123';
-    } else if (mkt === 'ntra_egypt') {
-      optOutSuffix = '\nللإلغاء أرسل قف إلى 9999';
-    } else {
-      optOutSuffix = '\nTo unsubscribe send STOP to 1010';
-    }
-
-    var fullMsg = msg + optOutSuffix;
-    var len = fullMsg.length;
-    var segments = Math.ceil(len / 67); // Arabic unicode standard
-
-    var isAr = (lang === 'ar');
-    return {
-      metrics: [
-        { label: isAr ? 'طول الرسالة مع شرط الإلغاء' : 'Total Compliant Length', val: len + ' chars' },
-        { label: isAr ? 'عدد الأجزاء المحاسب عليها' : 'Total Billable Segments', val: segments + ' segments' },
-        { label: isAr ? 'حالة التوافق النظامي' : 'Regulatory Verdict', val: isAr ? 'نظامي ومطابق 100%' : '100% Legally Compliant' }
-      ],
-      breakdown: [
-        { label: isAr ? 'نص الرسالة النظامية الكاملة' : 'Full Regulatory Compliant SMS', val: fullMsg },
-        { label: isAr ? 'صيغة إلغاء الاشتراك المعتمدة' : 'Mandated Opt-Out Suffix', val: optOutSuffix.trim() },
-        { label: isAr ? 'الهيئة التنظيمية المسؤولة' : 'Telecom Authority Guidelines', val: mkt.toUpperCase() }
-      ],
-      alert: {
-        type: 'success',
-        title: isAr ? 'رسالة نظامية تحمي حسابك من الغرامات' : 'Legally Compliant Broadcast',
-        text: isAr ? 'تضمين وسم إلغاء الاشتراك شرط إلزامي من هيئات الاتصالات في مصر والخليج لتفادي إيقاف اسم المرسل (Sender ID).' : 'Complies strictly with regional telecom spam regulations.'
-      }
-    };
+    var isAr=(lang==='ar'), sender=String(inp.sender_id||'').trim(), code=String(inp.opt_out_code||'').trim()||'500123';
+    var rules={saudi_cst:{auth:isAr?'هيئة الاتصالات السعودية CST':'Saudi CST/CITC',ar:'لإلغاء الاشتراك أرسل ق إلى ',en:'To unsubscribe send STOP to '},
+      egypt_ntra:{auth:isAr?'الجهاز القومي لتنظيم الاتصالات NTRA':'Egypt NTRA',ar:'للإلغاء أرسل قف إلى ',en:'To unsubscribe send STOP to '},
+      uae_tdra:{auth:isAr?'هيئة تنظيم الاتصالات TDRA':'UAE TDRA',ar:'لإلغاء الاشتراك أرسل STOP إلى ',en:'To unsubscribe send STOP to '}};
+    var rule=rules[inp.jurisdiction]||rules.saudi_cst, valid=/^[A-Za-z0-9]{1,11}$/.test(sender);
+    var footerAr=rule.ar+code, footerEn=rule.en+code;
+    var template=(isAr?'[نص رسالتك التسويقية]':'[Your campaign message]')+'\n'+(isAr?footerAr:footerEn);
+    var segments=Math.max(1,Math.ceil(template.length/67));
+    return {metrics:[{label:isAr?'صلاحية اسم المرسل':'Sender ID Validity',val:valid?(isAr?'صالح':'Valid'):(isAr?'غير صالح':'Invalid')},
+      {label:isAr?'طول اسم المرسل':'Sender ID Length',val:sender.length+' / 11'},
+      {label:isAr?'أجزاء قالب الرسالة':'Template Segments',val:segments+' segments'}],
+    breakdown:[{label:isAr?'قالب رسالة نظامي جاهز':'Compliant Message Template',val:(sender||'BRANDNAME')+': '+template},
+      {label:isAr?'صيغة إلغاء الاشتراك (عربي)':'Opt-Out Footer (Arabic)',val:footerAr},
+      {label:isAr?'صيغة إلغاء الاشتراك (إنجليزي)':'Opt-Out Footer (English)',val:footerEn},
+      {label:isAr?'الهيئة التنظيمية':'Telecom Authority',val:rule.auth+' — '+(valid?(isAr?'اسم المرسل مطابق: حروف وأرقام حتى 11 خانة':'Sender ID compliant: alphanumeric, max 11 chars'):(isAr?'اسم المرسل يجب أن يكون حروفًا وأرقامًا فقط حتى 11 خانة وبدون مسافات':'Sender ID must be alphanumeric only, max 11 chars, no spaces'))}],
+    alert:{type:valid?'success':'warning',title:isAr?'تنسيق إلغاء اشتراك نظامي':'Compliant Opt-Out Format',
+      text:isAr?'ضمّن سطر إلغاء الاشتراك في كل رسالة تسويقية وسجّل اسم المرسل لدى المشغل لتفادي إيقافه.':'Include the opt-out line in every marketing SMS and register the Sender ID with your operator to avoid suspension.'}};
   }
-
 
   function updateUI() {
     var inputs = getInputs();

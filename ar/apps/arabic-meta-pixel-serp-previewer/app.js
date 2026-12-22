@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -38,7 +38,11 @@
   function calculateApp(inp, lang) {
     var title = inp.meta_title || '';
     var desc = inp.meta_description || '';
-    var url = inp.target_url || 'https://example.com';
+    var url = (inp.target_url || '').trim() || 'https://example.com';
+    var urlClean = url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+    var urlParts = urlClean.split('/');
+    var breadcrumb = urlParts[0] + (urlParts.length > 1 ? ' › ' + urlParts.slice(1).join(' › ') : '');
+    var urlPx = Math.round(urlClean.length * 7.5);
     var isMobile = (inp.view_mode === 'mobile');
 
     // Approximate Google pixel width metrics for Arabic typography (Arial 20px / 14px)
@@ -72,7 +76,7 @@
         { label: isAr ? 'طول العنوان بالبكسل' : 'Exact Title Pixel Width', val: titlePx + 'px (' + (titleTruncated ? (isAr?'يتجاوز الحد':'Over limit') : (isAr?'مطابق':'Safe')) + ')' },
         { label: isAr ? 'طول الوصف بالبكسل' : 'Exact Snippet Pixel Width', val: descPx + 'px (' + (descTruncated ? (isAr?'يتجاوز الحد':'Over limit') : (isAr?'مطابق':'Safe')) + ')' },
         { label: isAr ? 'معاينة وسم Title' : 'Title HTML Tag', val: '<title>' + title + '</title>' },
-        { label: isAr ? 'معاينة وسم Meta Description' : 'Description Meta Tag', val: '<meta name="description" content="' + desc + '">' },
+        { label: isAr ? 'معاينة رابط النتيجة في جوجل' : 'SERP URL Breadcrumb Preview', val: breadcrumb + ' (' + urlClean.length + ' chars · ~' + urlPx + 'px' + (urlPx > 400 ? (isAr ? ' — طويل، اختصره' : ' — long, shorten it') : (isAr ? ' — طول مناسب' : ' — good length')) + ')' },
         { label: isAr ? 'نصيحة التحسين الفورية' : 'Optimization Advice', val: titleTruncated ? (isAr ? 'احذف ' + Math.round((titlePx - maxTitle)/11) + ' حروف من العنوان لتفادي ظهور علامة (...)' : 'Trim title to prevent truncation') : (isAr ? 'الطول مثالي ويظهر بالكامل في نتائج البحث' : 'Optimal length, no truncation') }
       ],
       alert: {

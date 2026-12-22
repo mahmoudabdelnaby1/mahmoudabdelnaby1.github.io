@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-093';
   var outputsList = ["Projected Gulf Market CPA ($ and Local Currency)", "Market Cost Multiplier (e.g. KSA is ~3.8x Egypt ad cost)", "Required 90-Day Media Budget Runway", "Minimum Viable Testing Budget (to exit ad set learning phases)", "Localized Trust & Compliance Requirements Checklist"];
-  var defaultValues = {"target_market": "ksa", "vertical": "ecommerce", "target_monthly_orders": 500, "blended_target_cac": 35};
+  var defaultValues = {"current_home_market": "egypt", "target_expansion_market": "ksa", "home_cpa_usd": 10, "monthly_sales_target_units": 500};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -35,32 +35,47 @@
 
   // Specific Application Calculation Engine
 
+
+  function num(v, def) {
+    if (v === null || v === undefined || v === '') return def;
+    var n = parseFloat(String(v).replace(/[^0-9.\-]/g, ''));
+    return isNaN(n) ? def : n;
+  }
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
   function calculateApp(inp, lang) {
-    var orders = Math.max(10, inp.target_monthly_orders || 200);
-    var cac = Math.max(5, inp.blended_target_cac || 30);
-    var mkt = inp.target_market || 'ksa';
-
-    var mediaSpend = orders * cac;
-    var testingBuffer = mediaSpend * 0.25; // 25% learning/creative validation buffer
-    var totalLaunchCapital = mediaSpend + testingBuffer;
-
+    var orders = Math.max(1, num(inp.monthly_sales_target_units, 500));
+    var homeCpa = Math.max(0, num(inp.home_cpa_usd, 10));
+    var homeIndex = { egypt: 1.0, jordan: 1.6, regional: 2.2 };
+    var targetIndex = { ksa: 3.8, uae: 4.2, kuwait: 3.4, qatar: 3.6 };
+    var homeNames = { egypt: { en: 'Egypt', ar: 'مصر' }, jordan: { en: 'Jordan', ar: 'الأردن' }, regional: { en: 'Regional', ar: 'إقليمي' } };
+    var targetNames = { ksa: { en: 'Saudi Arabia', ar: 'السعودية' }, uae: { en: 'UAE', ar: 'الإمارات' }, kuwait: { en: 'Kuwait', ar: 'الكويت' }, qatar: { en: 'Qatar', ar: 'قطر' } };
+    var home = homeIndex[inp.current_home_market] ? inp.current_home_market : 'egypt';
+    var target = targetIndex[inp.target_expansion_market] ? inp.target_expansion_market : 'ksa';
+    var multiplier = targetIndex[target] / homeIndex[home];
+    var projectedCac = homeCpa * multiplier;
+    var mediaSpend = orders * projectedCac;
+    var testingBuffer = mediaSpend * 0.25;
+    var ninetyDay = (mediaSpend + testingBuffer) * 3;
     var isAr = (lang === 'ar');
     return {
       metrics: [
-        { label: isAr ? 'رأس مال إطلاق التوسع الموصى به' : 'Recommended Launch Capital', val: '$' + Math.round(totalLaunchCapital).toLocaleString() },
+        { label: isAr ? 'تكلفة الاكتساب المتوقعة في السوق الجديد' : 'Projected CPA in New Market', val: '$' + projectedCac.toFixed(2) },
         { label: isAr ? 'ميزانية الإعلانات الشهرية المستهدفة' : 'Target Monthly Media Spend', val: '$' + Math.round(mediaSpend).toLocaleString() },
-        { label: isAr ? 'هامش اختبار الخوارزميات المبدئي' : 'Testing Learning Buffer (25%)', val: '$' + Math.round(testingBuffer).toLocaleString() }
+        { label: isAr ? 'ميزانية تشغيل 90 يوماً مع هامش الاختبار' : '90-Day Budget incl. Testing Buffer', val: '$' + Math.round(ninetyDay).toLocaleString() }
       ],
       breakdown: [
-        { label: isAr ? 'عدد الطلبات المستهدفة في السوق الجديد' : 'Target Monthly Order Volume', val: orders.toLocaleString() },
-        { label: isAr ? 'تكلفة اكتساب العميل المخططة (CAC)' : 'Target Blended CAC', val: '$' + cac.toFixed(2) },
-        { label: isAr ? 'صافي الإنفاق الإعلاني المباشر' : 'Direct Media Spend', val: '$' + Math.round(mediaSpend).toLocaleString() },
-        { label: isAr ? 'السوق الإقليمي المختار' : 'Target Expansion Jurisdiction', val: mkt.toUpperCase() }
+        { label: isAr ? 'معامل تكلفة السوق المستهدف مقارنة بسوقك' : 'Market Cost Multiplier vs Home Market', val: multiplier.toFixed(2) + '×' },
+        { label: isAr ? 'السوق الحالي إلى السوق المستهدف' : 'Home Market → Target Market', val: (isAr ? homeNames[home].ar : homeNames[home].en) + ' → ' + (isAr ? targetNames[target].ar : targetNames[target].en) },
+        { label: isAr ? 'عدد الطلبات المستهدفة في السوق الجديد' : 'Target Monthly Order Volume', val: Math.round(orders).toLocaleString() },
+        { label: isAr ? 'هامش اختبار الخوارزميات المبدئي (25%)' : 'Testing Learning Buffer (25% / month)', val: '$' + Math.round(testingBuffer).toLocaleString() },
+        { label: isAr ? 'صافي الإنفاق الإعلاني المباشر شهرياً' : 'Direct Monthly Media Spend', val: '$' + Math.round(mediaSpend).toLocaleString() }
       ],
       alert: {
         type: 'info',
         title: isAr ? 'ميزانية معتمدة لدخول السوق الخليجي' : 'GCC Expansion Budget Ready',
-        text: isAr ? 'رصد ميزانية اختبار أولية لمدة 30 يوماً تضمن اجتياز مرحلة التعلم وتدريب بيكسل المنصات على الجمهور الجديد بأمان.' : 'Includes 25% algorithmic learning buffer for new pixel market warming.'
+        text: isAr ? 'رصد ميزانية اختبار أولية لمدة 30 يوماً يضمن اجتياز مرحلة التعلم وتدريب بيكسل المنصات على الجمهور الجديد بأمان.' : 'Includes a 25% algorithmic learning buffer for new pixel market warming.'
       }
     };
   }

@@ -8,7 +8,17 @@
 
   var APP_ID = 'APP-085';
   var outputsList = ["5-Step Scheduled Calendar Cadence with Exact Send Dates", "Touchpoint Angle Blueprint (Touch 1: Value Hook, Touch 2: Case Study, Touch 3: Quick Question, Touch 4: Resource, Touch 5: Breakup)", "Optimal Send Time Window (e.g. 08:30 - 10:00 AM local time)", "Automatic Weekend & Friday Blackout Protection"];
-  var defaultValues = {"industry_target": "real_estate_gcc", "sequence_steps_count": 4, "business_working_days": "gcc_sun_thu"};
+  var defaultValues = {"campaign_start_date": "", "target_country_weekend": "saudi_egypt_sun_thu", "prospect_seniority": "c_suite"};
+
+
+  function parseNum(v, def) {
+    if (typeof v === 'number' && isFinite(v)) return v;
+    var m = String(v === null || v === undefined ? '' : v).replace(/,/g, '').match(/-?\d+(?:\.\d+)?/);
+    var n = m ? parseFloat(m[0]) : NaN;
+    return isFinite(n) ? n : def;
+  }
+  function pos(v, def) { var n = parseNum(v, 0); return n > 0 ? n : def; }
+  function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +26,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseNum(el.value, 0);
       } else {
         inputs[el.id] = el.value;
       }
@@ -34,36 +44,57 @@
   }
 
   // Specific Application Calculation Engine
-
   function calculateApp(inp, lang) {
-    var isGcc = (inp.business_working_days === 'gcc_sun_thu');
-
-    var plan = isGcc ? [
-      { step: 'الرسالة 1 (الأحد 9:30 صباحاً)', desc: 'افتتاحية أسبوع العمل: استفسار سريع عن التحدي الأكبر وعرض قيمة مخصص' },
-      { step: 'الرسالة 2 (الثلاثاء 10:15 صباحاً)', desc: 'متابعة ناعمة: مشاركة دراسة حالة بالأرقام لشركة مشابهة في نفس القطاع' },
-      { step: 'الرسالة 3 (الأحد التالي 11:00 صباحاً)', desc: 'زاوية جديدة: إرسال فكرة عملية مجانية قابلة للتطبيق مباشرة' },
-      { step: 'الرسالة 4 (الثلاثاء 2:00 ظهراً)', desc: 'رسالة إغلاق محترمة (Breakup Email): احترام وقتهم وترك الباب مفتوحاً' }
-    ] : [
-      { step: 'Email 1 (Tuesday 9:00 AM)', desc: 'Relevant problem statement and soft value proposition' },
-      { step: 'Email 2 (Thursday 10:30 AM)', desc: 'Short case study with quantified client ROI metrics' },
-      { step: 'Email 3 (Tuesday 2:00 PM)', desc: 'Specific audit takeaway or quick teardown' },
-      { step: 'Email 4 (Friday 11:00 AM)', desc: 'Polite breakup email closing the thread' }
-    ];
-
     var isAr = (lang === 'ar');
+    var workweek = inp.target_country_weekend || 'saudi_egypt_sun_thu';
+    var seniority = inp.prospect_seniority || 'c_suite';
+    var rawDate = String(inp.campaign_start_date || '').trim();
+    var start = null;
+    var m = rawDate.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) { var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); if (!isNaN(d.getTime())) start = d; }
+    if (!start) {
+      start = new Date(Date.UTC(2026, 0, 5));
+      var digits = rawDate.replace(/\D/g, '');
+      if (digits) start = new Date(start.getTime() + (parseInt(digits, 10) % 365) * 86400000);
+    }
+    function isWeekend(date) {
+      var day = date.getUTCDay();
+      return workweek === 'uae_mon_fri' ? (day === 0 || day === 6) : (day === 5 || day === 6);
+    }
+    function addBusinessDays(date, n) {
+      var d = new Date(date.getTime());
+      while (isWeekend(d)) d = new Date(d.getTime() + 86400000);
+      var added = 0;
+      while (added < n) { d = new Date(d.getTime() + 86400000); if (!isWeekend(d)) added++; }
+      return d;
+    }
+    var cadence = { c_suite: [0, 4, 9, 16], director: [0, 3, 7, 14], manager: [0, 2, 5, 10] };
+    var times = { c_suite: '9:30 AM', director: '10:15 AM', manager: '11:00 AM' };
+    var seniorityNames = { c_suite: ['C-Suite', 'الإدارة التنفيذية'], director: ['Director', 'مدير إدارة'], manager: ['Manager', 'مدير فريق'] };
+    var gaps = cadence[seniority] || cadence.c_suite;
+    var purposes = [
+      ['Relevant problem statement and soft value proposition', 'افتتاحية بعرض قيمة مخصص لمشكلة حقيقية'],
+      ['Short case study with quantified client ROI', 'دراسة حالة قصيرة بأرقام عائد واضحة'],
+      ['Specific audit takeaway or quick teardown', 'فكرة عملية مجانية قابلة للتطبيق مباشرة'],
+      ['Polite breakup email closing the thread', 'رسالة إغلاق محترمة تترك الباب مفتوحاً']
+    ];
+    var dayNames = [['Sunday','الأحد'],['Monday','الاثنين'],['Tuesday','الثلاثاء'],['Wednesday','الأربعاء'],['Thursday','الخميس'],['Friday','الجمعة'],['Saturday','السبت']];
+    function fmtDate(d) { return d.toISOString().slice(0, 10) + ' (' + dayNames[d.getUTCDay()][isAr ? 1 : 0] + ')'; }
+    var dates = gaps.map(function (g) { return addBusinessDays(start, g); });
+    var span = Math.round((dates[3] - dates[0]) / 86400000);
     return {
       metrics: [
-        { label: isAr ? 'عدد خطوات المسار التتابعي' : 'Sequence Touchpoints', val: '4 Steps' },
-        { label: isAr ? 'أيام العمل المعتمدة' : 'Working Days Protocol', val: isGcc ? 'GCC (Sun-Thu)' : 'Mon-Fri' },
-        { label: isAr ? 'ساعات الإرسال الذهبية' : 'Prime Dispatch Hours', val: '9:30 AM - 11:30 AM' }
+        { label: isAr ? 'أول إرسال' : 'First Send', val: fmtDate(dates[0]) + ' · ' + (times[seniority] || '9:30 AM') },
+        { label: isAr ? 'آخر إرسال (رسالة الإغلاق)' : 'Final Breakup Send', val: fmtDate(dates[3]) },
+        { label: isAr ? 'مدة المسار وأيام العمل' : 'Sequence Span & Workweek', val: span + (isAr ? ' يوم · ' : ' days · ') + (workweek === 'uae_mon_fri' ? 'Mon-Fri (UAE)' : 'Sun-Thu (Saudi/Egypt)') }
       ],
-      breakdown: plan.map(function(p) {
-        return { label: p.step, val: p.desc };
+      breakdown: dates.map(function (d, i) {
+        return { label: (isAr ? 'الرسالة ' : 'Email ') + (i + 1) + ' — ' + fmtDate(d) + ' ' + (times[seniority] || '9:30 AM'), val: purposes[i][isAr ? 1 : 0] + ' · ' + (seniorityNames[seniority] ? seniorityNames[seniority][isAr ? 1 : 0] : seniority) };
       }),
       alert: {
         type: 'success',
-        title: isAr ? 'جدولة متوافقة مع عادات العمل في الخليج' : 'GCC B2B Timing Aligned',
-        text: isAr ? 'تجنب تماماً الإرسال أيام الجمعة والسبت أو بعد ظهر الخميس، حيث تنخفض معدلات فتح الإيميل إلى ما دون 4%.' : 'Avoid Friday/Saturday dispatches; Tuesday and Sunday mornings achieve 3x higher open rates.'
+        title: isAr ? 'جدولة متوافقة مع أسبوع العمل المختار' : 'Schedule Aligned to Selected Workweek',
+        text: isAr ? 'تم تخطي عطلة نهاية الأسبوع تلقائياً، وتباعد الرسائل مضبوط حسب أقدمية المستلم.' : 'Weekends are skipped automatically and spacing is tuned to prospect seniority.'
       }
     };
   }

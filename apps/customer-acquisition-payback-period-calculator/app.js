@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-077';
   var outputsList = ["CAC Payback Period (Months to Break Even on Ad Cost)", "Capital Efficiency Rating (Elite <6 mos / Healthy 6-12 mos / Danger >18 mos)", "Total Working Capital Required per 1,000 Customers Acquired", "Sensitivity Chart: Payback Time vs Churn Reduction"];
-  var defaultValues = {"blended_cac": 120, "monthly_gross_margin_per_customer": 25, "churn_rate_monthly_pct": 4.5};
+  var defaultValues = {"blended_cac": 120, "monthly_gross_profit_per_user": 25, "monthly_churn_pct": 4.5};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : 0; })(el.value);
       } else {
         inputs[el.id] = el.value;
       }
@@ -37,8 +37,8 @@
 
   function calculateApp(inp, lang) {
     var cac = Math.max(1, inp.blended_cac || 100);
-    var margin = Math.max(1, inp.monthly_gross_margin_per_customer || 20);
-    var churn = Math.min(90, Math.max(0.1, inp.churn_rate_monthly_pct || 5)) / 100;
+    var margin = Math.max(1, inp.monthly_gross_profit_per_user || 20);
+    var churn = Math.min(90, Math.max(0.1, inp.monthly_churn_pct || 5)) / 100;
 
     var paybackMonths = cac / margin;
     var maxSafeLifespan = 1 / churn;

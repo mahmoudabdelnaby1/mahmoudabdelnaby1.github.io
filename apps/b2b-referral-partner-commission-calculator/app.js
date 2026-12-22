@@ -8,7 +8,17 @@
 
   var APP_ID = 'APP-089';
   var outputsList = ["Partner Payout Amount per Deal", "Company Retained First-Year Profit", "Effective Customer Acquisition Cost (CAC) via Partner vs Direct Ads", "Partner Motivation Rating (Competitive / Moderate / Unattractive)"];
-  var defaultValues = {"referred_deal_value": 40000, "commission_model": "percentage", "gross_margin_pct": 55, "closing_probability_pct": 35};
+  var defaultValues = {"annual_contract_value": "", "partner_tier": "silver_referral", "commission_structure": "one_time_first_year", "gross_margin_pct": 55};
+
+
+  function parseNum(v, def) {
+    if (typeof v === 'number' && isFinite(v)) return v;
+    var m = String(v === null || v === undefined ? '' : v).replace(/,/g, '').match(/-?\d+(?:\.\d+)?/);
+    var n = m ? parseFloat(m[0]) : NaN;
+    return isFinite(n) ? n : def;
+  }
+  function pos(v, def) { var n = parseNum(v, 0); return n > 0 ? n : def; }
+  function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +26,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseNum(el.value, 0);
       } else {
         inputs[el.id] = el.value;
       }
@@ -34,43 +44,39 @@
   }
 
   // Specific Application Calculation Engine
-
   function calculateApp(inp, lang) {
-    var deal = Math.max(100, inp.referred_deal_value || 10000);
-    var model = inp.commission_model || 'percentage';
-    var margin = Math.min(100, Math.max(1, inp.gross_margin_pct || 50)) / 100;
-    var prob = Math.min(100, Math.max(1, inp.closing_probability_pct || 30)) / 100;
-
-    var commPayout = 0;
-    if (model === 'percentage') {
-      commPayout = deal * 0.15;
-    } else if (model === 'recurring') {
-      commPayout = deal * 0.10;
-    } else {
-      commPayout = 2000;
-    }
-
-    var grossProfit = deal * margin;
-    var netCompanyProfit = grossProfit - commPayout;
-    var expectedValue = (netCompanyProfit * prob);
-
+    var deal = pos(inp.annual_contract_value, 40000);
+    var tier = inp.partner_tier || 'silver_referral';
+    var structure = inp.commission_structure || 'one_time_first_year';
+    var margin = Math.min(95, Math.max(1, pos(inp.gross_margin_pct, 55))) / 100;
+    var rates = { silver_referral: 0.10, gold_co_sell: 0.15, platinum_strategic: 0.20 };
+    var tierNames = { silver_referral: ['Silver Referral', 'الإحالة الفضية'], gold_co_sell: ['Gold Co-Sell', 'البيع المشترك الذهبي'], platinum_strategic: ['Platinum Strategic', 'الشراكة الاستراتيجية البلاتينية'] };
+    var rate = rates[tier] || 0.10;
+    var year1Payout = deal * rate;
+    var year2Payout = structure === 'trailing_2_year' ? deal * rate * 0.5 : 0;
+    var totalPayout = year1Payout + year2Payout;
+    var years = structure === 'trailing_2_year' ? 2 : 1;
+    var grossProfit = deal * margin * years;
+    var netProfit = grossProfit - totalPayout;
+    var preserved = grossProfit > 0 ? (netProfit / grossProfit) * 100 : 0;
     var isAr = (lang === 'ar');
+    var motivation = rate >= 0.20 ? (isAr ? 'محفزة جداً' : 'Highly Competitive') : (rate >= 0.15 ? (isAr ? 'تنافسية' : 'Competitive') : (isAr ? 'متوسطة' : 'Moderate'));
     return {
       metrics: [
-        { label: isAr ? 'عمولة الشريك المسددة' : 'Partner Commission Payout', val: '$' + commPayout.toLocaleString() },
-        { label: isAr ? 'صافي ربح الشركة بعد العمولة' : 'Company Retained Net Profit', val: '$' + netCompanyProfit.toLocaleString() },
-        { label: isAr ? 'القيمة المتوقعة للاحتمالية (EV)' : 'Expected Pipeline Value (EV)', val: '$' + Math.round(expectedValue).toLocaleString() }
+        { label: isAr ? 'إجمالي عمولة الشريك' : 'Total Partner Payout', val: '$' + fmt(totalPayout) },
+        { label: isAr ? 'صافي ربح الشركة بعد العمولة' : 'Company Retained Net Profit', val: '$' + fmt(netProfit) },
+        { label: isAr ? 'نسبة العمولة وجاذبيتها' : 'Commission Rate & Motivation', val: (rate * 100).toFixed(0) + '% · ' + motivation }
       ],
       breakdown: [
-        { label: isAr ? 'قيمة العقد المحال من الشريك' : 'Total Deal Value', val: '$' + deal.toLocaleString() },
-        { label: isAr ? 'نموذج العمولة المعتمد' : 'Partner Incentive Structure', val: model },
-        { label: isAr ? 'قيمة العمولة المستحقة للشريك عند الإغلاق' : 'Commission Paid on Closing', val: '$' + commPayout.toLocaleString() },
-        { label: isAr ? 'صافي هامش الشركة المحمي' : 'Company Preserved Margin', val: ((netCompanyProfit / deal) * 100).toFixed(1) + '%' }
+        { label: isAr ? 'قيمة العقد السنوي وفئة الشريك' : 'Annual Contract Value & Partner Tier', val: '$' + fmt(deal) + ' · ' + (tierNames[tier] ? tierNames[tier][isAr ? 1 : 0] : tier) },
+        { label: isAr ? 'عمولة السنة الأولى' : 'First-Year Commission', val: '$' + fmt(year1Payout) },
+        { label: isAr ? 'عمولة السنة الثانية (Trailing)' : 'Second-Year Trailing Commission', val: '$' + fmt(year2Payout) },
+        { label: isAr ? 'نسبة الربح الإجمالي المحفوظة للشركة' : 'Gross Profit Preserved by Company', val: preserved.toFixed(1) + '% of $' + fmt(grossProfit) }
       ],
       alert: {
-        type: 'success',
+        type: netProfit > 0 ? 'success' : 'warning',
         title: isAr ? 'برنامج شراكة إحالة رابح للطرفين' : 'Win-Win B2B Referral Structure',
-        text: isAr ? 'دفع عمولة للشريك فقط عند إتمام الصفقة يحقق نمواً استثنائياً بدون أي مخاطرة مالية مسبقة.' : 'Zero upfront risk performance-based channel expansion.'
+        text: isAr ? ('دفع ' + (rate * 100).toFixed(0) + '% لفئة ' + tierNames[tier][1] + ' يترك للشركة $' + fmt(netProfit) + ' صافي ربح على مدى ' + years + ' سنة.') : ('Paying ' + (rate * 100).toFixed(0) + '% to a ' + tierNames[tier][0] + ' partner leaves $' + fmt(netProfit) + ' retained profit over ' + years + ' year(s), with no upfront risk.')
       }
     };
   }

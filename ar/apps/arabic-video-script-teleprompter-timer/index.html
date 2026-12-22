@@ -48,21 +48,23 @@
             <label class="form-label" for="script_text">
               <span data-en="Arabic Video Script Text" data-ar="نص السكريبت الإعلاني">نص السكريبت الإعلاني</span><span class="required">*</span>
             </label>
-            <input type="text" id="script_text" class="form-control" value="">
+            <input type="text" id="script_text" class="form-control" value="إذا كنت تعاني من ارتفاع تكلفة إعلانات متجرك الإلكتروني فهذا الفيديو لك. المشكلة ليست في الميزانية، المشكلة في خطاف الفيديو وصفحة الهبوط. في ثلاث خطوات بسيطة: ابدأ بسؤال صادم، وضح الحل في أول عشر ثوان، وضع دعوة واضحة للشراء مع كود خصم حصري.">
           </div>
           <div class="form-group">
             <label class="form-label" for="pacing_style">
               <span data-en="Pacing (Energetic Short-Form 150 WPM / Standard Ad 130 WPM / Deliberate 110 WPM)" data-ar="سرعة الإلقاء الصوتية">سرعة الإلقاء الصوتية</span><span class="required">*</span>
             </label>
             <select id="pacing_style" class="form-control">
-
+              <option value="energetic_150" data-en="Energetic Short-Form — 150 WPM" data-ar="حماسي سريع — 150 كلمة/دقيقة">حماسي سريع — 150 كلمة/دقيقة</option>
+              <option value="standard_130" data-en="Standard Ad — 130 WPM" data-ar="إعلاني قياسي — 130 كلمة/دقيقة" selected>إعلاني قياسي — 130 كلمة/دقيقة</option>
+              <option value="deliberate_110" data-en="Deliberate — 110 WPM" data-ar="هادئ متأنٍ — 110 كلمات/دقيقة">هادئ متأنٍ — 110 كلمات/دقيقة</option>
             </select>
           </div>
           <div class="form-group">
             <label class="form-label" for="target_max_seconds">
               <span data-en="Target Video Duration (e.g. 15s / 30s / 60s)" data-ar="المدة المستهدفة للفيديو بالثواني">المدة المستهدفة للفيديو بالثواني</span>
             </label>
-            <input type="number" id="target_max_seconds" class="form-control" value="" step="1">
+            <input type="number" id="target_max_seconds" class="form-control" value="30" step="1">
           </div>
           <div style="display:flex;gap:0.75rem;margin-top:1.5rem;flex-wrap:wrap;">
             <button id="btn-calculate" type="button" class="btn btn-primary" style="flex:1;" data-en="Calculate Now" data-ar="حساب النتائج">حساب النتائج</button>

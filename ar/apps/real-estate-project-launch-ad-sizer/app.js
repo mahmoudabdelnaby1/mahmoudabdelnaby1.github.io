@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-088';
   var outputsList = ["Gross Development Value (GDV) of Launch", "Recommended Total Marketing Launch Budget (1.8% of GDV standard)", "Required Total Qualified Lead Volume Needed", "Monthly Ad Budget & Daily Lead Targets", "Channel Budget Split (Meta 40%, Google Search 35%, Programmatic/OOH 25%)"];
-  var defaultValues = {"total_inventory_units_to_sell": 80, "average_unit_price": 1800000, "target_lead_to_sale_conversion_pct": 0.8, "cost_per_lead_cpl": 120};
+  var defaultValues = {"total_inventory_units": 80, "average_unit_value": 1800000, "launch_campaign_duration_months": 6, "benchmark_leads_per_sale": 50};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/,/g, '').replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,34 +36,31 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var units = Math.max(1, inp.total_inventory_units_to_sell || 20);
-    var price = Math.max(1000, inp.average_unit_price || 500000);
-    var convPct = Math.min(100, Math.max(0.01, inp.target_lead_to_sale_conversion_pct || 0.8)) / 100;
-    var cpl = Math.max(1, inp.cost_per_lead_cpl || 100);
-
-    var requiredLeads = Math.round(units / convPct);
-    var totalAdBudgetRequired = requiredLeads * cpl;
-    var totalGrossInventoryValue = units * price;
-    var adSpendShareOfInventory = (totalAdBudgetRequired / totalGrossInventoryValue) * 100;
-
+    var units = Math.max(1, inp.total_inventory_units || 20);
+    var price = Math.max(1000, inp.average_unit_value || 500000);
+    var months = Math.max(1, inp.launch_campaign_duration_months || 6);
+    var leadsPerSale = Math.max(1, inp.benchmark_leads_per_sale == null ? 50 : inp.benchmark_leads_per_sale);
+    var requiredLeads = Math.round(units * leadsPerSale);
+    var inventoryValue = units * price;
+    var recommendedBudget = inventoryValue * 0.01;
+    var monthlyBudget = recommendedBudget / months;
+    var monthlyLeads = requiredLeads / months;
+    var monthlySales = units / months;
+    var maxCpl = requiredLeads > 0 ? recommendedBudget / requiredLeads : 0;
     var isAr = (lang === 'ar');
     return {
       metrics: [
-        { label: isAr ? 'الميزانية الإعلانية الإلزامية للإطلاق' : 'Required Launch Ad Budget', val: '$' + Math.round(totalAdBudgetRequired).toLocaleString() },
+        { label: isAr ? 'الميزانية الإعلانية الموصى بها للإطلاق' : 'Recommended Launch Ad Budget', val: Math.round(recommendedBudget).toLocaleString() },
         { label: isAr ? 'عدد العملاء المهتمين المطلوب (Leads)' : 'Total Leads Required', val: requiredLeads.toLocaleString() + ' leads' },
-        { label: isAr ? 'نسبة الإعلانات من قيمة المشروع' : 'Ad Spend % of Inventory Value', val: adSpendShareOfInventory.toFixed(2) + '%' }
-      ],
+        { label: isAr ? 'الميزانية الشهرية على مدة الحملة' : 'Monthly Budget Over Campaign', val: Math.round(monthlyBudget).toLocaleString() + ' / ' + months + (isAr ? ' شهور' : ' months') }],
       breakdown: [
-        { label: isAr ? 'إجمالي قيمة الوحدات المعروضة للبيع' : 'Gross Real Estate Inventory Value', val: '$' + totalGrossInventoryValue.toLocaleString() },
-        { label: isAr ? 'عدد العملاء المتوقع تسجيلهم للوصول للهدف' : 'Lead Generation Target Volume', val: requiredLeads.toLocaleString() },
-        { label: isAr ? 'الميزانية الإعلانية الإجمالية الموصى بها' : 'Required Paid Media Investment', val: '$' + Math.round(totalAdBudgetRequired).toLocaleString() },
-        { label: isAr ? 'المعيار التسويقي للمطورين' : 'Developer Industry Benchmark', val: 'Ad spend typically ranges 0.5% - 1.5% of GDV' }
-      ],
-      alert: {
-        type: 'info',
-        title: isAr ? 'خطة تسويق الإطلاق العقاري المكتملة' : 'Launch Campaign Budget Sized',
-        text: isAr ? ('لتصريف ' + units + ' وحدة عقارية بنسبة إغلاق ' + (convPct*100) + '%، تحتاج لتوليد ' + requiredLeads.toLocaleString() + ' عميل محتمل بميزانية ' + Math.round(totalAdBudgetRequired).toLocaleString() + ' دولار.') : ('Full mathematical sizing for residential/commercial project clearance.')
-      }
+        { label: isAr ? 'إجمالي قيمة الوحدات المعروضة للبيع' : 'Gross Real Estate Inventory Value', val: inventoryValue.toLocaleString() },
+        { label: isAr ? 'هدف توليد العملاء الشهري' : 'Monthly Lead Generation Target', val: Math.round(monthlyLeads).toLocaleString() + (isAr ? ' عميل/شهر' : ' leads/month') },
+        { label: isAr ? 'معدل البيع الشهري المطلوب' : 'Required Monthly Sales Pace', val: monthlySales.toFixed(1) + (isAr ? ' وحدة/شهر' : ' units/month') },
+        { label: isAr ? 'أقصى تكلفة عميل مسموحة ضمن الميزانية' : 'Maximum Affordable Cost per Lead', val: maxCpl.toFixed(2) },
+        { label: isAr ? 'أساس تقدير الميزانية' : 'Budget Sizing Basis', val: isAr ? '1% من قيمة المشروع (ضمن نطاق المطورين 0.5% - 1.5%)' : '1% of inventory value (developer range 0.5% - 1.5%)' }],
+      alert: { type: 'info', title: isAr ? 'خطة تسويق الإطلاق العقاري المكتملة' : 'Launch Campaign Budget Sized',
+        text: isAr ? ('لتصريف ' + units + ' وحدة خلال ' + months + ' شهور بمعدل ' + leadsPerSale + ' عميل لكل عملية بيع، تحتاج ' + requiredLeads.toLocaleString() + ' عميل محتمل.') : ('To sell ' + units + ' units in ' + months + ' months at ' + leadsPerSale + ' leads per sale, generate ' + requiredLeads.toLocaleString() + ' leads.') }
     };
   }
 

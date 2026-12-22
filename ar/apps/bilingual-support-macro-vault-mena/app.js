@@ -8,7 +8,17 @@
 
   var APP_ID = 'APP-035';
   var outputsList = ["Tailored Quick-Reply Text Ready to Copy", "Alternative Empathetic Variations", "Recommended Follow-up Timing", "One-Click Copy to Clipboard Action"];
-  var defaultValues = {"scenario": "delayed_shipment", "customer_language": "saudi_arabic", "agent_name": "سارة"};
+  var defaultValues = {"category": "shipping_delay", "dialect": "egyptian", "customer_name": ""};
+
+
+  function parseNum(v, def) {
+    if (typeof v === 'number' && isFinite(v)) return v;
+    var m = String(v === null || v === undefined ? '' : v).replace(/,/g, '').match(/-?\d+(?:\.\d+)?/);
+    var n = m ? parseFloat(m[0]) : NaN;
+    return isFinite(n) ? n : def;
+  }
+  function pos(v, def) { var n = parseNum(v, 0); return n > 0 ? n : def; }
+  function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +26,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseNum(el.value, 0);
       } else {
         inputs[el.id] = el.value;
       }
@@ -34,43 +44,63 @@
   }
 
   // Specific Application Calculation Engine
-
   function calculateApp(inp, lang) {
-    var sc = inp.scenario || 'delayed_shipment';
-    var dialect = inp.customer_language || 'saudi_arabic';
-    var agent = inp.agent_name || 'سارة';
-
-    var responses = {
-      'delayed_shipment': {
-        'saudi_arabic': 'يا هلا ومسهلا بك! معك ' + agent + ' من خدمة العملاء. نعتذر جداً عن التأخير الخارج عن إرادتنا مع شركة الشحن. تم رفع طلب استعجال فوري للشحنة وأبشر باللي يسرك، شحنتك بتكون عندك خلال 24 ساعة بإذن الله.',
-        'egyptian_arabic': 'أهلاً بحضرتك! معاك ' + agent + ' من خدمة العملاء. بنعتذر جداً عن أي تأخير حصل في التوصيل، تواصلنا حالاً مع المندوب وطلبنا تسليمها لحضرتك في أسرع وقت اليوم، وحضرتك تؤمرنا.',
-        'english': 'Hello! This is ' + agent + ' from customer care. We sincerely apologize for the delay. We have expedited your parcel with the courier and it will be delivered within 24 hours.'
+    var category = inp.category || 'shipping_delay';
+    var dialect = inp.dialect || 'egyptian';
+    var isAr = (lang === 'ar');
+    var name = String(inp.customer_name || '').trim() || (isAr ? 'عميلنا العزيز' : 'valued customer');
+    var templates = {
+      shipping_delay: {
+        egyptian: 'أهلاً بحضرتك يا ' + name + '! بنعتذر جداً عن تأخير الشحنة، تواصلنا حالاً مع شركة الشحن وطلبنا تسليمها لحضرتك في أسرع وقت اليوم.',
+        gulf: 'يا هلا بك يا ' + name + '! نعتذر جداً عن تأخير الشحنة، رفعنا طلب استعجال فوري لشركة الشحن وبإذن الله توصلك خلال 24 ساعة.',
+        msa: 'مرحباً ' + name + '، نعتذر عن تأخير الشحنة. تواصلنا مع شركة الشحن لاستعجال التسليم، وسنوافيك بالتحديث فور وصوله.',
+        english: 'Hello ' + name + ', we sincerely apologize for the shipping delay. We have expedited your parcel with the courier and will update you as soon as it is out for delivery.'
       },
-      'out_of_stock': {
-        'saudi_arabic': 'يا هلا بك! نعتذر منك بشدة، القطعة هذي نفدت كميتها بسبب الإقبال الكبير. وفرنا لك بديل مقارب وبنفس الجودة، أو إذا تحب نرجع لك المبلغ لحسابك فوراً وأبشر بالخير.',
-        'egyptian_arabic': 'أهلاً بحضرتك! بنعتذر جداً، المنتج ده خلص حالياً بسبب الضغط، نقدر نقترح على حضرتك بديل ممتاز بنفس المواصفات أو نرجع لحضرتك المبلغ فوراً.',
-        'english': 'Hello! We apologize, but this item is currently out of stock. We can offer an equivalent alternative or issue a full instant refund.'
+      refund_request: {
+        egyptian: 'أهلاً بحضرتك يا ' + name + '! تم استلام طلب استرجاع المبلغ، وهنراجع الطلب ونحوّل المبلغ لحضرتك خلال 3 إلى 5 أيام عمل.',
+        gulf: 'يا هلا بك يا ' + name + '! استلمنا طلب استرجاع المبلغ، وبنراجعه ونحوّل لك المبلغ خلال 3 إلى 5 أيام عمل بإذن الله.',
+        msa: 'مرحباً ' + name + '، تم استلام طلب استرداد المبلغ. سنراجع الطلب ونعيد المبلغ إلى وسيلة الدفع خلال 3 إلى 5 أيام عمل.',
+        english: 'Hello ' + name + ', we have received your refund request. We will review it and return the amount to your payment method within 3 to 5 business days.'
+      },
+      greeting: {
+        egyptian: 'أهلاً وسهلاً بحضرتك يا ' + name + '! نورتنا، إزاي نقدر نساعد حضرتك النهاردة؟',
+        gulf: 'يا هلا ومسهلا بك يا ' + name + '! نورتنا، كيف نقدر نخدمك اليوم؟',
+        msa: 'مرحباً بك ' + name + '، سعداء بتواصلك معنا. كيف يمكننا مساعدتك اليوم؟',
+        english: 'Hello ' + name + ', welcome! How can we help you today?'
+      },
+      order_confirmation: {
+        egyptian: 'أهلاً بحضرتك يا ' + name + '! تم تأكيد طلبك بنجاح وهنبدأ تجهيزه حالاً، وهنبعت لحضرتك رقم التتبع أول ما يتشحن.',
+        gulf: 'يا هلا بك يا ' + name + '! تم تأكيد طلبك بنجاح وبنجهزه لك الآن، وبنرسل لك رقم التتبع أول ما ينشحن.',
+        msa: 'مرحباً ' + name + '، تم تأكيد طلبك بنجاح وسنبدأ تجهيزه الآن، وسنرسل إليك رقم التتبع فور الشحن.',
+        english: 'Hello ' + name + ', your order is confirmed and being prepared now. We will send your tracking number as soon as it ships.'
+      },
+      out_of_stock: {
+        egyptian: 'أهلاً بحضرتك يا ' + name + '! بنعتذر جداً، المنتج خلص حالياً بسبب الضغط. نقدر نقترح بديل ممتاز بنفس المواصفات أو نرجع لحضرتك المبلغ فوراً.',
+        gulf: 'يا هلا بك يا ' + name + '! نعتذر منك، القطعة نفدت بسبب الإقبال. وفرنا لك بديل مقارب بنفس الجودة، أو نرجع لك المبلغ فوراً إذا تحب.',
+        msa: 'مرحباً ' + name + '، نعتذر لأن المنتج نفد حالياً. يمكننا اقتراح بديل مماثل أو إعادة المبلغ إليك فوراً.',
+        english: 'Hello ' + name + ', we apologize, but this item is currently out of stock. We can offer an equivalent alternative or issue a full instant refund.'
       }
     };
-
-    var res = (responses[sc] && responses[sc][dialect]) ? responses[sc][dialect] : responses['delayed_shipment']['saudi_arabic'];
-    var isAr = (lang === 'ar');
-
+    var scenarioNames = { shipping_delay: ['Shipping Delay', 'تأخير الشحن'], refund_request: ['Refund Request', 'طلب استرجاع مبلغ'], greeting: ['Greeting', 'ترحيب'], order_confirmation: ['Order Confirmation', 'تأكيد الطلب'], out_of_stock: ['Out of Stock', 'نفاد المنتج'] };
+    var dialectNames = { egyptian: ['Egyptian Arabic', 'اللهجة المصرية'], gulf: ['Gulf Arabic', 'اللهجة الخليجية'], msa: ['Modern Standard Arabic', 'العربية الفصحى'], english: ['English', 'الإنجليزية'] };
+    var followUp = { shipping_delay: ['Follow up within 24 hours', 'متابعة خلال 24 ساعة'], refund_request: ['Confirm again in 3 business days', 'تأكيد جديد بعد 3 أيام عمل'], greeting: ['Reply within 15 minutes', 'الرد خلال 15 دقيقة'], order_confirmation: ['Send tracking when shipped', 'إرسال التتبع عند الشحن'], out_of_stock: ['Offer alternative in same chat', 'عرض البديل في نفس المحادثة'] };
+    var res = (templates[category] && templates[category][dialect]) || templates.shipping_delay.egyptian;
     return {
       metrics: [
         { label: isAr ? 'حالة القالب' : 'Template Status', val: isAr ? 'معتمد ومختبر' : 'Tested & Approved' },
-        { label: isAr ? 'اللهجة المعتمدة' : 'Selected Dialect', val: dialect },
-        { label: isAr ? 'طول الرد' : 'Word Count', val: res.split(' ').length + ' words' }
+        { label: isAr ? 'اللهجة المعتمدة' : 'Selected Dialect', val: dialectNames[dialect] ? dialectNames[dialect][isAr ? 1 : 0] : dialect },
+        { label: isAr ? 'طول الرد' : 'Word Count', val: res.split(/\s+/).length + ' words' }
       ],
       breakdown: [
         { label: isAr ? 'الرد الجاهز المخصص' : 'Ready Support Macro', val: res },
-        { label: isAr ? 'اسم ممثل الخدمة' : 'Agent Persona Name', val: agent },
-        { label: isAr ? 'حالة الموقف' : 'Customer Scenario', val: sc }
+        { label: isAr ? 'حالة الموقف' : 'Customer Scenario', val: scenarioNames[category] ? scenarioNames[category][isAr ? 1 : 0] : category },
+        { label: isAr ? 'اسم العميل المدمج' : 'Merged Customer Name', val: name },
+        { label: isAr ? 'توقيت المتابعة الموصى به' : 'Recommended Follow-up Timing', val: followUp[category] ? followUp[category][isAr ? 1 : 0] : '' }
       ],
       alert: {
         type: 'success',
         title: isAr ? 'قالب خدمة عملاء عالي التعاطف' : 'High Empathy Customer Response',
-        text: isAr ? 'استخدام اللهجة الصحيحة والمفردات الودودة يمتص غضب العميل ويحول المشكلة لتجربة إيجابية.' : 'Localized dialect mitigates customer friction and prevents chargebacks.'
+        text: isAr ? 'استخدام اللهجة الصحيحة واسم العميل يمتص غضب العميل ويحول المشكلة لتجربة إيجابية.' : 'Using the right dialect and the customer name mitigates friction and prevents chargebacks.'
       }
     };
   }

@@ -36,50 +36,38 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var name = inp.business_name || 'Business Name';
-    var bType = inp.business_type || 'LocalBusiness';
-    var city = inp.city_and_country || 'Riyadh, Saudi Arabia';
-    var street = inp.street_address || '';
-    var phone = inp.phone_number || '';
-    var hours = inp.opening_hours || 'Mo-Su 09:00-22:00';
-
-    var schemaObj = {
-      "@context": "https://schema.org",
-      "@type": bType,
-      "name": name,
-      "address": {
-        "@type": "PostalAddress",
-        "streetAddress": street,
-        "addressLocality": city.split(',')[0].trim(),
-        "addressCountry": city.indexOf('Saudi') !== -1 ? 'SA' : (city.indexOf('Emirates') !== -1 || city.indexOf('UAE') !== -1 ? 'AE' : 'EG')
-      },
-      "telephone": phone,
-      "openingHours": hours
-    };
-
-    var jsonLd = JSON.stringify(schemaObj, null, 2);
+    function str(v,d){var s=String(v==null?'':v).trim();return s?s:d;}
     var isAr = (lang === 'ar');
-
+    var name = str(inp.business_name, 'Business Name');
+    var bType = str(inp.business_type, 'LocalBusiness');
+    var city = str(inp.city_and_country, 'Riyadh, Saudi Arabia');
+    var street = str(inp.street_address, '');
+    var phone = str(inp.phone_number, '');
+    var hours = str(inp.opening_hours, 'Mo-Su 09:00-22:00');
+    var countryMap = {'Saudi Arabia':'SA','Egypt':'EG','United Arab Emirates':'AE','UAE':'AE','Kuwait':'KW','Qatar':'QA','Jordan':'JO','Bahrain':'BH','Oman':'OM'};
+    var parts = city.split(',').map(function(p){return p.trim();});
+    var locality = parts[0] || city;
+    var countryName = parts.slice(1).join(', ') || '';
+    var countryCode = countryMap[countryName] || 'SA';
+    var schemaObj = { "@context": "https://schema.org", "@type": bType, "name": name,
+      "address": { "@type": "PostalAddress", "streetAddress": street, "addressLocality": locality, "addressCountry": countryCode },
+      "telephone": phone, "openingHours": hours };
     return {
       metrics: [
         { label: isAr ? 'نوع النشاط في Schema' : 'Schema Type', val: bType },
-        { label: isAr ? 'رمز الدولة المعياري' : 'ISO Country Code', val: schemaObj.address.addressCountry },
-        { label: isAr ? 'حالة التوافق مع جوجل' : 'Google Rich Snippet Test', val: isAr ? 'صحيح 100%' : '100% Valid JSON-LD' }
+        { label: isAr ? 'رمز الدولة المعياري' : 'ISO Country Code', val: countryCode },
+        { label: isAr ? 'المدينة' : 'City', val: locality }
       ],
       breakdown: [
-        { label: isAr ? 'كود JSON-LD الجاهز للنسخ' : 'Schema JSON-LD Code', val: jsonLd },
-        { label: isAr ? 'اسم النشاط التجاري' : 'Business Entity Name', val: name },
-        { label: isAr ? 'ساعات العمل الرسمية' : 'Operating Hours', val: hours },
-        { label: isAr ? 'رقم الهاتف المعتمد' : 'Verified Telephone', val: phone }
+        { label: isAr ? 'كود JSON-LD الجاهز للنسخ' : 'Schema JSON-LD Code', val: JSON.stringify(schemaObj, null, 2) },
+        { label: isAr ? 'اسم النشاط التجاري' : 'Business Entity Name', val: name + ' (' + bType + ')' },
+        { label: isAr ? 'العنوان الكامل' : 'Full Address', val: street + '، ' + locality + '، ' + countryName + ' (' + countryCode + ')' },
+        { label: isAr ? 'الهاتف وساعات العمل' : 'Telephone & Hours', val: phone + ' · ' + hours }
       ],
-      alert: {
-        type: 'success',
-        title: isAr ? 'كود بيانات منظمة صالح للاعتماد في خرائط جوجل' : 'Valid Schema.org Microdata',
-        text: isAr ? 'انسخ هذا الكود وضعه داخل وسم <script type="application/ld+json"> في صفحة الاتصال بنا أو الصفحة الرئيسية.' : 'Insert inside <script type="application/ld+json"> to earn rich local packs in Google Search.'
-      }
+      alert: { type: 'success', title: isAr ? 'كود بيانات منظمة صالح للاعتماد في خرائط جوجل' : 'Valid Schema.org Microdata',
+        text: isAr ? 'انسخ هذا الكود وضعه داخل وسم script من نوع application/ld+json في صفحة الاتصال بنا أو الصفحة الرئيسية.' : 'Insert inside an application/ld+json script tag to earn rich local packs in Google Search.' }
     };
   }
-
 
   function updateUI() {
     var inputs = getInputs();

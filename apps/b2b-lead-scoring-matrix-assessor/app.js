@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-083';
   var outputsList = ["Composite Lead Score (0 - 100)", "Lead Classification (Tier 1: Sales Ready SQL / Tier 2: Marketing Nurture MQL / Tier 3: Disqualified)", "Recommended Sales Action (Immediate Phone Call within 15 mins / Automated WhatsApp / Email Nurture)", "Exportable Lead Routing Logic Rule (for CRM integration)"];
-  var defaultValues = {"budget_authority": "c_level_owner", "company_size_tier": "mid_enterprise", "timeframe_to_buy": "immediate_30d", "specific_need_fit": "exact_match"};
+  var defaultValues = {"has_verified_budget": "adequate", "decision_maker_authority": "c_level_owner", "urgency_timeline": "immediate_30d", "need_fit": "exact_match"};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,15 +36,17 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var authScores = { 'c_level_owner': 35, 'manager_evaluator': 20, 'individual_student': 5 };
-    var sizeScores = { 'mid_enterprise': 25, 'sme_small': 15, 'micro_solo': 5 };
-    var timeScores = { 'immediate_30d': 25, 'quarter_90d': 15, 'exploratory_future': 5 };
-    var fitScores = { 'exact_match': 15, 'partial_fit': 10, 'unclear': 0 };
+    var budgetScores = { 'adequate': 25, 'undetermined': 12, 'zero_budget': 0 };
+    var authScores = { 'c_level_owner': 30, 'manager': 18, 'individual_contributor': 5 };
+    var timeScores = { 'immediate_30d': 25, 'one_to_three_months': 15, 'exploring_6m': 5 };
+    var fitScores = { 'exact_match': 20, 'moderate': 12, 'marginal': 4 };
+    var pick = function(map, key, fallback) { return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : fallback; };
+    var budgetScore = pick(budgetScores, inp.has_verified_budget, 12);
+    var authScore = pick(authScores, inp.decision_maker_authority, 18);
+    var timeScore = pick(timeScores, inp.urgency_timeline, 15);
+    var fitScore = pick(fitScores, inp.need_fit, 12);
 
-    var score = (authScores[inp.budget_authority] || 20) +
-                (sizeScores[inp.company_size_tier] || 15) +
-                (timeScores[inp.timeframe_to_buy] || 15) +
-                (fitScores[inp.specific_need_fit] || 10);
+    var score = budgetScore + authScore + timeScore + fitScore;
 
     var isAr = (lang === 'ar');
     var tier = score >= 80 ? (isAr ? 'عميل ساخن مؤهل للشراء فوراً (Hot Lead)' : 'Hot Lead - Immediate Sales Call') : (score >= 55 ? (isAr ? 'عميل دافئ يحتاج متابعة وتغذية (Warm Lead)' : 'Warm Lead - Nurturing Sequence') : (isAr ? 'عميل بارد غير مؤهل حالياً (Cold Lead)' : 'Cold Lead - Unqualified'));
@@ -57,10 +59,10 @@
         { label: isAr ? 'سرعة المتابعة المطلوبة' : 'Action SLA', val: score >= 80 ? '< 2 Hours' : 'Automated Email' }
       ],
       breakdown: [
-        { label: isAr ? 'تقييم الصلاحية والقرار المالي (Authority)' : 'Decision Authority Score', val: (authScores[inp.budget_authority] || 20) + ' / 35' },
-        { label: isAr ? 'حجم المنشأة والملاءمة (Budget/Size)' : 'Organization Size Fit', val: (sizeScores[inp.company_size_tier] || 15) + ' / 25' },
-        { label: isAr ? 'الإطار الزمني لقرار الشراء (Timeline)' : 'Purchasing Timeline Fit', val: (timeScores[inp.timeframe_to_buy] || 15) + ' / 25' },
-        { label: isAr ? 'تطابق الاحتياج الفعلي (Need Fit)' : 'Need Urgency Match', val: (fitScores[inp.specific_need_fit] || 10) + ' / 15' }
+        { label: isAr ? 'توفر الميزانية (Budget)' : 'Verified Budget Score', val: budgetScore + ' / 25' },
+        { label: isAr ? 'صلاحية اتخاذ القرار (Authority)' : 'Decision Authority Score', val: authScore + ' / 30' },
+        { label: isAr ? 'الإطار الزمني لقرار الشراء (Timeline)' : 'Purchasing Timeline Fit', val: timeScore + ' / 25' },
+        { label: isAr ? 'تطابق الاحتياج الفعلي (Need Fit)' : 'Need Fit Score', val: fitScore + ' / 20' }
       ],
       alert: {
         type: alertType,

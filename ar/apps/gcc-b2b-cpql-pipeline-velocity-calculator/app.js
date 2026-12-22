@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-081';
   var outputsList = ["Raw Cost Per Lead (CPL) vs True Cost Per Qualified Lead (CPQL)", "Lead Qualification Quality Rate % (SQL / Raw)", "Pipeline Velocity Index ($ Value Generated per Day)", "Required Lead Pipeline Volume to Hit Quarterly Revenue Quota"];
-  var defaultValues = {"ad_spend": 15000, "total_raw_leads": 250, "qualification_rate_pct": 32, "sales_cycle_days": 45, "average_contract_value": 28000};
+  var defaultValues = {"total_lead_gen_spend": 15000, "raw_leads_generated": 250, "sales_qualified_leads": 80, "average_deal_size": 28000, "sales_cycle_days": 45};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -35,37 +35,45 @@
 
   // Specific Application Calculation Engine
 
+
+  function num(v, def) {
+    if (v === null || v === undefined || v === '') return def;
+    var n = parseFloat(String(v).replace(/[^0-9.\-]/g, ''));
+    return isNaN(n) ? def : n;
+  }
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
   function calculateApp(inp, lang) {
-    var spend = Math.max(1, inp.ad_spend || 5000);
-    var leads = Math.max(1, inp.total_raw_leads || 50);
-    var qualPct = Math.min(100, Math.max(1, inp.qualification_rate_pct || 25)) / 100;
-    var cycle = Math.max(1, inp.sales_cycle_days || 30);
-    var acv = Math.max(1, inp.average_contract_value || 10000);
-
+    var spend = Math.max(0, num(inp.total_lead_gen_spend, 15000));
+    var leads = Math.max(1, num(inp.raw_leads_generated, 250));
+    var sqls = Math.max(0, num(inp.sales_qualified_leads, 80));
+    var cycle = Math.max(1, num(inp.sales_cycle_days, 45));
+    var acv = Math.max(0, num(inp.average_deal_size, 28000));
     var rawCpl = spend / leads;
-    var qualLeads = Math.round(leads * qualPct);
-    var cpql = qualLeads > 0 ? (spend / qualLeads) : spend;
-    var winRate = 0.22; // Benchmark 22% B2B close rate on qualified pipeline
-    var pipelineVelocityDaily = (qualLeads * winRate * acv) / cycle;
-
+    var qualPct = Math.min(100, (sqls / leads) * 100);
+    var cpql = sqls > 0 ? spend / sqls : 0;
+    var pipelineVelocityDaily = (sqls * 0.22 * acv) / cycle;
     var isAr = (lang === 'ar');
     return {
       metrics: [
         { label: isAr ? 'تكلفة العميل المحتمل المؤهل (CPQL)' : 'Cost per Qualified Lead (CPQL)', val: '$' + cpql.toFixed(2) },
         { label: isAr ? 'سرعة توليد الإيرادات اليومية' : 'Pipeline Velocity / Day', val: '$' + Math.round(pipelineVelocityDaily).toLocaleString() + '/day' },
-        { label: isAr ? 'عدد العملاء المؤهلين (SQLs)' : 'Sales Qualified Leads (SQLs)', val: qualLeads + ' leads' }
+        { label: isAr ? 'عدد العملاء المؤهلين (SQLs)' : 'Sales Qualified Leads (SQLs)', val: Math.round(sqls).toLocaleString() + ' leads' }
       ],
       breakdown: [
         { label: isAr ? 'تكلفة العميل الخام غير المفلتر (Raw CPL)' : 'Raw Cost per Lead', val: '$' + rawCpl.toFixed(2) },
-        { label: isAr ? 'نسبة التأهيل والملاءمة (Qualification Rate)' : 'Qualification Rate %', val: (qualPct*100).toFixed(0) + '%' },
+        { label: isAr ? 'نسبة التأهيل والملاءمة (Qualification Rate)' : 'Qualification Rate %', val: qualPct.toFixed(1) + '%' },
         { label: isAr ? 'التكلفة الحقيقية للعميل المؤهل للبيع (CPQL)' : 'True Cost per SQL', val: '$' + cpql.toFixed(2) },
-        { label: isAr ? 'متوسط قيمة العقد السنوي (ACV)' : 'Average Contract Value (ACV)', val: '$' + acv.toLocaleString() },
-        { label: isAr ? 'سرعة دورة المبيعات' : 'Sales Cycle Duration', val: cycle + ' ' + (isAr?'يوماً':'days') }
+        { label: isAr ? 'متوسط قيمة العقد السنوي (ACV)' : 'Average Contract Value (ACV)', val: '$' + Math.round(acv).toLocaleString() },
+        { label: isAr ? 'سرعة دورة المبيعات' : 'Sales Cycle Duration', val: Math.round(cycle) + ' ' + (isAr ? 'يوماً' : 'days') }
       ],
       alert: {
-        type: 'info',
+        type: sqls > leads ? 'warning' : 'info',
         title: isAr ? 'المقياس الحقيقي لإعلانات B2B في الخليج' : 'CPQL vs Vanity CPL',
-        text: isAr ? 'انخفاض تكلفة الـ CPL قد يضللك إذا كانت البيانات لغير صناع القرار. التركيز على الـ CPQL هو المعيار الفعلي لربحية الحملات المؤسسية.' : 'Focus on Cost Per Qualified Lead (CPQL) rather than cheap irrelevant leads.'
+        text: sqls > leads
+          ? (isAr ? 'عدد SQL أكبر من إجمالي العملاء الخام — راجع الأرقام المدخلة.' : 'SQL count exceeds raw leads — check the entered numbers.')
+          : (isAr ? 'انخفاض تكلفة الـ CPL قد يضللك إذا كانت البيانات لغير صناع القرار. التركيز على الـ CPQL هو المعيار الفعلي لربحية الحملات المؤسسية.' : 'Focus on Cost Per Qualified Lead (CPQL) rather than cheap irrelevant leads.')
       }
     };
   }

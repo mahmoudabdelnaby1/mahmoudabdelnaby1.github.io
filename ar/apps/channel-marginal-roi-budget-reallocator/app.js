@@ -8,7 +8,17 @@
 
   var APP_ID = 'APP-073';
   var outputsList = ["Optimal Recommended Budget Allocation per Channel", "Projected Total Blended Revenue Increase", "Marginal Saturation Warning per Channel", "Interactive Budget Shift Sensitivity Slider"];
-  var defaultValues = {"channel_a_spend": 18000, "channel_a_cpa": 45, "channel_b_spend": 6000, "channel_b_cpa": 22, "reallocation_amount": 4000};
+  var defaultValues = {"channel_a_spend_and_roas": "", "channel_b_spend_and_roas": "", "channel_c_spend_and_roas": "", "total_new_budget": ""};
+
+
+  function parseNum(v, def) {
+    if (typeof v === 'number' && isFinite(v)) return v;
+    var m = String(v === null || v === undefined ? '' : v).replace(/,/g, '').match(/-?\d+(?:\.\d+)?/);
+    var n = m ? parseFloat(m[0]) : NaN;
+    return isFinite(n) ? n : def;
+  }
+  function pos(v, def) { var n = parseNum(v, 0); return n > 0 ? n : def; }
+  function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +26,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseNum(el.value, 0);
       } else {
         inputs[el.id] = el.value;
       }
@@ -34,41 +44,56 @@
   }
 
   // Specific Application Calculation Engine
-
   function calculateApp(inp, lang) {
-    var aSpend = Math.max(0, inp.channel_a_spend || 10000);
-    var aCpa = Math.max(1, inp.channel_a_cpa || 40);
-    var bSpend = Math.max(0, inp.channel_b_spend || 5000);
-    var bCpa = Math.max(1, inp.channel_b_cpa || 20);
-    var shift = Math.max(0, inp.reallocation_amount || 2000);
-
-    var curConvsA = aSpend / aCpa;
-    var curConvsB = bSpend / bCpa;
-    var totalCurrent = curConvsA + curConvsB;
-
-    // After moving shift from A to B
-    var newConvsA = Math.max(0, (aSpend - shift) / aCpa);
-    var newConvsB = (bSpend + shift) / (bCpa * 1.08); // Slight marginal inflation of 8% on scale
-    var totalNew = newConvsA + newConvsB;
-    var gainedConvs = totalNew - totalCurrent;
-
     var isAr = (lang === 'ar');
+    function parseChannel(raw, defName, defSpend, defRoas) {
+      var s = String(raw || '').trim();
+      var name = defName;
+      var rest = s;
+      var colon = s.indexOf(':');
+      if (colon > 0 && colon < 30) { name = s.slice(0, colon).trim() || defName; rest = s.slice(colon + 1); }
+      var nums = rest.replace(/,/g, '').match(/\d+(?:\.\d+)?\s*[km]?/gi) || [];
+      function val(tok, def) {
+        if (!tok) return def;
+        var mult = /k$/i.test(tok.trim()) ? 1000 : (/m$/i.test(tok.trim()) ? 1000000 : 1);
+        var n = parseFloat(tok) * mult;
+        return isFinite(n) && n > 0 ? n : def;
+      }
+      return { name: name, spend: val(nums[0], defSpend), roas: val(nums[1], defRoas) };
+    }
+    var channels = [
+      parseChannel(inp.channel_a_spend_and_roas, 'Meta', 10000, 3.8),
+      parseChannel(inp.channel_b_spend_and_roas, 'Google', 5000, 4.5),
+      parseChannel(inp.channel_c_spend_and_roas, 'TikTok', 5000, 2.9)
+    ];
+    var currentSpend = channels.reduce(function (a, c) { return a + c.spend; }, 0);
+    var currentRevenue = channels.reduce(function (a, c) { return a + c.spend * c.roas; }, 0);
+    var totalBudget = pos(inp.total_new_budget, currentSpend);
+    var weights = channels.map(function (c) { return c.roas * c.roas; });
+    var weightSum = weights.reduce(function (a, w) { return a + w; }, 0) || 1;
+    var projectedRevenue = 0;
+    var breakdown = channels.map(function (c, i) {
+      var alloc = totalBudget * weights[i] / weightSum;
+      var saturation = c.spend > 0 ? Math.sqrt(Math.max(0.2, Math.min(1.5, alloc / c.spend))) : 1;
+      var marginalRoas = c.roas * (alloc > c.spend ? 1 / saturation : 1);
+      var revenue = alloc * marginalRoas;
+      projectedRevenue += revenue;
+      return { label: c.name + (isAr ? ' — التخصيص الموصى به' : ' — Recommended Allocation'), val: '$' + fmt(alloc) + ' (' + (totalBudget > 0 ? (alloc / totalBudget * 100).toFixed(1) : '0') + '%) · ' + (isAr ? 'من إنفاق حالي ' : 'from current $') + fmt(c.spend) + ' at ' + c.roas.toFixed(1) + 'x ROAS → $' + fmt(revenue) + (isAr ? ' إيراد متوقع' : ' projected revenue') };
+    });
+    var blended = totalBudget > 0 ? projectedRevenue / totalBudget : 0;
+    var currentBlended = currentSpend > 0 ? currentRevenue / currentSpend : 0;
+    breakdown.push({ label: isAr ? 'الإيراد الحالي مقابل المتوقع' : 'Current vs Projected Revenue', val: '$' + fmt(currentRevenue) + ' → $' + fmt(projectedRevenue) + ' (' + (projectedRevenue >= currentRevenue ? '+' : '') + '$' + fmt(projectedRevenue - currentRevenue) + ')' });
     return {
       metrics: [
-        { label: isAr ? 'الطلبات الإضافية المكتسبة' : 'Incremental Orders Gained', val: '+' + Math.round(gainedConvs) + ' orders' },
-        { label: isAr ? 'تحسن كفاءة الإنفاق الكلي' : 'Efficiency Gain %', val: '+' + (((totalNew - totalCurrent) / totalCurrent) * 100).toFixed(1) + '%' },
-        { label: isAr ? 'المبلغ الموصى بنقله' : 'Reallocated Ad Spend', val: '$' + shift.toLocaleString() }
+        { label: isAr ? 'الإيراد المتوقع بالميزانية الجديدة' : 'Projected Revenue on New Budget', val: '$' + fmt(projectedRevenue) },
+        { label: isAr ? 'العائد المخلوط المتوقع' : 'Projected Blended ROAS', val: blended.toFixed(2) + 'x' },
+        { label: isAr ? 'إجمالي الميزانية الموزعة' : 'Total Budget Allocated', val: '$' + fmt(totalBudget) }
       ],
-      breakdown: [
-        { label: isAr ? 'إجمالي التحويلات الحالية قبل التعديل' : 'Baseline Combined Conversions', val: Math.round(totalCurrent) + ' orders' },
-        { label: isAr ? 'إجمالي التحويلات المتوقعة بعد النقل' : 'Projected Conversions After Shift', val: Math.round(totalNew) + ' orders' },
-        { label: isAr ? 'القناة المشبعة مرتفعة التكلفة (Channel A)' : 'Saturated Channel A CPA', val: '$' + aCpa.toFixed(2) },
-        { label: isAr ? 'القناة الواعدة منخفضة التكلفة (Channel B)' : 'Scalable Channel B CPA', val: '$' + bCpa.toFixed(2) }
-      ],
+      breakdown: breakdown,
       alert: {
-        type: gainedConvs > 0 ? 'success' : 'info',
-        title: isAr ? 'فرصة ممتازة لمضاعفة المبيعات بنفس الميزانية' : 'Marginal ROI Arbitrage Advantage',
-        text: isAr ? ('نقل ' + shift.toLocaleString() + ' دولار من القناة المشبعة للقناة الأرخص يمنحك ' + Math.round(gainedConvs) + ' طلب إضافي بدون زيادة ميزانيتك الإعلانية الإجمالية!') : ('Reallocating budget to lower marginal CPA yields immediate free volume.')
+        type: blended >= currentBlended ? 'success' : 'info',
+        title: isAr ? 'توزيع يميل للقنوات الأعلى عائداً' : 'Allocation Weighted to Marginal ROAS',
+        text: isAr ? ('العائد المخلوط الحالي ' + currentBlended.toFixed(2) + 'x والمتوقع بعد إعادة التوزيع ' + blended.toFixed(2) + 'x مع خصم تشبع القنوات عند التوسع.') : ('Current blended ROAS is ' + currentBlended.toFixed(2) + 'x; reallocating toward higher-ROAS channels projects ' + blended.toFixed(2) + 'x after a saturation discount.')
       }
     };
   }

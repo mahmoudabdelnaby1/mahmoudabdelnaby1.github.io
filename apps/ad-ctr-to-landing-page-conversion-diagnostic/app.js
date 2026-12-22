@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-076';
   var outputsList = ["Funnel Health Quadrant (Unicorn / Bait & Switch / Boring Ad / Broken Funnel)", "Diagnosis of Primary Leak (Ad Fatigue vs Headline Disconnect vs Technical Bug)", "Expected Industry Benchmark Comparison for MENA", "Actionable Step-by-Step Prescription to Fix the Gap"];
-  var defaultValues = {"ad_ctr_pct": 3.4, "landing_page_cvr_pct": 1.1, "industry_benchmark": "ecommerce_mena"};
+  var defaultValues = {"ad_ctr_pct": 3.4, "landing_page_cvr_pct": 1.1, "bounce_rate_pct": 70};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,14 +36,20 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var ctr = Math.max(0, inp.ad_ctr_pct || 1.5);
-    var cvr = Math.max(0, inp.landing_page_cvr_pct || 2.0);
+    var ctr = Math.max(0, isFinite(inp.ad_ctr_pct) ? inp.ad_ctr_pct : 1.5);
+    var cvr = Math.max(0, isFinite(inp.landing_page_cvr_pct) ? inp.landing_page_cvr_pct : 2.0);
+    var bounce = Math.min(99, Math.max(0, isFinite(inp.bounce_rate_pct) && inp.bounce_rate_pct > 0 ? inp.bounce_rate_pct : 70));
+    var engagedPct = 100 - bounce;
+    var engagedCvr = Math.min(100, cvr / Math.max(0.01, engagedPct / 100));
 
     var isAr = (lang === 'ar');
     var diagnosis = '';
     var alertType = 'info';
 
-    if (ctr >= 2.5 && cvr < 1.5) {
+    if (bounce >= 85 && cvr < 1.5) {
+      diagnosis = isAr ? 'ارتداد قاتل: أغلب الزوار يغادرون فوراً قبل رؤية العرض — راجع سرعة الصفحة وتطابق العنوان مع الإعلان' : 'Fatal bounce: most visitors leave before seeing the offer — check page speed and ad-to-headline match';
+      alertType = 'danger';
+    } else if (ctr >= 2.5 && cvr < 1.5) {
       diagnosis = isAr ? 'انفصال في الرسالة: الإعلان جذاب جداً لكن صفحة الهبوط تفشل في الإقناع (Message Mismatch)' : 'Message Mismatch: Great ad hook, weak landing page conversion';
       alertType = 'danger';
     } else if (ctr < 1.2 && cvr >= 2.5) {
@@ -66,7 +72,8 @@
       breakdown: [
         { label: isAr ? 'التقرير التشخيصي المفصل' : 'Diagnostic Breakdown', val: diagnosis },
         { label: isAr ? 'مقارنة نسبة النقر بالمعيار الإقليمي' : 'Ad Hook Performance', val: ctr >= 1.8 ? (isAr?'أعلى من المعيار (ممتاز)':'Above Benchmark') : (isAr?'أقل من المعيار':'Below Benchmark') },
-        { label: isAr ? 'مقارنة تحويل الصفحة بالمعيار' : 'Landing Page Friction', val: cvr >= 2.2 ? (isAr?'تحويل صحي':'Healthy CVR') : (isAr?'تسرب زوار مرتفع':'High Visitor Leakage') }
+        { label: isAr ? 'مقارنة تحويل الصفحة بالمعيار' : 'Landing Page Friction', val: cvr >= 2.2 ? (isAr?'تحويل صحي':'Healthy CVR') : (isAr?'تسرب زوار مرتفع':'High Visitor Leakage') },
+        { label: isAr ? 'معدل الارتداد وتحويل الزوار المتفاعلين' : 'Bounce Rate & Engaged-Visitor CVR', val: bounce.toFixed(0) + '% bounce · ' + engagedPct.toFixed(0) + '% engaged · ' + engagedCvr.toFixed(2) + '% engaged CVR' }
       ],
       alert: {
         type: alertType,

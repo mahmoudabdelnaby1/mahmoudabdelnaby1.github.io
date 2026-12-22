@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,30 +36,42 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var cpa = Math.max(1, inp.target_cpa || 25);
-    var days = Math.max(1, inp.learning_window_days || 7);
-    var minConvs = 50;
-    var weeklyBudget = minConvs * cpa;
+    var platforms = {
+      tiktok: { ar: 'تيك توك', en: 'TikTok Ads', buffer: 20 },
+      snapchat: { ar: 'سناب شات', en: 'Snapchat Ads', buffer: 25 }
+    };
+    var events = {
+      purchase: { ar: 'شراء', en: 'Purchase', target: 50 },
+      lead: { ar: 'نموذج بيانات', en: 'Lead Form', target: 40 },
+      add_to_cart: { ar: 'إضافة للسلة', en: 'Add to Cart', target: 75 }
+    };
+    var p = platforms[inp.platform] || platforms.tiktok;
+    var ev = events[inp.conversion_type] || events.purchase;
+    var cpa = Math.max(0.01, inp.target_cpa || 25);
+    var days = Math.max(1, Math.round(inp.learning_window_days || 7));
+    var weeklyBudget = ev.target * cpa;
     var dailyBudget = weeklyBudget / days;
-    var bufferedDaily = dailyBudget * 1.20;
-
+    var bufferedDaily = dailyBudget * (1 + p.buffer / 100);
+    var feasible = days <= 7;
     var isAr = (lang === 'ar');
     return {
       metrics: [
         { label: isAr ? 'الميزانية الأسبوعية الإلزامية' : 'Min Weekly Viable Budget', val: '$' + weeklyBudget.toFixed(2) },
         { label: isAr ? 'الميزانية اليومية الموصى بها' : 'Required Daily Budget', val: '$' + dailyBudget.toFixed(2) + '/d' },
-        { label: isAr ? 'الميزانية اليومية مع الهامش' : 'Buffered Daily (20%)', val: '$' + bufferedDaily.toFixed(2) + '/d' }
+        { label: isAr ? 'الميزانية اليومية مع الهامش' : 'Buffered Daily (' + p.buffer + '%)', val: '$' + bufferedDaily.toFixed(2) + '/d' }
       ],
       breakdown: [
-        { label: isAr ? 'الحد الأدنى الأسبوعي (50 تحويل)' : 'Minimum Weekly Viable Budget (50 convs)', val: '$' + weeklyBudget.toFixed(2) },
+        { label: isAr ? 'المنصة وحدث التحويل' : 'Platform & Conversion Event', val: (isAr ? p.ar : p.en) + ' · ' + (isAr ? ev.ar : ev.en) },
+        { label: isAr ? 'هدف أحداث التعلم خلال النافذة' : 'Learning Event Target', val: ev.target + (isAr ? ' حدث خلال ' : ' events in ') + days + (isAr ? ' أيام' : ' days') },
+        { label: isAr ? 'الحد الأدنى الأسبوعي' : 'Minimum Weekly Viable Budget', val: '$' + weeklyBudget.toFixed(2) },
         { label: isAr ? 'الميزانية اليومية للمجموعة' : 'Required Daily Ad Group Budget', val: '$' + dailyBudget.toFixed(2) },
-        { label: isAr ? 'الميزانية مع هامش تقلبات المزاد (20%)' : 'Recommended Budget Buffer (20%)', val: '$' + bufferedDaily.toFixed(2) },
-        { label: isAr ? 'فرصة اجتياز مرحلة التعلم' : 'Learning Phase Exit Verdict', val: (dailyBudget >= (cpa * 7.14) ? (isAr ? 'مؤكدة ومثالية' : 'Highly Feasible') : (isAr ? 'معرضة للتعثر' : 'Risk of Learning Stagnation')) }
+        { label: isAr ? 'الميزانية مع هامش تقلبات المزاد (' + p.buffer + '%)' : 'Recommended Budget Buffer (' + p.buffer + '%)', val: '$' + bufferedDaily.toFixed(2) },
+        { label: isAr ? 'فرصة اجتياز مرحلة التعلم' : 'Learning Phase Exit Verdict', val: feasible ? (isAr ? 'مؤكدة ومثالية' : 'Highly Feasible') : (isAr ? 'معرضة للتعثر — النافذة أطول من 7 أيام' : 'Risk of Learning Stagnation — window over 7 days') }
       ],
       alert: {
-        type: 'info',
-        title: isAr ? 'قاعدة الـ 50 تحويلاً للخوارزمية' : '50 Conversions Rule',
-        text: isAr ? 'إذا لم تحقق 50 تحويلاً في 7 أيام، ستتعثر الحملة في مرحلة التعلم (Learning Limited) ويرتفع الـ CPA.' : 'Failing to achieve 50 events in 7 days locks ad set into Learning Limited.'
+        type: feasible ? 'info' : 'warning',
+        title: isAr ? ('قاعدة أحداث التعلم على ' + p.ar) : ('Learning Events Rule on ' + p.en),
+        text: isAr ? ('لتحقيق ' + ev.target + ' حدث ' + ev.ar + ' خلال ' + days + ' أيام بتكلفة مستهدفة ' + cpa.toFixed(2) + '، خصص ' + dailyBudget.toFixed(2) + ' يومياً على الأقل، ويفضل ' + bufferedDaily.toFixed(2) + ' مع هامش ' + p.buffer + '%.') : ('To reach ' + ev.target + ' ' + ev.en + ' events in ' + days + ' days at a ' + cpa.toFixed(2) + ' target CPA, budget at least ' + dailyBudget.toFixed(2) + '/day, ideally ' + bufferedDaily.toFixed(2) + ' with the ' + p.buffer + '% buffer.')
       }
     };
   }

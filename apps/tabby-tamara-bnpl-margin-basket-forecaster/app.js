@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-014';
   var outputsList = ["Net Profit per Order (Standard vs BNPL)", "Incremental Profit Dollar/SAR Gain per BNPL Order", "Minimum AOV Increase Required to Justify BNPL Fees", "BNPL Viability Verdict (Recommended / Marginal / Profit Drain)"];
-  var defaultValues = {"standard_aov": 320, "standard_conversion_rate_pct": 2.1, "gross_margin_pct": 48, "bnpl_take_rate_pct": 6.5, "expected_aov_lift_pct": 35, "expected_conversion_lift_pct": 20};
+  var defaultValues = {"standard_aov": 320, "expected_bnpl_aov": 416, "gross_margin_pct": 48, "bnpl_fee_pct": 5.9, "bnpl_fixed_fee": 1.5, "standard_gateway_pct": 2.2};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,35 +36,40 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var stdAov = Math.max(1, inp.standard_aov || 200);
-    var margin = Math.min(100, Math.max(1, inp.gross_margin_pct || 40));
-    var bnplRate = Math.min(20, Math.max(0, inp.bnpl_take_rate_pct || 6.5));
-    var aovLift = Math.max(0, inp.expected_aov_lift_pct || 30);
-
-    var newAov = stdAov * (1 + (aovLift / 100));
-    var stdProfit = stdAov * (margin / 100);
-    var bnplFee = (newAov * (bnplRate / 100)) + 1.5;
-    var bnplProfit = (newAov * (margin / 100)) - bnplFee;
+    var stdAov = Math.max(1, inp.standard_aov || 320);
+    var bnplAov = Math.max(1, inp.expected_bnpl_aov || stdAov * 1.3);
+    var margin = Math.min(100, Math.max(0, inp.gross_margin_pct || 0));
+    var feePct = Math.min(100, Math.max(0, inp.bnpl_fee_pct || 0));
+    var fixedFee = Math.max(0, inp.bnpl_fixed_fee || 0);
+    var gatewayPct = Math.min(100, Math.max(0, inp.standard_gateway_pct || 0));
+    var gatewayCost = stdAov * (gatewayPct / 100);
+    var stdProfit = (stdAov * (margin / 100)) - gatewayCost;
+    var bnplFee = (bnplAov * (feePct / 100)) + fixedFee;
+    var bnplProfit = (bnplAov * (margin / 100)) - bnplFee;
     var incrementalProfit = bnplProfit - stdProfit;
-
+    var aovLift = ((bnplAov - stdAov) / stdAov) * 100;
+    var denom = (margin - feePct) / 100;
+    var requiredAov = denom > 0 ? (stdProfit + fixedFee) / denom : 0;
+    var verdict = incrementalProfit > 0 ? 'accretive' : (incrementalProfit >= -(stdAov * 0.02) ? 'marginal' : 'dilutive');
     var isAr = (lang === 'ar');
     return {
       metrics: [
-        { label: isAr ? 'سلة التقسيط المتوقعة (AOV Lift)' : 'Projected BNPL Basket AOV', val: newAov.toFixed(2) + ' SAR/AED' },
-        { label: isAr ? 'الربح الصافي الإضافي لكل طلب' : 'Incremental Profit per Order', val: (incrementalProfit >= 0 ? '+' : '') + incrementalProfit.toFixed(2) + ' SAR/AED' },
-        { label: isAr ? 'عمولة التقسيط المخصومة' : 'Total BNPL Fee per Order', val: bnplFee.toFixed(2) + ' SAR/AED' }
+        { label: isAr ? 'سلة التقسيط المتوقعة' : 'Projected BNPL Basket AOV', val: bnplAov.toFixed(2) + ' SAR (' + (aovLift >= 0 ? '+' : '') + aovLift.toFixed(1) + '%)' },
+        { label: isAr ? 'الربح الصافي الإضافي لكل طلب' : 'Incremental Profit per Order', val: (incrementalProfit >= 0 ? '+' : '') + incrementalProfit.toFixed(2) + ' SAR' },
+        { label: isAr ? 'عمولة التقسيط المخصومة' : 'Total BNPL Fee per Order', val: bnplFee.toFixed(2) + ' SAR' }
       ],
       breakdown: [
-        { label: isAr ? 'متوسط السلة بدون تقسيط' : 'Standard Cash/Card AOV', val: stdAov.toFixed(2) },
-        { label: isAr ? 'متوسط السلة مع تابي/تمارا (+ ' + aovLift + '%)' : 'Lifted BNPL Basket Size', val: newAov.toFixed(2) },
-        { label: isAr ? 'عمولة تابي/تمارا (' + bnplRate + '% + 1.5)' : 'Total BNPL Merchant Deduction', val: bnplFee.toFixed(2) },
-        { label: isAr ? 'صافي ربح الطلب مع التقسيط' : 'Net Profit per BNPL Order', val: bnplProfit.toFixed(2) },
-        { label: isAr ? 'الجدوى الاقتصادية لاعتماد التقسيط' : 'Economic Feasibility Verdict', val: (incrementalProfit > 0 ? (isAr ? 'مربحة للغاية وترفع الأرباح' : 'Highly Accretive to Profit') : (isAr ? 'غير مربحة وتستنزف الهامش' : 'Margin Dilutive')) }
+        { label: isAr ? 'صافي ربح الطلب العادي بعد عمولة البطاقة' : 'Standard Order Profit After Card Fee', val: stdProfit.toFixed(2) + ' SAR (card fee ' + gatewayCost.toFixed(2) + ')' },
+        { label: isAr ? 'متوسط السلة مع تابي/تمارا' : 'Lifted BNPL Basket Size', val: bnplAov.toFixed(2) + ' SAR' },
+        { label: isAr ? 'عمولة تابي/تمارا (' + feePct + '% + ' + fixedFee + ')' : 'Total BNPL Merchant Deduction (' + feePct + '% + ' + fixedFee + ')', val: bnplFee.toFixed(2) + ' SAR' },
+        { label: isAr ? 'صافي ربح الطلب مع التقسيط' : 'Net Profit per BNPL Order', val: bnplProfit.toFixed(2) + ' SAR' },
+        { label: isAr ? 'أقل سلة تقسيط تبرر العمولة' : 'Minimum BNPL AOV to Justify Fees', val: requiredAov > 0 ? requiredAov.toFixed(2) + ' SAR' : (isAr ? 'غير ممكنة بهذا الهامش والعمولة' : 'Not achievable at this margin and fee') },
+        { label: isAr ? 'الجدوى الاقتصادية لاعتماد التقسيط' : 'Economic Feasibility Verdict', val: verdict === 'accretive' ? (isAr ? 'مربحة وترفع الأرباح' : 'Highly Accretive to Profit') : (verdict === 'marginal' ? (isAr ? 'حدّية — راقب حجم السلة الفعلي' : 'Marginal — watch actual basket size') : (isAr ? 'غير مربحة وتستنزف الهامش' : 'Margin Dilutive')) }
       ],
       alert: {
-        type: incrementalProfit > 0 ? 'success' : 'danger',
-        title: isAr ? (incrementalProfit > 0 ? 'قرار معتمد: تابي/تمارا تزيد الأرباح' : 'تحذير: عمولة التقسيط تبتلع هامش الربح') : (incrementalProfit > 0 ? 'BNPL Accretive Verdict' : 'Margin Erosion Warning'),
-        text: isAr ? (incrementalProfit > 0 ? 'الزيادة في حجم السلة (+ ' + aovLift + '%) تعوض عمولة تابي وتمارا وتولد ربحاً صافياً إضافياً قدره ' + incrementalProfit.toFixed(2) + ' لكل طلب.' : 'هامش ربح المنتج ضعيف جداً ولا يتحمل عمولة الـ ' + bnplRate + '%. ارفع السعر أولاً.') : (incrementalProfit > 0 ? 'AOV expansion cleanly offsets BNPL fees.' : 'Margin is too thin for 6%+ take rate.')
+        type: verdict === 'accretive' ? 'success' : (verdict === 'marginal' ? 'warning' : 'danger'),
+        title: isAr ? (verdict === 'accretive' ? 'قرار معتمد: تابي/تمارا تزيد الأرباح' : 'تحذير: عمولة التقسيط تضغط على هامش الربح') : (verdict === 'accretive' ? 'BNPL Accretive Verdict' : 'Margin Erosion Warning'),
+        text: isAr ? ('سلة التقسيط ' + bnplAov.toFixed(2) + ' ريال مقابل ' + stdAov.toFixed(2) + ' بدون تقسيط، وبعد عمولة ' + bnplFee.toFixed(2) + ' ريال يصبح الفرق في الربح لكل طلب ' + incrementalProfit.toFixed(2) + ' ريال.') : ('BNPL basket of ' + bnplAov.toFixed(2) + ' vs standard ' + stdAov.toFixed(2) + '; after ' + bnplFee.toFixed(2) + ' in BNPL fees the per-order profit difference is ' + incrementalProfit.toFixed(2) + '.')
       }
     };
   }

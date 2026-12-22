@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-059';
   var outputsList = ["Structured Scene-by-Scene Filming Brief (Beat 1: Hook, Beat 2: Unboxing/Demo, Beat 3: Result & CTA)", "Lighting, Audio & Technical Requirements (Vertical 9:16, Clean Natural Lighting, Lapel Mic)", "Non-Negotiable Do's & Don'ts Checklist (e.g. No competitor packaging in frame)", "Printable / PDF-Ready Creator Agreement Page"];
-  var defaultValues = {"brand_name": "سكن كير برو", "product_name": "سيروم الهيالورونيك المرطب", "key_benefits": "ترطيب عميق 24 ساعة، امتصاص فوري بدون لمعان، مناسب للبشرة الحساسة في حرارة الصيف", "do_not_mentions": "تجنب ذكر أي وعود علاجية للأمراض الجلدية، لا تقارن بالاسم مع الماركات الأخرى"};
+  var defaultValues = {"product_name": "سيروم الهيالورونيك المرطب", "three_key_benefits": "ترطيب عميق 24 ساعة، امتصاص فوري بدون لمعان، مناسب للبشرة الحساسة في حرارة الصيف", "promo_code_and_cta": "استخدم كود GLOW20 لخصم 20% من رابط المتجر في البايو", "filming_style": "unboxing_first_impression"};
 
   function getInputs() {
     var inputs = {};
@@ -36,40 +36,41 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var brand = inp.brand_name || 'اسم العلامة';
-    var prod = inp.product_name || 'اسم المنتج';
-    var ben = inp.key_benefits || 'المزايا الأساسية';
-    var avoid = inp.do_not_mentions || 'المحاذير';
-
-    var brief = '📋 دليل تصوير المحتوى الإعلاني المعتمد (UGC Brief)\n\n' +
-      '1. الهدف: فيديو فتح صندوق (Unboxing) عفوي وطبيعي بأسلوب اليوميات.\n' +
-      '2. الثواني الثلاث الأولى (Hook): ابدأ بتصوير فتح الطرد أو تجربة قوام الـ ' + prod + ' على اليد مع تعبير إعجاب فوري.\n' +
-      '3. النقاط الإلزامية التي يجب ذكرها:\n   • ' + ben + '\n' +
-      '4. المحاذير النظامية الصارمة:\n   • ' + avoid + '\n' +
-      '5. الختام والدعوة للإجراء (CTA): ارفع الشاشة واطلب من المتجر واستخدم كود الخصم الحصري.\n' +
-      '6. إرسال المسودة للمراجعة قبل النشر.';
-
+    function str(v,d){var s=String(v==null?'':v).trim();return s?s:d;}
     var isAr = (lang === 'ar');
+    var prod = str(inp.product_name, isAr ? 'اسم المنتج' : 'the product');
+    var benefitsRaw = str(inp.three_key_benefits, '');
+    var promo = str(inp.promo_code_and_cta, '');
+    var style = inp.filming_style || 'unboxing_first_impression';
+    var benefits = benefitsRaw.split(/[،,\n;؛]+/).map(function(b){return b.trim();}).filter(function(b){return b.length>0;});
+    var styles = {
+      unboxing_first_impression: {en:'Unboxing & First Impression', ar:'فتح الصندوق والانطباع الأول', hookEn:'Open the parcel on camera and show your genuine first reaction to ' + prod + ' within 3 seconds.', hookAr:'افتح الطرد أمام الكاميرا وأظهر انطباعك الأول الحقيقي عن ' + prod + ' خلال 3 ثوانٍ.', flowEn:'Unbox -> first touch/texture test -> one benefit per scene -> CTA.', flowAr:'فتح الصندوق -> تجربة القوام -> فائدة واحدة في كل مشهد -> الدعوة للإجراء.'},
+      problem_solution_demo: {en:'Problem-Solution Demo', ar:'عرض المشكلة والحل', hookEn:'Start with the everyday problem your audience knows, then introduce ' + prod + ' as the fix.', hookAr:'ابدأ بالمشكلة اليومية التي يعرفها جمهورك، ثم قدّم ' + prod + ' كحل لها.', flowEn:'Problem close-up -> apply ' + prod + ' live -> visible before/after -> CTA.', flowAr:'لقطة قريبة للمشكلة -> استخدام ' + prod + ' مباشرة -> قبل وبعد واضح -> الدعوة للإجراء.'},
+      three_reasons_why: {en:'3 Reasons Why', ar:'3 أسباب للاختيار', hookEn:'Open with: "3 reasons I switched to ' + prod + '" and count them on your fingers.', hookAr:'ابدأ بجملة: «3 أسباب خلتني أستخدم ' + prod + '» وعدّها على أصابعك.', flowEn:'Reason 1 -> Reason 2 -> Reason 3 (one benefit each) -> CTA.', flowAr:'السبب الأول -> الثاني -> الثالث (فائدة في كل سبب) -> الدعوة للإجراء.'}
+    };
+    var st = styles[style] || styles.unboxing_first_impression;
+    var benefitLines = benefits.length ? benefits.map(function(b,i){return '   ' + (i+1) + '. ' + b;}).join('\n') : (isAr ? '   • اذكر أهم 3 مزايا للمنتج' : '   • Mention the top 3 product benefits');
+    var brief = isAr ?
+      ('📋 دليل تصوير المحتوى الإعلاني المعتمد (UGC Brief)\n\n1. المنتج: ' + prod + '\n2. نمط التصوير: ' + st.ar + '\n3. الثواني الثلاث الأولى (Hook): ' + st.hookAr + '\n4. تسلسل المشاهد: ' + st.flowAr + '\n5. النقاط الإلزامية التي يجب ذكرها:\n' + benefitLines + '\n6. المحاذير: تجنب أي وعود علاجية أو مقارنات مباشرة بالمنافسين بالاسم، واذكر أن المحتوى إعلاني.\n7. الختام والدعوة للإجراء (CTA): ' + (promo || 'وجّه المتابعين لرابط المتجر في البايو') + '\n8. إرسال المسودة للمراجعة قبل النشر.') :
+      ('📋 Creator UGC Brief\n\n1. Product: ' + prod + '\n2. Format: ' + st.en + '\n3. First 3 seconds (Hook): ' + st.hookEn + '\n4. Scene flow: ' + st.flowEn + '\n5. Must-mention benefits:\n' + benefitLines + '\n6. Guardrails: no medical/curative claims, no naming competitors, disclose the ad clearly.\n7. Closing CTA: ' + (promo || 'Send followers to the store link in bio') + '\n8. Send the draft for review before publishing.');
+    var filled = 1 + (benefits.length >= 3 ? 1 : (benefits.length > 0 ? 0.5 : 0)) + (promo ? 1 : 0) + 1;
+    var readiness = Math.round(filled / 4 * 100);
     return {
       metrics: [
-        { label: isAr ? 'طول الدليل الإرشادي' : 'Brief Word Count', val: brief.split(' ').length + ' words' },
-        { label: isAr ? 'جاهزية البريف' : 'Brief Readiness', val: isAr ? 'جاهز للإرسال للمؤثر' : 'Ready' },
-        { label: isAr ? 'الامتثال الرقابي' : 'Compliance Guards', val: 'SFDA / GCAM Protected' }
+        { label: isAr ? 'طول الدليل الإرشادي' : 'Brief Word Count', val: brief.split(/\s+/).length + ' words' },
+        { label: isAr ? 'جاهزية البريف' : 'Brief Readiness', val: readiness + '%' },
+        { label: isAr ? 'نمط التصوير' : 'Filming Format', val: isAr ? st.ar : st.en }
       ],
       breakdown: [
         { label: isAr ? 'نص الدليل الإرشادي الكامل' : 'Complete Creator Briefing Document', val: brief },
-        { label: isAr ? 'اسم المنتج والعلامة التجارية' : 'Featured Brand & Product', val: brand + ' - ' + prod },
-        { label: isAr ? 'المزايا التسويقية المركزة' : 'Core Selling Angles', val: ben },
-        { label: isAr ? 'المحاذير التي يحظر ذكرها' : 'Strict Compliance Guardrails', val: avoid }
+        { label: isAr ? 'المنتج ونمط التصوير' : 'Product & Format', val: prod + ' — ' + (isAr ? st.ar : st.en) },
+        { label: isAr ? 'المزايا التسويقية المركزة' : 'Core Selling Angles', val: benefits.length ? benefits.join(' • ') : (isAr ? 'لم تُدخل مزايا بعد' : 'No benefits entered yet') },
+        { label: isAr ? 'كود الخصم والدعوة للإجراء' : 'Promo Code & CTA', val: promo || (isAr ? 'لم يُدخل كود أو تعليمات رابط بعد' : 'No code/link instructions entered yet') }
       ],
-      alert: {
-        type: 'success',
-        title: isAr ? 'بريف تصوير احترافي يمنع الأخطاء' : 'Comprehensive Creator Brief Ready',
-        text: isAr ? 'إرسال بريف محدد وواضح يضمن التزام المؤثر بالرسالة التسويقية ويجنبك إعادة التصوير أو مخالفة اللوائح.' : 'Detailed briefs reduce reshoot requests by 85%.'
-      }
+      alert: { type: readiness >= 100 ? 'success' : 'warning', title: isAr ? 'بريف تصوير احترافي يمنع الأخطاء' : 'Comprehensive Creator Brief Ready',
+        text: isAr ? 'إرسال بريف محدد وواضح يضمن التزام المؤثر بالرسالة التسويقية ويجنبك إعادة التصوير أو مخالفة اللوائح.' : 'A specific brief keeps the creator on-message and avoids reshoots and compliance issues.' }
     };
   }
-
 
   function updateUI() {
     var inputs = getInputs();

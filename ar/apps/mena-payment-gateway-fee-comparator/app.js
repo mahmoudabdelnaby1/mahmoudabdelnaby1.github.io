@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-013';
   var outputsList = ["Total Processing Fees per Gateway", "Net In-Bank Payout Comparison Table", "Effective Fee Percentage (e.g. 2.92% vs 3.45%)", "Top Recommended Gateway for Your Transaction Profile", "Annual Cost Savings Difference"];
-  var defaultValues = {"monthly_gmv": 150000, "average_ticket_size": 350, "country": "ksa", "payment_method_split": "mada_card"};
+  var defaultValues = {"monthly_sales_volume":150000,"average_ticket_size":350,"country":"ksa","payment_mix":"local_debit"};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/,/g, '').replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -35,63 +35,55 @@
 
   // Specific Application Calculation Engine
 
+
   function calculateApp(inp, lang) {
-    var gmv = Math.max(100, inp.monthly_gmv || 50000);
-    var ticket = Math.max(1, inp.average_ticket_size || 200);
-    var country = inp.country || 'ksa';
-    var orders = Math.round(gmv / ticket);
-
-    var feePct = 0.0275;
-    var fixedFee = 1.0;
-    var curr = 'SAR';
-
-    if (country === 'ksa') {
-      curr = 'SAR';
-      if (inp.payment_method_split === 'mada_card') {
-        feePct = 0.0175; // Mada discounted rate
-        fixedFee = 1.0;
-      } else {
-        feePct = 0.0275;
-        fixedFee = 1.0;
-      }
-    } else if (country === 'egypt') {
-      curr = 'EGP';
-      feePct = 0.0275;
-      fixedFee = 3.0; // Paymob benchmark
-    } else {
-      curr = 'AED';
-      feePct = 0.0290;
-      fixedFee = 1.0; // Stripe UAE benchmark
+    var num=function(v,d){var n=parseFloat(String(v==null?'':v).replace(/,/g,'').replace(/[^0-9.\-]/g,''));return isFinite(n)?n:d;}; var isAr=(lang==='ar');
+    var gmv=Math.max(100,num(inp.monthly_sales_volume,150000)), ticket=Math.max(1,num(inp.average_ticket_size,350));
+    var country=inp.country||'ksa', mix=inp.payment_mix||'local_debit';
+    // Benchmark estimates only (not quotes) for the providers named on this page.
+    // pct = % fee by card mix, fixed = per-transaction fee in local currency.
+    var catalog={
+      ksa:{curr:'SAR',providers:[
+        {name:'Moyasar',nameAr:'ميسر (Moyasar)',local_debit:1.75,mixed:2.25,international_cards:2.75,fixed:1},
+        {name:'Geidea',nameAr:'جيديا (Geidea)',local_debit:1.65,mixed:2.15,international_cards:2.65,fixed:1.5},
+        {name:'HyperPay',nameAr:'هايبرباي (HyperPay)',local_debit:1.85,mixed:2.30,international_cards:2.80,fixed:0.5}]},
+      egypt:{curr:'EGP',providers:[
+        {name:'Paymob',nameAr:'باي موب (Paymob)',local_debit:2.25,mixed:2.50,international_cards:2.75,fixed:3},
+        {name:'Fawry',nameAr:'فوري (Fawry)',local_debit:2.10,mixed:2.40,international_cards:2.70,fixed:5},
+        {name:'Kashier',nameAr:'كاشير (Kashier)',local_debit:2.35,mixed:2.55,international_cards:2.80,fixed:2}]},
+      uae:{curr:'AED',providers:[
+        {name:'Stripe',nameAr:'سترايب (Stripe)',local_debit:2.60,mixed:2.75,international_cards:2.90,fixed:1},
+        {name:'Telr',nameAr:'تيلر (Telr)',local_debit:2.40,mixed:2.65,international_cards:2.85,fixed:1.5},
+        {name:'Checkout',nameAr:'تشيك آوت (Checkout)',local_debit:2.50,mixed:2.60,international_cards:2.80,fixed:0.8}]}};
+    var c=catalog[country]||catalog.ksa;
+    var orders=Math.max(1,Math.round(gmv/ticket));
+    var rows=c.providers.map(function(g){
+      var pct=(g[mix]!=null?g[mix]:g.mixed);
+      var total=gmv*pct/100+orders*g.fixed;
+      return {name:isAr?g.nameAr:g.name,pct:pct,fixed:g.fixed,total:total,eff:total/Math.max(1,gmv)*100,net:gmv-total};
+    }).sort(function(a,b){return a.total-b.total;});
+    var best=rows[0], worst=rows[rows.length-1];
+    var mixName={local_debit:isAr?'بطاقات محلية (مدى/ميزة)':'Local debit (Mada/Meeza)',mixed:isAr?'مزيج محلي + فيزا/ماستركارد':'Mixed local + Visa/Mastercard',international_cards:'Visa / Mastercard'}[mix]||mix;
+    function rowVal(r,isBest){
+      return (isBest?(isAr?'★ الأرخص تقديريًا — ':'★ Cheapest (estimate) — '):'')+
+        (isAr?'رسوم تقديرية ':'Est. fees ')+Math.round(r.total).toLocaleString()+' '+c.curr+
+        ' ('+r.pct.toFixed(2)+'% + '+r.fixed+' '+c.curr+(isAr?'/عملية':'/txn')+') · '+
+        (isAr?'النسبة الفعالة ':'Effective ')+r.eff.toFixed(2)+'% · '+
+        (isAr?'الصافي ':'Net ')+Math.round(r.net).toLocaleString()+' '+c.curr;
     }
-
-    var totalPercentageFee = gmv * feePct;
-    var totalFixedFees = orders * fixedFee;
-    var totalFeeAmount = totalPercentageFee + totalFixedFees;
-    var effectiveTakeRate = (totalFeeAmount / gmv) * 100;
-    var netSettlement = gmv - totalFeeAmount;
-
-    var isAr = (lang === 'ar');
-    return {
-      metrics: [
-        { label: isAr ? 'إجمالي رسوم البوابة الشهرية' : 'Total Gateway Fees', val: totalFeeAmount.toLocaleString() + ' ' + curr },
-        { label: isAr ? 'النسبة الفعالة المخصومة' : 'Effective Take Rate %', val: effectiveTakeRate.toFixed(2) + '%' },
-        { label: isAr ? 'صافي المبلغ المحول للبنك' : 'Net Settled Payout', val: netSettlement.toLocaleString() + ' ' + curr }
-      ],
-      breakdown: [
-        { label: isAr ? 'حجم المبيعات الإجمالي (GMV)' : 'Total Monthly Sales Volume', val: gmv.toLocaleString() + ' ' + curr },
-        { label: isAr ? 'عدد العمليات المنفذة' : 'Total Transaction Count', val: orders.toLocaleString() },
-        { label: isAr ? 'الرسوم المتغيرة (' + (feePct*100).toFixed(2) + '%)' : 'Variable Gateway Commission', val: totalPercentageFee.toFixed(2) + ' ' + curr },
-        { label: isAr ? 'الرسوم الثابتة لكل معاملة' : 'Fixed Per-Transaction Fees', val: totalFixedFees.toFixed(2) + ' ' + curr },
-        { label: isAr ? 'صافي الحصيلة في الحساب البنكي' : 'Net Settlement Received', val: netSettlement.toFixed(2) + ' ' + curr }
-      ],
-      alert: {
-        type: 'info',
-        title: isAr ? 'تسعير المعاملات المحلية' : 'Local Payment Network Rates',
-        text: isAr ? (country === 'ksa' ? 'استخدام مدى يقلل العمولة إلى 1.75% مقارنة بـ 2.75% للبطاقات الدولية.' : 'تم تطبيق تسعير بوابات الدفع الرسمية المعتمدة في السوق المحلي.') : 'Local debit routing unlocks significant interchange fee savings.'
-      }
-    };
+    return {metrics:[
+      {label:(isAr?'الأرخص تقديريًا: ':'Cheapest (estimate): ')+best.name,val:Math.round(best.total).toLocaleString()+' '+c.curr+(isAr?' / شهر':' / month')},
+      {label:isAr?'النسبة الفعالة للأرخص':'Effective Take Rate (cheapest)',val:best.eff.toFixed(2)+'%'},
+      {label:isAr?'صافي التحصيل مع الأرخص':'Net Settled Payout (cheapest)',val:Math.round(best.net).toLocaleString()+' '+c.curr}],
+    breakdown:[
+      {label:isAr?'أساس المقارنة':'Comparison Basis',val:Math.round(gmv).toLocaleString()+' '+c.curr+' · '+orders.toLocaleString()+(isAr?' عملية · متوسط ':' txns · avg ')+ticket.toLocaleString()+' '+c.curr+' · '+mixName},
+      {label:rows[0].name,val:rowVal(rows[0],true)},
+      {label:rows[1].name,val:rowVal(rows[1],false)},
+      {label:rows[2].name,val:rowVal(rows[2],false)},
+      {label:isAr?'الفرق بين الأرخص والأغلى':'Cheapest vs Most Expensive',val:(isAr?'توفير تقديري ':'Est. saving ')+Math.round(worst.total-best.total).toLocaleString()+' '+c.curr+(isAr?'/شهر (':'/month (')+Math.round((worst.total-best.total)*12).toLocaleString()+' '+c.curr+(isAr?'/سنة) باختيار ':'/year) with ')+best.name+(isAr?' بدل ':' over ')+worst.name}],
+    alert:{type:'info',title:isAr?'مقارنة تقديرية بين البوابات':'Per-Gateway Benchmark Comparison',
+      text:isAr?'كل النسب والرسوم الثابتة أعلاه تقديرات معيارية للمقارنة فقط وليست عروض أسعار؛ تحقق من التسعير الحالي في عقد كل بوابة قبل التعاقد، فالأسعار تختلف حسب الحجم والقطاع.':'All percentages and fixed fees above are benchmark estimates for comparison only, not price quotes; verify current pricing in each gateway contract before signing, as rates vary by volume and sector.'}};
   }
-
 
   function updateUI() {
     var inputs = getInputs();

@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-068';
   var outputsList = ["Google Mobile-Friendly Touch Target Pass/Fail Status", "Thumb Zone Ergonomics Rating (Easy Reach / Stretch / Hard to Reach)", "Accidental Mis-Click Risk Probability Score", "Optimal CSS Snippet for Mobile Sticky Buy Bar"];
-  var defaultValues = {"button_height_px": 48, "spacing_between_elements_px": 12, "font_size_px": 16, "sticky_on_mobile": "yes"};
+  var defaultValues = {"button_height_px":48,"button_width_type":"full_width","spacing_between_links_px":12,"thumb_zone_position":"sticky_bottom"};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/,/g, '').replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -35,39 +35,26 @@
 
   // Specific Application Calculation Engine
 
+
   function calculateApp(inp, lang) {
-    var h = Math.max(10, inp.button_height_px || 44);
-    var s = Math.max(0, inp.spacing_between_elements_px || 8);
-    var f = Math.max(10, inp.font_size_px || 16);
-    var sticky = (inp.sticky_on_mobile === 'yes');
-
-    var meetsWcagHeight = h >= 48; // WCAG 2.2 AA standard
-    var meetsSpacing = s >= 8;
-    var meetsIosFont = f >= 16; // Prevents iOS input auto-zoom
-
-    var passAll = meetsWcagHeight && meetsSpacing && meetsIosFont;
-    var isAr = (lang === 'ar');
-
-    return {
-      metrics: [
-        { label: isAr ? 'معيار إمكانية النقر (WCAG AA)' : 'Tap Target Compliance', val: meetsWcagHeight ? (isAr ? 'مطابق (>= 48px)' : 'Pass (>= 48px)') : (isAr ? 'صغير جداً (< 48px)' : 'Fail (< 48px)') },
-        { label: isAr ? 'منع الزووم التلقائي في آيفون' : 'iOS Auto-Zoom Prevention', val: meetsIosFont ? (isAr ? 'محمي (>= 16px)' : 'Protected (>= 16px)') : (isAr ? 'سيتسبب بزوم مزعج' : 'Will Zoom (< 16px)') },
-        { label: isAr ? 'التقييم العام للموبايل' : 'Mobile Ergonomics Score', val: passAll ? (isAr ? 'مثالي 100%' : '100% Ergonomic') : (isAr ? 'يحتاج تعديل' : 'Needs Fix') }
-      ],
-      breakdown: [
-        { label: isAr ? 'ارتفاع الزر الفعلي' : 'Button Tap Target Height', val: h + 'px (Standard: 48px)' },
-        { label: isAr ? 'المسافة الفاصلة بين الأزرار' : 'Element Separation Buffer', val: s + 'px (Standard: >= 8px)' },
-        { label: isAr ? 'حجم الخط الأساسي' : 'Input / CTA Font Size', val: f + 'px (Standard: >= 16px)' },
-        { label: isAr ? 'خاصية التثبيت أسفل الشاشة (Sticky)' : 'Sticky Mobile Purchase Bar', val: sticky ? (isAr ? 'مفعلة (+18% نقر)' : 'Active') : (isAr ? 'معطلة' : 'Disabled') }
-      ],
-      alert: {
-        type: passAll ? 'success' : 'warning',
-        title: isAr ? (passAll ? 'تصميم مريح للأصابع ومتجاوب تماماً' : 'تنبيه: أحجام الأزرار قد تعيق النقر على الموبايل') : 'Mobile Usability Verdict',
-        text: isAr ? 'التأكد من أن الأزرار لا تقل عن 48 بكسل والخطوط لا تقل عن 16 بكسل يمنع نقرات الخطأ ويحسن تجربة الشراء على الهواتف.' : 'Adheres strictly to WCAG 2.2 touch target size and spacing specifications.'
-      }
-    };
+    var num=function(v,d){var n=parseFloat(String(v==null?'':v).replace(/,/g,'').replace(/[^0-9.\-]/g,''));return isFinite(n)?n:d;}; var isAr=(lang==='ar');
+    var h=Math.max(1,num(inp.button_height_px,48)), s=Math.max(0,num(inp.spacing_between_links_px,12));
+    var width=inp.button_width_type||'full_width', pos=inp.thumb_zone_position||'sticky_bottom';
+    var hScore=h>=48?40:(h>=44?32:(h>=36?20:8)), sScore=s>=12?25:(s>=8?20:(s>=4?10:0));
+    var wScore=width==='full_width'?20:(width==='auto'?14:8), pScore=pos==='sticky_bottom'?15:(pos==='middle'?9:4);
+    var score=hScore+sScore+wScore+pScore;
+    var widthName={full_width:isAr?'عرض كامل 100%':'Full width 100%',auto:isAr?'عرض تلقائي':'Auto width',fixed_px:isAr?'عرض ثابت':'Fixed pixels'}[width]||width;
+    var posName={sticky_bottom:isAr?'شريط ثابت أسفل الشاشة':'Sticky bottom bar',middle:isAr?'منتصف الصفحة':'Middle of page',top_header:isAr?'أعلى الصفحة':'Top header'}[pos]||pos;
+    return {metrics:[{label:isAr?'مطابقة مساحة النقر (WCAG)':'Tap Target Compliance',val:h>=48?(isAr?'مطابق (>= 48px)':'Pass (>= 48px)'):(isAr?'صغير جداً (< 48px)':'Fail (< 48px)')},
+      {label:isAr?'سهولة وصول الإبهام':'Thumb-Zone Reach',val:pos==='sticky_bottom'?(isAr?'سهل جداً':'Easy reach'):(pos==='middle'?(isAr?'متوسط':'Stretch'):(isAr?'صعب':'Hard to reach'))},
+      {label:isAr?'تقييم تجربة الجوال':'Mobile Ergonomics Score',val:score+' / 100'}],
+    breakdown:[{label:isAr?'ارتفاع الزر':'Button Height',val:h+'px ('+hScore+'/40 · '+(isAr?'المعيار 48px':'standard 48px')+')'},
+      {label:isAr?'عرض الزر':'Button Width',val:widthName+' ('+wScore+'/20)'},
+      {label:isAr?'المسافة بين العناصر القابلة للنقر':'Spacing Between Clickable Items',val:s+'px ('+sScore+'/25 · '+(isAr?'المعيار >= 8px':'standard >= 8px')+')'},
+      {label:isAr?'موضع الزر على الشاشة':'Screen Placement',val:posName+' ('+pScore+'/15)'}],
+    alert:{type:score>=85?'success':'warning',title:isAr?'حكم قابلية النقر على الجوال':'Mobile Tap-Target Verdict',
+      text:score>=85?(isAr?'الزر مريح للإبهام ومطابق لمعايير مساحة النقر والتباعد.':'Button is thumb-friendly and meets tap-target size and spacing standards.'):(isAr?'ارفع الارتفاع إلى 48px على الأقل، وزد التباعد إلى 8px فأكثر، وضع الزر أسفل الشاشة بعرض كامل.':'Raise height to at least 48px, spacing to 8px+, and place a full-width button at the bottom.')}};
   }
-
 
   function updateUI() {
     var inputs = getInputs();

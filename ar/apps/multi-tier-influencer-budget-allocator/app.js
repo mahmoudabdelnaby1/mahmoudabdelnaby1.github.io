@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-058';
   var outputsList = ["Recommended Budget Split by Tier (Macro %, Micro %, Nano %)", "Target Number of Creators to Contract in Each Tier", "Projected Total Reach and Impression Count", "Projected Total Engagement Actions (Likes, Shares, Comments)", "Campaign Execution Timeline by Tier"];
-  var defaultValues = {"total_budget": 50000, "brand_objective": "conversions", "market": "ksa"};
+  var defaultValues = {"total_budget":50000,"primary_objective":"conversions","target_country":"saudi_arabia"};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/,/g, '').replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -35,45 +35,28 @@
 
   // Specific Application Calculation Engine
 
+
   function calculateApp(inp, lang) {
-    var budget = Math.max(1000, inp.total_budget || 20000);
-    var obj = inp.brand_objective || 'conversions';
-
-    var nano = 0, micro = 0, mid = 0, macro = 0;
-    if (obj === 'conversions') {
-      nano = budget * 0.25;  // 1k-10k
-      micro = budget * 0.50; // 10k-50k
-      mid = budget * 0.25;   // 50k-250k
-      macro = 0;
-    } else {
-      nano = budget * 0.10;
-      micro = budget * 0.20;
-      mid = budget * 0.35;
-      macro = budget * 0.35;
-    }
-
-    var isAr = (lang === 'ar');
-    return {
-      metrics: [
-        { label: isAr ? 'حصة صناع المحتوى الميكرو (Micro)' : 'Micro-Creators Allocation', val: micro.toLocaleString() },
-        { label: isAr ? 'حصة صناع المحتوى النانو (Nano)' : 'Nano-Creators Allocation', val: nano.toLocaleString() },
-        { label: isAr ? 'حصة المشاهير والمتوسطين' : 'Mid/Macro Influencers Share', val: (mid + macro).toLocaleString() }
-      ],
-      breakdown: [
-        { label: isAr ? 'ميزانية فئة النانو (1k - 10k متابع)' : 'Nano Influencers Budget (High Trust)', val: nano.toLocaleString() },
-        { label: isAr ? 'ميزانية فئة الميكرو (10k - 50k متابع)' : 'Micro Influencers Budget (Highest ROI)', val: micro.toLocaleString() },
-        { label: isAr ? 'ميزانية الفئة المتوسطة (50k - 250k)' : 'Mid-Tier Influencers Budget', val: mid.toLocaleString() },
-        { label: isAr ? 'ميزانية كبار المشاهير (Macro)' : 'Macro Influencers Budget', val: macro.toLocaleString() },
-        { label: isAr ? 'الهدف التسويقي الأساسي' : 'Primary Campaign Objective', val: obj.toUpperCase() }
-      ],
-      alert: {
-        type: 'success',
-        title: isAr ? 'توزيع استراتيجي يحقق أعلى عائد على المبيعات' : 'Diversified Creator Portfolio Ready',
-        text: isAr ? 'الاعتماد على شبكة واسعة من صناع المحتوى الصغار (Micro & Nano) يولد ثقة أعلى وتكلفة اكتساب أقل بكثير من المشاهير.' : 'Micro-creators deliver 3x higher relative engagement and conversion rates.'
-      }
-    };
+    var num=function(v,d){var n=parseFloat(String(v==null?'':v).replace(/,/g,'').replace(/[^0-9.\-]/g,''));return isFinite(n)?n:d;}; var isAr=(lang==='ar');
+    var budget=Math.max(100,num(inp.total_budget,50000)), obj=inp.primary_objective||'conversions', country=inp.target_country||'saudi_arabia';
+    var splits={awareness:[10,25,30,35],conversions:[25,50,20,5],ugc:[45,40,15,0]}, split=splits[obj]||splits.conversions;
+    var markets={saudi_arabia:{curr:'SAR',fee:[800,3500,12000,40000],reach:1},uae:{curr:'AED',fee:[700,3000,10000,35000],reach:0.85},egypt:{curr:'EGP',fee:[2500,10000,35000,120000],reach:1.6}};
+    var m=markets[country]||markets.saudi_arabia;
+    var amounts=split.map(function(p){return budget*p/100;});
+    var creators=amounts.map(function(v,i){return Math.floor(v/m.fee[i]);});
+    var totalCreators=creators.reduce(function(x,y){return x+y;},0);
+    var reach=Math.round((creators[0]*6000+creators[1]*35000+creators[2]*150000+creators[3]*600000)*m.reach);
+    var objName={awareness:isAr?'الوعي والوصول':'Awareness & Reach',conversions:isAr?'تحويلات مباشرة':'Direct Conversions',ugc:isAr?'إثبات اجتماعي وUGC':'Social Proof & UGC'}[obj]||obj;
+    var tier=function(i,en,ar){return {label:(isAr?ar:en)+' ('+split[i]+'%)',val:Math.round(amounts[i]).toLocaleString()+' '+m.curr+' · ~'+creators[i]+(isAr?' صانع محتوى':' creators')};};
+    return {metrics:[{label:isAr?'حصة الميكرو (Micro)':'Micro-Creators Allocation',val:Math.round(amounts[1]).toLocaleString()+' '+m.curr},
+      {label:isAr?'إجمالي صناع المحتوى':'Total Creators to Contract',val:String(totalCreators)},
+      {label:isAr?'الوصول المتوقع':'Projected Reach',val:reach.toLocaleString()}],
+    breakdown:[tier(0,'Nano Influencers (1k-10k)','النانو (1k-10k)'),tier(1,'Micro Influencers (10k-50k)','الميكرو (10k-50k)'),
+      tier(2,'Mid-Tier Influencers (50k-250k)','الفئة المتوسطة (50k-250k)'),tier(3,'Macro Influencers (250k+)','الكبار Macro (250k+)'),
+      {label:isAr?'الهدف والسوق':'Objective & Market',val:objName+' · '+country.replace(/_/g,' ').toUpperCase()+' ('+m.curr+')'}],
+    alert:{type:'success',title:isAr?'توزيع ميزانية المؤثرين حسب الهدف':'Creator Budget Split by Objective',
+      text:isAr?'عدّل التوزيع حسب الهدف: التحويلات تعتمد على النانو والميكرو، والوصول يحتاج وزنًا أكبر للفئات الأعلى. أعداد الصناع تقديرية حسب متوسطات السوق.':'Shift weight by goal: conversions favour nano/micro trust, reach needs heavier upper tiers. Creator counts use market-average fees.'}};
   }
-
 
   function updateUI() {
     var inputs = getInputs();

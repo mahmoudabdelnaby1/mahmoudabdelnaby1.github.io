@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-040';
   var outputsList = ["Ready-to-Paste WhatsApp Message Template with Clickable Rating Links", "5 Distinct Pre-Encoded Rating URLs (⭐ to ⭐⭐⭐⭐⭐)", "Interactive HTML Email/SMS Rating Widget Code", "Survey Response Analysis Framework"];
-  var defaultValues = {"business_phone": "966501234567", "order_number": "ORD-98421", "rating_scale": "5_star"};
+  var defaultValues = {"support_phone_number": "966501234567", "brand_name": "متجر النخبة", "survey_type": "stars_1_5"};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,35 +36,36 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var phone = inp.business_phone || '966501234567';
-    var ord = inp.order_number || 'ORD-1001';
-    var scale = inp.rating_scale || '5_star';
-
-    var msg = 'شكراً لطلبك رقم #' + ord + ' 🌸\nنسعد بتقييم تجربتك معنا لتحسين خدماتنا:\n\n' +
-      '⭐ 5 - تجربة ممتازة وسريعة\n' +
-      '⭐ 4 - جيدة جداً\n' +
-      '⭐ 3 - مقبولة\n' +
-      '⭐ 1-2 - واجهت مشكلة\n\n' +
-      'يرجى الرد برقم التقييم وملاحظاتك. رأيك يهمنا جداً!';
-
-    var surveyUrl = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(msg);
+    var scales = {
+      stars_1_5: { ar: 'نجوم من 1 إلى 5', en: '1-5 Stars', rate: '~35%', linesAr: ['⭐ 5 - تجربة ممتازة وسريعة', '⭐ 4 - جيدة جداً', '⭐ 3 - مقبولة', '⭐ 2 - تحتاج تحسين', '⭐ 1 - واجهت مشكلة'], linesEn: ['⭐ 5 - Excellent and fast', '⭐ 4 - Very good', '⭐ 3 - Acceptable', '⭐ 2 - Needs improvement', '⭐ 1 - I had a problem'] },
+      nps_0_10: { ar: 'مؤشر التوصية NPS من 0 إلى 10', en: 'NPS 0-10', rate: '~28%', linesAr: ['من 9 إلى 10 - سأوصي بكم بقوة', 'من 7 إلى 8 - راضٍ بشكل عام', 'من 0 إلى 6 - غير راضٍ'], linesEn: ['9-10 - I would strongly recommend you', '7-8 - Generally satisfied', '0-6 - Not satisfied'] },
+      thumbs_up_down: { ar: 'إعجاب أو عدم إعجاب', en: 'Thumbs Up / Down', rate: '~45%', linesAr: ['👍 تجربة رائعة', '👎 تحتاج تحسين'], linesEn: ['👍 Great experience', '👎 Needs improvement'] }
+    };
+    var scale = scales[inp.survey_type] || scales.stars_1_5;
+    var phone = String(inp.support_phone_number || '').replace(/\D/g, '') || '966501234567';
+    var brand = (inp.brand_name || '').trim() || 'متجرنا';
     var isAr = (lang === 'ar');
-
+    var lines = isAr ? scale.linesAr : scale.linesEn;
+    var msg = (isAr ? ('شكراً لتعاملك مع ' + brand + ' 🌸\nنسعد بتقييم تجربتك معنا:\n\n') : ('Thank you for shopping with ' + brand + ' 🌸\nWe would love your rating:\n\n')) +
+      lines.join('\n') +
+      (isAr ? '\n\nيرجى الرد بتقييمك وملاحظاتك. رأيك يهمنا جداً!' : '\n\nPlease reply with your rating and notes. Your opinion matters!');
+    var surveyUrl = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(msg);
     return {
       metrics: [
-        { label: isAr ? 'رابط الاستبيان المولد' : 'Survey Direct Link', val: surveyUrl.substring(0, 35) + '...' },
-        { label: isAr ? 'رقم الطلب المرتبط' : 'Tracked Order ID', val: ord },
-        { label: isAr ? 'معدل الاستجابة المتوقع' : 'Expected Response Rate', val: '~35% (via WhatsApp)' }
+        { label: isAr ? 'رابط الاستبيان المولد' : 'Survey Direct Link', val: surveyUrl.substring(0, 42) + '...' },
+        { label: isAr ? 'العلامة ومقياس التقييم' : 'Brand & Rating Scale', val: brand + ' · ' + (isAr ? scale.ar : scale.en) },
+        { label: isAr ? 'معدل الاستجابة المتوقع' : 'Expected Response Rate', val: scale.rate + ' (via WhatsApp)' }
       ],
       breakdown: [
         { label: isAr ? 'رابط استبيان الرضا المباشر' : 'Full WhatsApp CSAT URL', val: surveyUrl },
         { label: isAr ? 'نص رسالة الاستبيان التلقائية' : 'Prefilled Rating Message', val: msg },
-        { label: isAr ? 'مقياس التقييم المعتمد' : 'Rating Metric Scale', val: scale === '5_star' ? 'CSAT 5-Star' : 'NPS 0-10' }
+        { label: isAr ? 'مقياس التقييم المعتمد' : 'Rating Metric Scale', val: isAr ? scale.ar : scale.en },
+        { label: isAr ? 'رقم واتساب خدمة العملاء' : 'Support WhatsApp Number', val: phone }
       ],
       alert: {
         type: 'success',
         title: isAr ? 'استبيان رضا بنقرة واحدة عبر واتساب' : '1-Click WhatsApp CSAT Ready',
-        text: isAr ? 'استبيانات واتساب تحقق معدل استجابة يصل إلى 35% مقارنة بأقل من 3% في الإيميل التقليدي.' : 'Achieves up to 35% response rates vs <3% in traditional email.'
+        text: isAr ? ('الرابط يرسل استبيان ' + brand + ' بمقياس ' + scale.ar + ' إلى رقم ' + phone + '، بمعدل استجابة متوقع ' + scale.rate + '.') : ('The link sends the ' + brand + ' survey on the ' + scale.en + ' scale to ' + phone + ', with an expected response rate of ' + scale.rate + '.')
       }
     };
   }

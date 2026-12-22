@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-048';
   var outputsList = ["Live Interactive Mobile Bio Page Preview", "Single-File Standalone HTML/CSS Code Ready to Download", "Performance Audit Score (100% Core Web Vitals, 0 dependencies)", "QR Code for Bio Page"];
-  var defaultValues = {"brand_name": "عطور السمو", "bio_tagline": "أفخر العطور الشرقية المصممة لترضي ذوقك الرفيع ✨", "link_1_title": "تصفح عروض العيد الحصرية (خصم 40%)", "link_1_url": "https://alsomow.sa/eid-offers"};
+  var defaultValues = {"profile_name": "عطور السمو", "bio_text": "أفخر العطور الشرقية المصممة لترضي ذوقك الرفيع ✨", "links_list": "تصفح عروض العيد + https://alsomow.sa/eid-offers; واتساب + https://wa.me/966500000000", "theme_color": "emerald-green"};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/,/g, '').replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,36 +36,47 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var brand = inp.brand_name || 'اسم علامتك التجارية';
-    var tag = inp.bio_tagline || 'نبذة تعريفية سريعة';
-    var lTitle = inp.link_1_title || 'رابط المتجر';
-    var lUrl = inp.link_1_url || 'https://example.com';
-
-    var microHtml = '<!DOCTYPE html><html dir="rtl"><head><meta charset="utf-8"><title>' + brand + '</title>' +
-      '<style>body{background:#0b0f17;color:#fff;font-family:sans-serif;text-align:center;padding:2rem 1rem;max-width:480px;margin:auto;}' +
-      '.btn{display:block;background:#182234;color:#fff;padding:1rem;margin:1rem 0;border-radius:10px;text-decoration:none;border:1px solid #3b82f6;font-weight:bold;}' +
-      '</style></head><body>' +
-      '<h2>' + brand + '</h2><p>' + tag + '</p>' +
-      '<a class="btn" href="' + lUrl + '" target="_blank">' + lTitle + '</a>' +
-      '</body></html>';
-
+    function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    var brand = String(inp.profile_name || '').trim() || (lang === 'ar' ? 'اسم علامتك التجارية' : 'Your Brand');
+    var bio = String(inp.bio_text || '').trim() || (lang === 'ar' ? 'نبذة تعريفية سريعة' : 'Short bio');
+    var theme = inp.theme_color || 'emerald-green';
+    var themes = {
+      'emerald-green': { bg: '#06231a', btn: '#0b3d2c', accent: '#10b981', text: '#ffffff' },
+      'royal-gold': { bg: '#1c1607', btn: '#33270d', accent: '#d4af37', text: '#ffffff' },
+      'minimalist-dark': { bg: '#0b0f17', btn: '#182234', accent: '#3b82f6', text: '#ffffff' },
+      'clean-white': { bg: '#ffffff', btn: '#f1f5f9', accent: '#0f766e', text: '#0f172a' }
+    };
+    var t = themes[theme] || themes['emerald-green'];
+    var rawLinks = String(inp.links_list || '').trim();
+    var parts = rawLinks ? rawLinks.split(/[\n;]+/).map(function(p) { return p.trim(); }).filter(Boolean) : [];
+    var links = parts.map(function(part) {
+      var urlMatch = part.match(/https?:\/\/\S+/i);
+      var url = urlMatch ? urlMatch[0] : '#';
+      var title = part.replace(/https?:\/\/\S+/i, '').replace(/[\s+|،,-]+$/, '').replace(/^[\s+|،,-]+/, '').trim();
+      return { title: title || url, url: url };
+    });
+    if (!links.length) links = [{ title: lang === 'ar' ? 'رابط المتجر' : 'Store Link', url: 'https://example.com' }];
+    var buttons = links.map(function(l) { return '<a class="btn" href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.title) + '</a>'; }).join('');
+    var microHtml = '<!DOCTYPE html><html dir="rtl"><head><meta charset="utf-8"><title>' + esc(brand) + '</title>' +
+      '<style>body{background:' + t.bg + ';color:' + t.text + ';font-family:sans-serif;text-align:center;padding:2rem 1rem;max-width:480px;margin:auto;}' +
+      '.btn{display:block;background:' + t.btn + ';color:' + t.text + ';padding:1rem;margin:1rem 0;border-radius:10px;text-decoration:none;border:1px solid ' + t.accent + ';font-weight:bold;}' +
+      '</style></head><body><h2>' + esc(brand) + '</h2><p>' + esc(bio) + '</p>' + buttons + '</body></html>';
+    var sizeKb = (microHtml.length / 1024).toFixed(2);
     var isAr = (lang === 'ar');
+    var themeName = { 'emerald-green': isAr ? 'أخضر زمردي' : 'Emerald Green', 'royal-gold': isAr ? 'ذهبي ملكي' : 'Royal Gold', 'minimalist-dark': isAr ? 'داكن بسيط' : 'Minimalist Dark', 'clean-white': isAr ? 'أبيض نظيف' : 'Clean White' }[theme] || theme;
     return {
       metrics: [
-        { label: isAr ? 'وزن الصفحة الميكرو' : 'Micro-Page Weight', val: '< 2 KB' },
-        { label: isAr ? 'سرعة التحميل المتوقعة' : 'Load Time', val: '0.15s (Instant)' },
-        { label: isAr ? 'الاستغناء عن منصات الطرف الثالث' : '3rd-Party Free', val: '100% Native' }
-      ],
+        { label: isAr ? 'وزن الصفحة الميكرو' : 'Micro-Page Weight', val: sizeKb + ' KB' },
+        { label: isAr ? 'عدد الروابط' : 'Links Included', val: links.length + (isAr ? ' روابط' : ' links') },
+        { label: isAr ? 'المظهر المختار' : 'Selected Theme', val: themeName }],
       breakdown: [
         { label: isAr ? 'كود الصفحة المصغرة الجاهز' : 'Stand-Alone HTML Code', val: microHtml },
-        { label: isAr ? 'عنوان الرابط البارز' : 'Primary CTA Anchor', val: lTitle },
-        { label: isAr ? 'الوجهة المستهدفة' : 'Target Destination URL', val: lUrl }
-      ],
-      alert: {
-        type: 'success',
-        title: isAr ? 'صفحة روابط سريعة وخفيفة بالكامل' : 'Lightweight Link-In-Bio Generated',
-        text: isAr ? 'صفحة فائقة الخفة وبدون أي نصوص برمجية خارجية، تفتح للمستخدم فوراً داخل متصفح إنستجرام وسناب شات وتيك توك.' : 'Loads in <0.2s inside in-app webviews, maximizing tap-through rates.'
-      }
+        { label: isAr ? 'اسم الحساب والنبذة' : 'Profile & Bio', val: brand + ' — ' + bio },
+        { label: isAr ? 'عنوان الرابط البارز' : 'Primary CTA Anchor', val: links[0].title },
+        { label: isAr ? 'الوجهة المستهدفة' : 'Target Destination URL', val: links[0].url },
+        { label: isAr ? 'كل الروابط' : 'All Links', val: links.map(function(l) { return l.title + ' → ' + l.url; }).join(' · ') }],
+      alert: { type: 'success', title: isAr ? 'صفحة روابط سريعة وخفيفة بالكامل' : 'Lightweight Link-In-Bio Generated',
+        text: isAr ? 'صفحة خفيفة بدون نصوص خارجية، تفتح فوراً داخل متصفح إنستجرام وسناب شات وتيك توك.' : 'Loads instantly inside in-app webviews, maximizing tap-through rates.' }
     };
   }
 

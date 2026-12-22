@@ -49,7 +49,9 @@
               <span data-en="Budget Verified (Adequate / Undetermined / Zero Budget)" data-ar="توفر الميزانية (B)">توفر الميزانية (B)</span><span class="required">*</span>
             </label>
             <select id="has_verified_budget" class="form-control">
-
+              <option value="adequate" data-en="Adequate — budget verified" data-ar="ميزانية كافية ومؤكدة" selected>ميزانية كافية ومؤكدة</option>
+              <option value="undetermined" data-en="Undetermined" data-ar="غير محددة بعد">غير محددة بعد</option>
+              <option value="zero_budget" data-en="Zero Budget" data-ar="لا توجد ميزانية">لا توجد ميزانية</option>
             </select>
           </div>
           <div class="form-group">
@@ -57,7 +59,9 @@
               <span data-en="Authority (C-Level/Owner / Manager / Individual Contributor)" data-ar="صلاحية اتخاذ القرار (A)">صلاحية اتخاذ القرار (A)</span><span class="required">*</span>
             </label>
             <select id="decision_maker_authority" class="form-control">
-
+              <option value="c_level_owner" data-en="C-Level / Owner" data-ar="إدارة عليا / مالك" selected>إدارة عليا / مالك</option>
+              <option value="manager" data-en="Manager" data-ar="مدير">مدير</option>
+              <option value="individual_contributor" data-en="Individual Contributor" data-ar="موظف فردي">موظف فردي</option>
             </select>
           </div>
           <div class="form-group">
@@ -65,7 +69,9 @@
               <span data-en="Timeline (Immediate <30 days / 1-3 Months / Exploring >6 Months)" data-ar="الإطار الزمني للشراء (T)">الإطار الزمني للشراء (T)</span><span class="required">*</span>
             </label>
             <select id="urgency_timeline" class="form-control">
-
+              <option value="immediate_30d" data-en="Immediate — under 30 days" data-ar="فوري — أقل من 30 يوماً" selected>فوري — أقل من 30 يوماً</option>
+              <option value="one_to_three_months" data-en="1–3 Months" data-ar="من شهر إلى 3 أشهر">من شهر إلى 3 أشهر</option>
+              <option value="exploring_6m" data-en="Exploring — over 6 months" data-ar="استكشاف — أكثر من 6 أشهر">استكشاف — أكثر من 6 أشهر</option>
             </select>
           </div>
           <div class="form-group">
@@ -73,7 +79,9 @@
               <span data-en="Core Need Fit (Exact Core Match / Moderate / Marginal)" data-ar="مدى توافق الاحتياج مع الخدمة (N)">مدى توافق الاحتياج مع الخدمة (N)</span><span class="required">*</span>
             </label>
             <select id="need_fit" class="form-control">
-
+              <option value="exact_match" data-en="Exact Core Match" data-ar="تطابق كامل مع الاحتياج" selected>تطابق كامل مع الاحتياج</option>
+              <option value="moderate" data-en="Moderate" data-ar="تطابق متوسط">تطابق متوسط</option>
+              <option value="marginal" data-en="Marginal" data-ar="تطابق هامشي">تطابق هامشي</option>
             </select>
           </div>
           <div style="display:flex;gap:0.75rem;margin-top:1.5rem;flex-wrap:wrap;">

@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-011';
   var outputsList = ["Delivered vs Returned Package Count", "Total Unrecoverable Shipping Loss from RTO", "Total Wasted Ad Spend on Refused Orders", "True Realized Net Profit (vs Phantom Gross Profit)", "Maximum Permissible RTO Rate before Negative Cashflow"];
-  var defaultValues = {"dispatched_orders": 1000, "average_order_value": 450, "product_cogs": 150, "forward_shipping_cost": 55, "reverse_shipping_fee": 35, "delivery_success_rate_pct": 72, "ad_spend_total": 85000};
+  var defaultValues = {"total_orders": 1000, "average_order_value": 450, "cogs_pct": 33.3, "rto_refusal_rate_pct": 28, "forward_shipping_cost": 55, "reverse_shipping_cost": 35, "blended_cpa": 85};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : 0; })(el.value);
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,36 +36,34 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var orders = Math.max(1, inp.dispatched_orders || 100);
-    var aov = Math.max(1, inp.average_order_value || 100);
-    var cogs = Math.max(0, inp.product_cogs || 0);
+    var orders = Math.max(1, inp.total_orders || 1000);
+    var aov = Math.max(1, inp.average_order_value || 450);
+    var cogsPct = Math.min(100, Math.max(0, inp.cogs_pct || 0)) / 100;
+    var rtoRate = Math.min(100, Math.max(0, inp.rto_refusal_rate_pct || 0)) / 100;
     var fShip = Math.max(0, inp.forward_shipping_cost || 0);
-    var rShip = Math.max(0, inp.reverse_shipping_fee || 0);
-    var succRate = Math.min(100, Math.max(0, inp.delivery_success_rate_pct || 70));
-    var ads = Math.max(0, inp.ad_spend_total || 0);
-
-    var delivered = Math.round(orders * (succRate / 100));
-    var rto = orders - delivered;
+    var rShip = Math.max(0, inp.reverse_shipping_cost || 0);
+    var cpa = Math.max(0, inp.blended_cpa || 0);
+    var rto = Math.round(orders * rtoRate);
+    var delivered = Math.max(0, orders - rto);
     var rev = delivered * aov;
     var totalShip = (orders * fShip) + (rto * rShip);
-    var totalCogs = delivered * cogs;
+    var totalCogs = delivered * aov * cogsPct;
+    var ads = orders * cpa;
     var netProfit = rev - totalCogs - totalShip - ads;
     var marginPct = rev > 0 ? ((netProfit / rev) * 100) : 0;
     var rtoBleed = rto * (fShip + rShip);
-
     var isAr = (lang === 'ar');
     return {
       metrics: [
-        { label: isAr ? 'صافي الربح الفعلي' : 'True Net Profit', val: netProfit.toLocaleString() + ' EGP/SAR' },
+        { label: isAr ? 'صافي الربح الفعلي' : 'True Net Profit', val: Math.round(netProfit).toLocaleString() + ' EGP/SAR' },
         { label: isAr ? 'هامش الربح الصافي' : 'Net Margin %', val: marginPct.toFixed(1) + '%' },
-        { label: isAr ? 'نزيف خسائر الـ RTO' : 'Total RTO Loss Bleed', val: rtoBleed.toLocaleString() + ' EGP/SAR' }
+        { label: isAr ? 'نزيف خسائر الـ RTO' : 'Total RTO Loss Bleed', val: Math.round(rtoBleed).toLocaleString() + ' EGP/SAR' }
       ],
       breakdown: [
-        { label: isAr ? 'الطلبات المسلمة والمحصلة' : 'Delivered & Collected Orders', val: delivered.toLocaleString() + ' / ' + orders.toLocaleString() + ' (' + succRate + '%)' },
-        { label: isAr ? 'الطلبات المرتجعة المرفوضة (RTO)' : 'Refused Return Orders (RTO)', val: rto.toLocaleString() },
-        { label: isAr ? 'إجمالي الإيراد الفعلي المحصل' : 'Collected Net Revenue', val: rev.toLocaleString() },
-        { label: isAr ? 'إجمالي تكلفة الشحن ذهاباً وإياباً' : 'Total Logistics Cost (Forward + Return)', val: totalShip.toLocaleString() },
-        { label: isAr ? 'صافي الربح بعد البضاعة والشحن والإعلانات' : 'Net Operational Profit', val: netProfit.toLocaleString() }
+        { label: isAr ? 'الطلبات المسلمة والمحصلة' : 'Delivered & Collected Orders', val: delivered.toLocaleString() + ' / ' + Math.round(orders).toLocaleString() + ' (' + ((1-rtoRate)*100).toFixed(1) + '%)' },
+        { label: isAr ? 'الطلبات المرتجعة المرفوضة (RTO)' : 'Refused Return Orders (RTO)', val: rto.toLocaleString() + ' (' + (rtoRate*100).toFixed(1) + '%)' },
+        { label: isAr ? 'إجمالي الإيراد الفعلي المحصل' : 'Collected Net Revenue', val: Math.round(rev).toLocaleString() },
+        { label: isAr ? 'تكاليف البضاعة والشحن والإعلانات' : 'COGS + Logistics + Ads', val: Math.round(totalCogs).toLocaleString() + ' + ' + Math.round(totalShip).toLocaleString() + ' + ' + Math.round(ads).toLocaleString() }
       ],
       alert: {
         type: netProfit > 0 ? (marginPct > 15 ? 'success' : 'warning') : 'danger',

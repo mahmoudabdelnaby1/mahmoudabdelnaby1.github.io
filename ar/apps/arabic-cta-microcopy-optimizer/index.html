@@ -48,14 +48,17 @@
             <label class="form-label" for="current_button_text">
               <span data-en="Current Button Text (e.g. اشتري الآن / تسجيل)" data-ar="نص الزر الحالي">نص الزر الحالي</span><span class="required">*</span>
             </label>
-            <input type="text" id="current_button_text" class="form-control" value="">
+            <input type="text" id="current_button_text" class="form-control" value="شراء الآن">
           </div>
           <div class="form-group">
             <label class="form-label" for="conversion_action">
               <span data-en="Action Type (E-commerce Checkout, Lead Magnet Download, Booking Consultation, WhatsApp Direct)" data-ar="نوع الإجراء المستهدف">نوع الإجراء المستهدف</span><span class="required">*</span>
             </label>
             <select id="conversion_action" class="form-control">
-
+              <option value="ecommerce_checkout" data-en="E-commerce Checkout" data-ar="إتمام شراء من متجر إلكتروني" selected>إتمام شراء من متجر إلكتروني</option>
+              <option value="lead_magnet" data-en="Lead Magnet Download" data-ar="تحميل دليل أو ملف مجاني">تحميل دليل أو ملف مجاني</option>
+              <option value="booking_consultation" data-en="Booking Consultation" data-ar="حجز استشارة">حجز استشارة</option>
+              <option value="whatsapp_direct" data-en="WhatsApp Direct" data-ar="تواصل مباشر عبر واتساب">تواصل مباشر عبر واتساب</option>
             </select>
           </div>
           <div class="form-group">
@@ -63,7 +66,9 @@
               <span data-en="Primary Friction to Overcome (Fear of paying upfront, Fear of long commitment, Need for speed)" data-ar="أكبر تردد لدى العميل">أكبر تردد لدى العميل</span><span class="required">*</span>
             </label>
             <select id="buyer_hesitation" class="form-control">
-
+              <option value="upfront_payment" data-en="Fear of paying upfront" data-ar="الخوف من الدفع مقدماً" selected>الخوف من الدفع مقدماً</option>
+              <option value="long_commitment" data-en="Fear of long commitment" data-ar="الخوف من الالتزام الطويل">الخوف من الالتزام الطويل</option>
+              <option value="need_speed" data-en="Need for speed" data-ar="الحاجة إلى السرعة">الحاجة إلى السرعة</option>
             </select>
           </div>
           <div style="display:flex;gap:0.75rem;margin-top:1.5rem;flex-wrap:wrap;">

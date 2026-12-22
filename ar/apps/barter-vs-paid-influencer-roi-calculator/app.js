@@ -10,13 +10,23 @@
   var outputsList = ["Effective True Cost per Guaranteed Published Post (Barter vs Paid)", "Financial Risk Assessment (Unpublished Gift Loss)", "Optimal Recommendation (Go Barter / Go Contracted Paid / Skip)", "Required Product Sales to Break Even on Each Method"];
   var defaultValues = {"gifted_product_retail_val": 450, "gifted_product_cogs": 130, "expected_posting_probability_pct": 45, "paid_sponsorship_fee": 3500};
 
+
+  function parseNum(v, def) {
+    if (typeof v === 'number' && isFinite(v)) return v;
+    var m = String(v === null || v === undefined ? '' : v).replace(/,/g, '').match(/-?\d+(?:\.\d+)?/);
+    var n = m ? parseFloat(m[0]) : NaN;
+    return isFinite(n) ? n : def;
+  }
+  function pos(v, def) { var n = parseNum(v, 0); return n > 0 ? n : def; }
+  function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
+
   function getInputs() {
     var inputs = {};
     var formElements = document.querySelectorAll('#app-form input, #app-form select, #app-form textarea');
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseNum(el.value, 0);
       } else {
         inputs[el.id] = el.value;
       }
@@ -34,18 +44,18 @@
   }
 
   // Specific Application Calculation Engine
-
   function calculateApp(inp, lang) {
-    var retail = Math.max(1, inp.gifted_product_retail_val || 100);
-    var cogs = Math.max(1, inp.gifted_product_cogs || 30);
-    var prob = Math.min(100, Math.max(1, inp.expected_posting_probability_pct || 40)) / 100;
-    var paidFee = Math.max(1, inp.paid_sponsorship_fee || 1000);
-
-    // Effective cost per secured post via Barter = (COGS + Shipping 30 SAR) / prob
-    var barterCostPerPost = (cogs + 30) / prob;
-    var paidCostPerPost = paidFee + cogs; // Paid fee plus gifted product
-    var savingsPct = ((paidCostPerPost - barterCostPerPost) / paidCostPerPost) * 100;
-
+    var retail = pos(inp.gifted_product_retail_val, 450);
+    var cogs = pos(inp.gifted_product_cogs, 130);
+    var prob = Math.min(100, Math.max(1, pos(inp.expected_posting_probability_pct, 45))) / 100;
+    var paidFee = pos(inp.paid_sponsorship_fee, 3500);
+    var giftCost = cogs + 30;
+    var barterCostPerPost = giftCost / prob;
+    var paidCostPerPost = paidFee + giftCost;
+    var savingsPct = paidCostPerPost > 0 ? ((paidCostPerPost - barterCostPerPost) / paidCostPerPost) * 100 : 0;
+    var perceivedValuePerGift = retail * prob;
+    var retailMultiple = giftCost > 0 ? retail / giftCost : 0;
+    var giftsForTenPosts = Math.ceil(10 / prob);
     var isAr = (lang === 'ar');
     return {
       metrics: [
@@ -54,15 +64,15 @@
         { label: isAr ? 'نسبة التوفير عبر استراتيجية الإهداء' : 'Savings via Gifting Strategy', val: savingsPct.toFixed(1) + '%' }
       ],
       breakdown: [
-        { label: isAr ? 'تكلفة القطعة المهداة الفعلي (COGS + شحن)' : 'True Out-of-Pocket Gifting Cost', val: (cogs + 30).toFixed(2) + ' SAR' },
-        { label: isAr ? 'احتمالية نشر المؤثر للمنتج المهدي' : 'Posting Probability Rate', val: (prob*100).toFixed(0) + '%' },
-        { label: isAr ? 'التكلفة الفعلية لكل منشور ناجح (Barter)' : 'Effective Cost per Secured Post', val: barterCostPerPost.toFixed(2) + ' SAR' },
-        { label: isAr ? 'مقارنة التكلفة مع التعاقد المدفوع' : 'Cost Comparison vs Direct Paid Fee', val: Math.round(paidCostPerPost / barterCostPerPost) + 'x Cheaper' }
+        { label: isAr ? 'القيمة المدركة للمنتج المهدى مقابل تكلفته' : 'Gift Retail Value vs True Cost', val: fmt(retail) + ' SAR retail · ' + retailMultiple.toFixed(1) + 'x the ' + fmt(giftCost) + ' SAR cost' },
+        { label: isAr ? 'القيمة المتوقعة لكل هدية حسب احتمال النشر' : 'Expected Perceived Value per Gift', val: perceivedValuePerGift.toFixed(2) + ' SAR at ' + (prob * 100).toFixed(0) + '% posting rate' },
+        { label: isAr ? 'عدد الهدايا اللازمة لعشرة منشورات متوقعة' : 'Gifts Needed for 10 Expected Posts', val: giftsForTenPosts + ' gifts · ' + fmt(giftsForTenPosts * giftCost) + ' SAR total cost' },
+        { label: isAr ? 'مقارنة التكلفة مع التعاقد المدفوع' : 'Cost Comparison vs Direct Paid Fee', val: (barterCostPerPost > 0 ? (paidCostPerPost / barterCostPerPost).toFixed(1) : '0') + 'x cheaper via barter' }
       ],
       alert: {
         type: savingsPct > 50 ? 'success' : 'info',
         title: isAr ? 'استراتيجية الإهداء (Barter) توفر ميزانية ضخمة' : 'Gifting GTM Highly Recommended',
-        text: isAr ? ('إرسال منتجات مجانية لـ 10 مؤثرين يكلفك ' + ((cogs+30)*10).toFixed(0) + ' ريال فقط، وتضمن الحصول على 4 إلى 5 منشورات بتكلفة أقل بكثير من التعاقد المدفوع.') : ('Micro-gifting secures organic creator posts at a fraction of paid agency retainers.')
+        text: isAr ? ('منتج قيمته ' + fmt(retail) + ' ريال يكلفك فعلياً ' + fmt(giftCost) + ' ريال، وإرساله إلى ' + giftsForTenPosts + ' مؤثراً يستهدف 10 منشورات متوقعة.') : ('A ' + fmt(retail) + ' SAR retail product costs you ' + fmt(giftCost) + ' SAR out of pocket; gifting ' + giftsForTenPosts + ' creators targets 10 expected posts.')
       }
     };
   }

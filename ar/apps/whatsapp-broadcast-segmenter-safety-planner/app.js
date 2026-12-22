@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-033';
   var outputsList = ["Recommended Safe Batch Size (e.g. 25 messages per batch)", "Recommended Randomized Delay (e.g. 15-45 seconds between sends)", "Total Safe Sending Duration (Hours/Days)", "Anti-Ban Warm-up Schedule & Checklist"];
-  var defaultValues = {"total_audience_count": 12000, "daily_message_limit": 1000, "warmup_phase": "tier_2"};
+  var defaultValues = {"total_contacts": 12000, "relationship_type": "existing_customers", "phone_type": "aged_account"};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,31 +36,41 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var audience = Math.max(1, inp.total_audience_count || 1000);
-    var tierLimits = { 'tier_1': 250, 'tier_2': 1000, 'tier_3': 10000, 'tier_4': 100000 };
-    var limit = tierLimits[inp.warmup_phase] || 1000;
-
+    var rels = {
+      existing_customers: { ar: 'عملاء حاليون', en: 'Existing Customers', factor: 1, batch: 50, delay: '5-15' },
+      warm_leads: { ar: 'عملاء محتملون مهتمون', en: 'Warm Leads', factor: 0.6, batch: 25, delay: '15-45' },
+      cold_opt_in: { ar: 'جمهور بارد بموافقة', en: 'Cold Opt-in', factor: 0.3, batch: 10, delay: '45-90' }
+    };
+    var ages = {
+      new_account: { ar: 'حساب جديد (أقل من 30 يوم)', en: 'New Account (<30 days)', cap: 250 },
+      aged_account: { ar: 'حساب قديم ومستقر', en: 'Aged Account', cap: 1000 }
+    };
+    var rel = rels[inp.relationship_type] || rels.existing_customers;
+    var age = ages[inp.phone_type] || ages.aged_account;
+    var audience = Math.max(1, Math.round(inp.total_contacts || 1000));
+    var limit = Math.max(10, Math.round(age.cap * rel.factor));
     var daysNeeded = Math.ceil(audience / limit);
-    var messagesPerHour = Math.round(limit / 10); // Safe 10-hour daytime sending window
-    var delaySeconds = Math.max(3, Math.round(3600 / messagesPerHour));
-
+    var messagesPerHour = Math.max(1, Math.round(limit / 10));
+    var batchesPerDay = Math.ceil(limit / rel.batch);
     var isAr = (lang === 'ar');
     return {
       metrics: [
-        { label: isAr ? 'الأيام المطلوبة للإرسال الآمن' : 'Safe Campaign Duration', val: daysNeeded + ' ' + (isAr?'أيام':'days') },
-        { label: isAr ? 'الحد اليومي الآمن للحساب' : 'Daily Safety Cap', val: limit.toLocaleString() + ' ' + (isAr?'عميل/يوم':'users/day') },
-        { label: isAr ? 'الفاصل الزمني بين الرسائل' : 'Recommended Throttle Delay', val: delaySeconds + ' ' + (isAr?'ثوانٍ':'sec') }
+        { label: isAr ? 'الأيام المطلوبة للإرسال الآمن' : 'Safe Campaign Duration', val: daysNeeded + ' ' + (isAr ? 'أيام' : 'days') },
+        { label: isAr ? 'الحد اليومي الآمن للحساب' : 'Daily Safety Cap', val: limit.toLocaleString() + ' ' + (isAr ? 'عميل/يوم' : 'users/day') },
+        { label: isAr ? 'الفاصل الزمني بين الرسائل' : 'Recommended Throttle Delay', val: rel.delay + ' ' + (isAr ? 'ثوانٍ' : 'sec') }
       ],
       breakdown: [
         { label: isAr ? 'إجمالي حجم قائمة العملاء المستهدفة' : 'Total Broadcast Audience', val: audience.toLocaleString() },
-        { label: isAr ? 'مستوى الحساب في واتساب بزنس' : 'Meta Business Messaging Tier', val: inp.warmup_phase.toUpperCase() + ' (' + limit.toLocaleString() + '/day)' },
+        { label: isAr ? 'طبيعة العلاقة بالجمهور' : 'Contact Relationship', val: isAr ? rel.ar : rel.en },
+        { label: isAr ? 'عمر الحساب والحد الأساسي' : 'Account Age & Base Cap', val: (isAr ? age.ar : age.en) + ' (' + age.cap.toLocaleString() + '/day)' },
+        { label: isAr ? 'حجم الدفعة الآمن وعدد الدفعات اليومية' : 'Safe Batch Size & Batches per Day', val: rel.batch + ' × ' + batchesPerDay },
         { label: isAr ? 'عدد الرسائل الآمن في الساعة' : 'Hourly Dispatch Velocity', val: messagesPerHour.toLocaleString() + ' msg/hr' },
-        { label: isAr ? 'المدة الإجمالية للانتهاء بدون حظر' : 'Full Broadcast Pacing Plan', val: daysNeeded + ' ' + (isAr?'أيام على دفعات':'days in phased batches') }
+        { label: isAr ? 'المدة الإجمالية للانتهاء بدون حظر' : 'Full Broadcast Pacing Plan', val: daysNeeded + ' ' + (isAr ? 'أيام على دفعات' : 'days in phased batches') }
       ],
       alert: {
         type: daysNeeded > 1 ? 'warning' : 'success',
         title: isAr ? 'خطة جدولة آمنة لتفادي حظر الرقم' : 'Anti-Ban Throttling Plan',
-        text: isAr ? ('إرسال ' + audience.toLocaleString() + ' رسالة دفعة واحدة سيعرض الرقم للحظر فوراً! قسم الإرسال على ' + daysNeeded + ' أيام بمعدل ' + limit.toLocaleString() + ' رسالة يومياً.') : ('Spreading broadcast over ' + daysNeeded + ' days prevents Meta spam flag.')
+        text: isAr ? ('لجمهور ' + rel.ar + ' على ' + age.ar + '، الحد الآمن ' + limit.toLocaleString() + ' رسالة يومياً بدفعات من ' + rel.batch + ' وفاصل ' + rel.delay + ' ثانية، فينتهي الإرسال خلال ' + daysNeeded + ' أيام.') : ('For ' + rel.en + ' on an ' + age.en + ', the safe cap is ' + limit.toLocaleString() + '/day in batches of ' + rel.batch + ' with ' + rel.delay + 's delays, finishing in ' + daysNeeded + ' days.')
       }
     };
   }

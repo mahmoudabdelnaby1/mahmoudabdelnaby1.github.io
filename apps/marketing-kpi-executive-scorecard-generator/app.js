@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-079';
   var outputsList = ["Executive Visual Scorecard (HTML/CSS Printable Table)", "Calculated Blended ROAS & MER %", "Calculated Blended Customer Acquisition Cost (CAC)", "Month-over-Month (MoM) Growth Delta % Indicator", "Copyable One-Paragraph C-Suite Executive Summary"];
-  var defaultValues = {"monthly_ad_spend": 45000, "total_revenue": 210000, "blended_cac": 65, "average_order_value": 310, "repeat_customer_rate_pct": 32};
+  var defaultValues = {"reporting_month": "October 2026", "ad_spend": 45000, "revenue_generated": 210000, "customers_acquired": 677, "prev_month_revenue": 175000};
 
   function getInputs() {
     var inputs = {};
@@ -36,38 +36,36 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var ads = Math.max(1, inp.monthly_ad_spend || 10000);
-    var rev = Math.max(1, inp.total_revenue || 50000);
-    var cac = Math.max(1, inp.blended_cac || 50);
-    var aov = Math.max(1, inp.average_order_value || 200);
-    var rep = Math.min(100, Math.max(0, inp.repeat_customer_rate_pct || 20));
-
-    var roas = rev / ads;
-    var mer = (ads / rev) * 100;
-    var totalOrders = Math.round(rev / aov);
-
+    function num(v,d){var n=parseFloat(String(v==null?'':v).replace(/,/g,'').replace(/[^0-9.\-]/g,''));return isFinite(n)?n:d;} function str(v,d){var s=String(v==null?'':v).trim();return s?s:d;}
     var isAr = (lang === 'ar');
+    var month = str(inp.reporting_month, isAr ? 'الشهر الحالي' : 'Current month');
+    var ads = Math.max(0, num(inp.ad_spend, 0));
+    var rev = Math.max(0, num(inp.revenue_generated, 0));
+    var customers = Math.max(0, Math.round(num(inp.customers_acquired, 0)));
+    var prevRev = Math.max(0, num(inp.prev_month_revenue, 0));
+    var roas = ads > 0 ? rev / ads : 0;
+    var mer = rev > 0 ? (ads / rev) * 100 : 0;
+    var cac = customers > 0 ? ads / customers : 0;
+    var aov = customers > 0 ? rev / customers : 0;
+    var mom = prevRev > 0 ? ((rev - prevRev) / prevRev * 100) : 0;
+    function fmt(n){ return Math.round(n).toLocaleString('en-US'); }
     return {
       metrics: [
         { label: isAr ? 'العائد الكلي الموحد (Blended ROAS)' : 'Blended ROAS', val: roas.toFixed(2) + 'x' },
         { label: isAr ? 'نسبة كفاءة التسويق (MER %)' : 'Marketing Efficiency Ratio', val: mer.toFixed(1) + '%' },
-        { label: isAr ? 'إجمالي الطلبات الشهرية' : 'Monthly Order Volume', val: totalOrders.toLocaleString() }
+        { label: isAr ? 'نمو الإيرادات عن الشهر السابق' : 'Revenue Growth vs Previous Month', val: (mom >= 0 ? '+' : '') + mom.toFixed(1) + '%' }
       ],
       breakdown: [
-        { label: isAr ? 'إجمالي الإيرادات المحققة' : 'Gross Recorded Revenue', val: '$' + rev.toLocaleString() },
-        { label: isAr ? 'إجمالي الإنفاق الإعلاني الشامل' : 'Total Marketing Spend', val: '$' + ads.toLocaleString() },
-        { label: isAr ? 'متوسط قيمة الطلب (AOV)' : 'Average Order Value (AOV)', val: '$' + aov.toFixed(2) },
-        { label: isAr ? 'تكلفة الاستحواذ المدمجة (CAC)' : 'Blended CAC', val: '$' + cac.toFixed(2) },
-        { label: isAr ? 'نسبة العملاء المتكررين' : 'Repeat Buyer Share %', val: rep + '%' }
+        { label: isAr ? 'فترة التقرير' : 'Reporting Period', val: month },
+        { label: isAr ? 'إجمالي الإيرادات والإنفاق' : 'Revenue & Ad Spend', val: fmt(rev) + ' revenue / ' + fmt(ads) + ' spend' },
+        { label: isAr ? 'العملاء الجدد ومتوسط قيمة الطلب' : 'New Customers & AOV', val: fmt(customers) + ' customers · AOV ' + aov.toFixed(2) },
+        { label: isAr ? 'تكلفة الاستحواذ المدمجة (CAC)' : 'Blended CAC', val: cac.toFixed(2) + ' per customer' },
+        { label: isAr ? 'إيرادات الشهر السابق والتغير' : 'Previous Month Revenue & Change', val: fmt(prevRev) + ' → ' + fmt(rev) + ' (' + (mom >= 0 ? '+' : '') + mom.toFixed(1) + '%)' }
       ],
-      alert: {
-        type: roas >= 4.0 ? 'success' : (roas >= 2.5 ? 'info' : 'warning'),
-        title: isAr ? 'بطاقة الأداء التنفيذي الموحدة' : 'Executive Scorecard Summary',
-        text: isAr ? 'لوحة مؤشرات مالية شاملة تقدم للإدارة التنفيذية صورة دقيقة عن ربحية الحملات وكفاءة كل دولار منفق.' : 'Executive-level summary of store marketing economics.'
-      }
+      alert: { type: roas >= 4.0 ? 'success' : (roas >= 2.5 ? 'info' : 'warning'), title: (isAr ? 'بطاقة الأداء التنفيذي — ' : 'Executive Scorecard — ') + month,
+        text: isAr ? 'لوحة مؤشرات مالية شاملة تقدم للإدارة التنفيذية صورة دقيقة عن ربحية الحملات وكفاءة كل وحدة إنفاق.' : 'Executive-level summary of store marketing economics for ' + month + '.' }
     };
   }
-
 
   function updateUI() {
     var inputs = getInputs();

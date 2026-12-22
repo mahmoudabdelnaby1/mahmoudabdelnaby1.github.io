@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-027';
   var outputsList = ["Complete Copyable robots.txt File Content", "Direct Downloadable robots.txt File", "Crawl Syntax Verification & Rule Safety Audit", "Canonical Tag Implementation Snippet"];
-  var defaultValues = {"site_url": "https://ecommerce-store.sa", "disallow_paths": "/cart\n/checkout\n/admin\n/api/\n/account", "sitemap_url": "https://ecommerce-store.sa/sitemap_index.xml"};
+  var defaultValues = {"platform_cms": "woocommerce", "sitemap_url": "https://ecommerce-store.sa/sitemap_index.xml", "block_internal_search": "yes"};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/,/g, '').replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,39 +36,41 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var site = (inp.site_url || 'https://example.com').replace(/\/+$/, '');
-    var paths = (inp.disallow_paths || '/checkout').split(/[\r\n]+/).filter(function(p){ return p.trim().length > 0; });
-    var sitemap = inp.sitemap_url || (site + '/sitemap.xml');
-
-    var lines = [
-      'User-agent: *'
-    ];
-    paths.forEach(function(p) {
-      lines.push('Disallow: ' + p.trim());
-    });
-    lines.push('');
-    lines.push('Sitemap: ' + sitemap);
-
+    var platform = inp.platform_cms || 'woocommerce';
+    var sitemap = String(inp.sitemap_url || '').trim() || 'https://example.com/sitemap.xml';
+    var blockSearch = (inp.block_internal_search || 'yes') === 'yes';
+    var platformPaths = {
+      woocommerce: ['/cart/', '/checkout/', '/my-account/', '/wp-admin/', '/?add-to-cart=*'],
+      shopify: ['/cart', '/checkout', '/account', '/admin', '/search'],
+      salla: ['/cart', '/checkout', '/account', '/admin'],
+      custom: ['/cart', '/checkout', '/account', '/admin', '/api/']
+    };
+    var paths = (platformPaths[platform] || platformPaths.custom).slice();
+    var searchRules = blockSearch ? ['/*?s=*', '/*?q=*', '/*?filter=*'] : [];
+    var originMatch = sitemap.match(/^https?:\/\/[^\/]+/i);
+    var site = originMatch ? originMatch[0] : 'https://example.com';
+    var sitemapValid = /^https?:\/\/\S+\.xml(\?\S*)?$/i.test(sitemap);
+    var lines = ['User-agent: *'];
+    paths.forEach(function(p) { lines.push('Disallow: ' + p); });
+    searchRules.forEach(function(p) { lines.push('Disallow: ' + p); });
+    lines.push('', 'Sitemap: ' + sitemap);
     var robotsTxt = lines.join('\n');
+    var platformName = { woocommerce: 'WooCommerce', shopify: 'Shopify', salla: isArName(lang), custom: lang === 'ar' ? 'مخصص' : 'Custom' }[platform] || platform;
+    function isArName(l) { return l === 'ar' ? 'سلة' : 'Salla'; }
     var isAr = (lang === 'ar');
-
     return {
       metrics: [
-        { label: isAr ? 'عدد المسارات المحجوبة' : 'Disallowed Routes', val: paths.length + ' paths' },
-        { label: isAr ? 'رابط ملف خريطة الموقع' : 'Sitemap Linked', val: isAr ? 'مربوط بنجاح' : 'Linked' },
-        { label: isAr ? 'حماية بيانات الدفع والعملاء' : 'Checkout Protection', val: isAr ? 'محمي 100%' : '100% Protected' }
-      ],
+        { label: isAr ? 'عدد المسارات المحجوبة' : 'Disallowed Routes', val: (paths.length + searchRules.length) + ' paths' },
+        { label: isAr ? 'رابط ملف خريطة الموقع' : 'Sitemap Linked', val: sitemapValid ? (isAr ? 'مربوط وسليم' : 'Linked & Valid') : (isAr ? 'تحقق من الرابط' : 'Check Sitemap URL') },
+        { label: isAr ? 'حماية بيانات الدفع والعملاء' : 'Checkout Protection', val: isAr ? 'محمي' : 'Protected' }],
       breakdown: [
         { label: isAr ? 'محتوى ملف robots.txt النهائي' : 'Complete robots.txt Content', val: robotsTxt },
-        { label: isAr ? 'المسارات المستبعدة من الأرشفة' : 'Blocked Dynamic URL Paths', val: paths.join(', ') },
-        { label: isAr ? 'رابط ملف خريطة الموقع (Sitemap)' : 'Sitemap URL Directive', val: sitemap },
-        { label: isAr ? 'توافق ملف الروبوتس' : 'Syntax Validation Verdict', val: isAr ? 'سليم ومتوافق مع معايير W3C و Googlebot' : '100% Valid W3C / Googlebot Syntax' }
-      ],
-      alert: {
-        type: 'success',
-        title: isAr ? 'ملف robots.txt مثالي لمتاجر التجارة الإلكترونية' : 'Optimal E-Commerce robots.txt',
-        text: isAr ? 'حجب صفحات السلة والدفع وحسابات العملاء يوفر ميزانية الزحف (Crawl Budget) ويمنع أرشفة البيانات الحساسة.' : 'Blocks private checkout funnels and preserves Googlebot crawl budget.'
-      }
+        { label: isAr ? 'المنصة وقواعدها' : 'Platform Rules Applied', val: platformName + ': ' + paths.join(', ') },
+        { label: isAr ? 'حجب بحث المتجر الداخلي' : 'Internal Search Blocking', val: blockSearch ? searchRules.join(', ') : (isAr ? 'غير مفعّل' : 'Not blocked') },
+        { label: isAr ? 'رابط خريطة الموقع والدومين' : 'Sitemap URL & Site Origin', val: sitemap + ' · ' + site },
+        { label: isAr ? 'توافق ملف الروبوتس' : 'Syntax Validation Verdict', val: sitemapValid ? (isAr ? 'سليم ومتوافق مع Googlebot' : 'Valid Googlebot Syntax') : (isAr ? 'رابط Sitemap غير مكتمل — يجب أن ينتهي بـ .xml' : 'Sitemap URL should end with .xml') }],
+      alert: { type: sitemapValid ? 'success' : 'warning', title: isAr ? 'ملف robots.txt لمتجر ' + platformName : 'robots.txt for ' + platformName,
+        text: isAr ? 'حجب السلة والدفع والحسابات يوفر ميزانية الزحف ويمنع أرشفة البيانات الحساسة.' : 'Blocking cart, checkout and account routes preserves crawl budget and keeps private pages out of the index.' }
     };
   }
 

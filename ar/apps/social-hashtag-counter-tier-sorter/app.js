@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-045';
   var outputsList = ["Total Hashtags Count vs Platform Safe Limit", "Deduplicated Clean Hashtag String Ready to Copy", "Hashtag Tiering Distribution (Broad vs Niche)", "Arabic vs English Language Ratio"];
-  var defaultValues = {"raw_hashtags_text": "#الرياض #تسوق_اونلاين #عطور_فاخرة #عروض_اليوم #السعودية #متجر_الكتروني #riyadh #perfume #sale #ksa", "platform_target": "instagram", "max_allowed": 30};
+  var defaultValues = {"raw_hashtags": "#الرياض #تسوق_اونلاين #عطور_فاخرة #عروض_اليوم #السعودية #متجر_الكتروني #riyadh #perfume #sale #ksa", "platform": "instagram", "deduplicate": "yes"};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/,/g, '').replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,37 +36,38 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var raw = inp.raw_hashtags_text || '';
-    var plat = inp.platform_target || 'instagram';
-
-    var tags = raw.match(/#[^\s#]+/g) || [];
-    // Deduplicate
-    var uniqueTags = [];
-    tags.forEach(function(t) {
-      var norm = t.toLowerCase();
-      if (uniqueTags.indexOf(norm) === -1) uniqueTags.push(norm);
+    var raw = String(inp.raw_hashtags || '');
+    var plat = inp.platform || 'instagram';
+    var dedupe = (inp.deduplicate || 'yes') === 'yes';
+    var tokens = raw.split(/[\s,،;]+/).map(function(x) { return x.trim(); }).filter(Boolean);
+    var tags = tokens.map(function(x) { return x.charAt(0) === '#' ? x : '#' + x; });
+    var seen = {}, uniqueTags = [], duplicates = 0;
+    tags.forEach(function(tag) {
+      var norm = tag.toLowerCase();
+      if (seen[norm]) { duplicates++; if (!dedupe) uniqueTags.push(tag); }
+      else { seen[norm] = true; uniqueTags.push(tag); }
     });
-
     var count = uniqueTags.length;
-    var maxRecommended = plat === 'instagram' ? 5 : (plat === 'linkedin' ? 5 : 6);
-
+    var limits = { instagram: 5, tiktok: 6, linkedin: 5, x: 3 };
+    var maxRecommended = limits[plat] || 5;
+    var broad = uniqueTags.filter(function(t) { return t.length <= 7; });
+    var niche = uniqueTags.filter(function(t) { return t.length > 7 && t.length <= 14; });
+    var longTail = uniqueTags.filter(function(t) { return t.length > 14; });
     var isAr = (lang === 'ar');
+    var platName = { instagram: 'Instagram', tiktok: 'TikTok', linkedin: 'LinkedIn', x: 'X' }[plat] || plat;
     return {
       metrics: [
-        { label: isAr ? 'عدد الهاشتاجات الفريدة' : 'Unique Hashtags Count', val: count.toString() },
+        { label: isAr ? 'عدد الهاشتاجات' : 'Hashtags Count', val: count.toString() },
         { label: isAr ? 'العدد الموصى به للمنصة' : 'Recommended Limit', val: maxRecommended + ' tags' },
-        { label: isAr ? 'حالة التوافق مع الخوارزمية' : 'Algorithm Health', val: count <= maxRecommended ? (isAr ? 'مثالي ومركز' : 'Optimal') : (isAr ? 'كثير ومشتت' : 'Diluted') }
-      ],
+        { label: isAr ? 'حالة التوافق مع الخوارزمية' : 'Algorithm Health', val: count <= maxRecommended ? (isAr ? 'مثالي ومركز' : 'Optimal') : (isAr ? 'كثير ومشتت' : 'Diluted') }],
       breakdown: [
-        { label: isAr ? 'قائمة الهاشتاجات المنظفة' : 'Clean Deduplicated Hashtags', val: uniqueTags.join(' ') },
-        { label: isAr ? 'عدد الهاشتاجات المكررة المحذوفة' : 'Duplicates Removed', val: (tags.length - count).toString() },
-        { label: isAr ? 'المنصة المستهدفة' : 'Target Algorithm Rules', val: plat.toUpperCase() }
-      ],
-      alert: {
-        type: count <= maxRecommended ? 'success' : 'warning',
+        { label: isAr ? 'قائمة الهاشتاجات المنظفة' : 'Cleaned Hashtags', val: uniqueTags.join(' ') || '—' },
+        { label: isAr ? 'الهاشتاجات المكررة' : 'Duplicate Hashtags', val: dedupe ? duplicates + (isAr ? ' محذوفة' : ' removed') : duplicates + (isAr ? ' مكررة ومبقاة' : ' duplicates kept') },
+        { label: isAr ? 'تصنيف المستويات' : 'Tier Sorting', val: (isAr ? 'واسعة: ' : 'Broad: ') + broad.length + ' · ' + (isAr ? 'متخصصة: ' : 'Niche: ') + niche.length + ' · ' + (isAr ? 'طويلة: ' : 'Long-tail: ') + longTail.length },
+        { label: isAr ? 'المنصة المستهدفة' : 'Target Platform Rules', val: platName + ' (max ' + maxRecommended + ')' }],
+      alert: { type: count <= maxRecommended ? 'success' : 'warning',
         title: isAr ? (count <= maxRecommended ? 'عدد وسوم مثالي يعزز وصول المنشور' : 'تنبيه: كثرة الهاشتاجات تشتت تصنيف الخوارزمية') : 'Hashtag Optimization Verdict',
-        text: isAr ? 'توصي خوارزميات إنستجرام وتيك توك ولينكد إن الحديثة باستخدام 3-5 وسوم شديدة الدقة بدلاً من وضع 30 هاشتاج عشوائي.' : 'Modern algorithms favor 3-5 hyper-relevant tags over 30 generic tags.'
-      }
+        text: isAr ? ('على ' + platName + ' استخدم حتى ' + maxRecommended + ' وسوم شديدة الدقة بدلاً من حشو الوسوم.') : ('On ' + platName + ', use up to ' + maxRecommended + ' hyper-relevant tags instead of stuffing.') }
     };
   }
 

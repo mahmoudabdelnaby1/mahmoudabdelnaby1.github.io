@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-094';
   var outputsList = ["Total Paying Subscriber Base", "Monthly Recurring Revenue (MRR)", "Total Cost of Free User Drag", "Net Profit Contribution", "Break-Even Minimum Conversion Rate Threshold"];
-  var defaultValues = {"free_tier_active_users": 15000, "free_to_paid_conversion_rate_pct": 3.5, "monthly_subscription_price": 29, "free_user_hosting_cost": 0.12};
+  var defaultValues = {"monthly_active_free_users": 15000, "paid_plan_monthly_price": 29, "current_free_to_paid_conversion_pct": 3.5, "server_cost_per_free_user_monthly": 0.12};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -35,35 +35,42 @@
 
   // Specific Application Calculation Engine
 
-  function calculateApp(inp, lang) {
-    var freeUsers = Math.max(1, inp.free_tier_active_users || 1000);
-    var cvr = Math.min(100, Math.max(0.01, inp.free_to_paid_conversion_rate_pct || 3.0)) / 100;
-    var price = Math.max(1, inp.monthly_subscription_price || 20);
-    var costPerFree = Math.max(0, inp.free_user_hosting_cost || 0.1);
 
-    var paidSubscribers = Math.round(freeUsers * cvr);
+  function num(v, def) {
+    if (v === null || v === undefined || v === '') return def;
+    var n = parseFloat(String(v).replace(/[^0-9.\-]/g, ''));
+    return isNaN(n) ? def : n;
+  }
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function calculateApp(inp, lang) {
+    var freeUsers = Math.max(1, num(inp.monthly_active_free_users, 15000));
+    var cvrPct = Math.min(100, Math.max(0, num(inp.current_free_to_paid_conversion_pct, 3.5)));
+    var price = Math.max(0, num(inp.paid_plan_monthly_price, 29));
+    var costPerFree = Math.max(0, num(inp.server_cost_per_free_user_monthly, 0.12));
+    var paidSubscribers = Math.round(freeUsers * cvrPct / 100);
     var mrr = paidSubscribers * price;
     var infrastructureBurn = freeUsers * costPerFree;
     var netMonthlyProfit = mrr - infrastructureBurn;
-    var breakEvenCvr = (infrastructureBurn / (freeUsers * price)) * 100;
-
+    var breakEvenCvr = price > 0 ? (infrastructureBurn / (freeUsers * price)) * 100 : 0;
     var isAr = (lang === 'ar');
     return {
       metrics: [
-        { label: isAr ? 'صافي الإيراد الشهري المتكرر (MRR)' : 'Monthly Recurring Revenue (MRR)', val: '$' + mrr.toLocaleString() },
+        { label: isAr ? 'صافي الإيراد الشهري المتكرر (MRR)' : 'Monthly Recurring Revenue (MRR)', val: '$' + Math.round(mrr).toLocaleString() },
         { label: isAr ? 'صافي الربح بعد تكاليف السيرفرات' : 'Net Monthly Profit', val: '$' + Math.round(netMonthlyProfit).toLocaleString() },
         { label: isAr ? 'الحد الأدنى لنسبة التحويل للتعادل' : 'Break-Even Conversion Floor', val: breakEvenCvr.toFixed(2) + '%' }
       ],
       breakdown: [
         { label: isAr ? 'عدد المشتركين في الباقة المدفوعة' : 'Paid Paying Subscribers', val: paidSubscribers.toLocaleString() },
         { label: isAr ? 'تكلفة استضافة المستخدمين المجانيين' : 'Free Tier Infrastructure Cost', val: '$' + Math.round(infrastructureBurn).toLocaleString() },
-        { label: isAr ? 'نسبة التحويل من مجاني لمدفوع' : 'Freemium Conversion Rate', val: (cvr*100).toFixed(2) + '%' },
-        { label: isAr ? 'صافي الهامش الربحي لنموذج العمل' : 'Freemium Net Margin %', val: ((netMonthlyProfit / Math.max(1, mrr)) * 100).toFixed(1) + '%' }
+        { label: isAr ? 'نسبة التحويل من مجاني لمدفوع' : 'Freemium Conversion Rate', val: cvrPct.toFixed(2) + '%' },
+        { label: isAr ? 'صافي الهامش الربحي لنموذج العمل' : 'Freemium Net Margin %', val: (mrr > 0 ? (netMonthlyProfit / mrr) * 100 : 0).toFixed(1) + '%' }
       ],
       alert: {
         type: netMonthlyProfit > 0 ? 'success' : 'danger',
         title: isAr ? (netMonthlyProfit > 0 ? 'نموذج فريميوم رابح وقابل للتوسع' : 'تحذير: تكلفة المستخدم المجاني تبتلع الأرباح!') : 'Freemium Economics Verdict',
-        text: isAr ? (netMonthlyProfit > 0 ? 'المشتركون في الباقة المدفوعة يغطون تكلفة الخوادم للمستخدمين المجانيين ويوفرون أرباحاً ممتازة.' : 'تكلفة استضافة الحسابات المجانية تفوق الإيرادات المحصلة! قيد خصائص الباقة المجانية فوراً.') : 'Healthy freemium dynamics sustaining free tier infrastructure overhead.'
+        text: isAr ? (netMonthlyProfit > 0 ? 'المشتركون في الباقة المدفوعة يغطون تكلفة الخوادم للمستخدمين المجانيين ويوفرون أرباحاً ممتازة.' : 'تكلفة استضافة الحسابات المجانية تفوق الإيرادات المحصلة! قيد خصائص الباقة المجانية فوراً.') : (netMonthlyProfit > 0 ? 'Healthy freemium dynamics sustaining free tier infrastructure overhead.' : 'Free-tier serving cost exceeds paid revenue; tighten free limits or raise conversion/price.')
       }
     };
   }

@@ -49,7 +49,10 @@
               <span data-en="Target Market (Saudi Arabia, UAE, Egypt, Pan-Arab)" data-ar="السوق المستهدف">Target Market (Saudi Arabia, UAE, Egypt, Pan-Arab)</span><span class="required">*</span>
             </label>
             <select id="target_market" class="form-control">
-
+              <option value="saudi_arabia" data-en="Saudi Arabia" data-ar="السعودية" selected>Saudi Arabia</option>
+              <option value="uae" data-en="UAE" data-ar="الإمارات">UAE</option>
+              <option value="egypt" data-en="Egypt" data-ar="مصر">Egypt</option>
+              <option value="pan_arab" data-en="Pan-Arab" data-ar="عموم الدول العربية">Pan-Arab</option>
             </select>
           </div>
           <div class="form-group">
@@ -57,14 +60,17 @@
               <span data-en="Campaign Type (Discounts/Competitions, Health/Beauty, Finance, General Retail)" data-ar="نوع الحملة">Campaign Type (Discounts/Competitions, Health/Beauty, Finance, General Retail)</span><span class="required">*</span>
             </label>
             <select id="campaign_type" class="form-control">
-
+              <option value="discounts_competitions" data-en="Discounts / Competitions" data-ar="خصومات ومسابقات">Discounts / Competitions</option>
+              <option value="health_beauty" data-en="Health / Beauty" data-ar="صحة وتجميل" selected>Health / Beauty</option>
+              <option value="finance" data-en="Finance" data-ar="تمويل وخدمات مالية">Finance</option>
+              <option value="general_retail" data-en="General Retail" data-ar="تجزئة عامة">General Retail</option>
             </select>
           </div>
           <div class="form-group">
             <label class="form-label" for="creative_elements">
               <span data-en="Ad Description / Copy Elements" data-ar="وصف محتوى الإعلان والرسالة">Ad Description / Copy Elements</span><span class="required">*</span>
             </label>
-            <input type="text" id="creative_elements" class="form-control" value="">
+            <input type="text" id="creative_elements" value="إعلان ترويجي لمنتجات تجميل وعناية بالبشرة يبرز نتائج سريعة خلال 3 أيام مع خصم خاص" class="form-control" value="">
           </div>
           <div style="display:flex;gap:0.75rem;margin-top:1.5rem;flex-wrap:wrap;">
             <button id="btn-calculate" type="button" class="btn btn-primary" style="flex:1;" data-en="Calculate Now" data-ar="حساب النتائج">Calculate Now</button>

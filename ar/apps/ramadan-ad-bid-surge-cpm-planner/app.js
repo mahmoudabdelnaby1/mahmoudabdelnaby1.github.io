@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/,/g, '').replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -38,33 +38,35 @@
   function calculateApp(inp, lang) {
     var baseCpm = Math.max(0.1, inp.baseline_cpm || 4.5);
     var budget = Math.max(100, inp.total_campaign_budget || 10000);
-
-    var cpmW1 = baseCpm * 1.15;
-    var cpmW2 = baseCpm * 1.45;
-    var cpmW3_4 = baseCpm * 1.90;
-    var cpmEid = baseCpm * 1.30;
-
+    var market = inp.target_market || 'ksa';
+    var channel = inp.primary_channel || 'meta';
+    var marketPeak = { ksa: 1.90, uae: 1.65, egypt: 1.75 }[market] || 1.90;
+    var channelFactor = { meta: 1.00, tiktok: 1.12, snapchat: 1.18, youtube: 0.92 }[channel] || 1.00;
+    function surge(base) { return 1 + (base - 1) * (marketPeak / 1.90) * channelFactor; }
+    var cpmW1 = baseCpm * surge(1.15), cpmW2 = baseCpm * surge(1.45);
+    var cpmW3_4 = baseCpm * surge(1.90), cpmEid = baseCpm * surge(1.30);
     var totalImpressions = (budget * 0.15 / cpmW1 * 1000) + (budget * 0.25 / cpmW2 * 1000) + (budget * 0.45 / cpmW3_4 * 1000) + (budget * 0.15 / cpmEid * 1000);
-
+    var peakPct = Math.round((cpmW3_4 / baseCpm - 1) * 100);
     var isAr = (lang === 'ar');
+    var marketName = { ksa: isAr ? 'السعودية' : 'Saudi Arabia', uae: isAr ? 'الإمارات' : 'UAE', egypt: isAr ? 'مصر' : 'Egypt' }[market] || market;
+    var channelName = { meta: 'Meta', tiktok: 'TikTok', snapchat: 'Snapchat', youtube: 'YouTube' }[channel] || channel;
+    var windowText = channel === 'youtube' ? (isAr ? 'من 8 مساءً إلى 2 صباحاً (ذروة المسلسلات والطبخ)' : '8:00 PM to 2:00 AM (Series & cooking prime-time)') : (isAr ? 'من 9 مساءً إلى 3:30 صباحاً (بين الإفطار والسحور)' : '9:00 PM to 3:30 AM (Post-Iftar to Suhoor)');
     return {
       metrics: [
-        { label: isAr ? 'ذروة الـ CPM (العشر الأواخر)' : 'Peak CPM (Last 10 Days)', val: '$' + cpmW3_4.toFixed(2) },
+        { label: isAr ? 'ذروة الـ CPM (العشر الأواخر)' : 'Peak CPM (Last 10 Days)', val: '$' + cpmW3_4.toFixed(2) + ' (+' + peakPct + '%)' },
         { label: isAr ? 'إجمالي الظهور المتوقع' : 'Estimated Impressions', val: Math.round(totalImpressions).toLocaleString() },
         { label: isAr ? 'ميزانية ذروة الهدايا (45%)' : 'Late Ramadan Budget (45%)', val: '$' + (budget * 0.45).toFixed(0) }
       ],
       breakdown: [
-        { label: isAr ? 'الـ CPM المتوقع: ما قبل رمضان (15%)' : 'Projected CPM: Pre-Ramadan (15%)', val: '$' + cpmW1.toFixed(2) + ' (Budget: $' + (budget*0.15).toFixed(0) + ')' },
-        { label: isAr ? 'الـ CPM المتوقع: الأسبوع 1-2 (25%)' : 'Projected CPM: Weeks 1-2 (25%)', val: '$' + cpmW2.toFixed(2) + ' (Budget: $' + (budget*0.25).toFixed(0) + ')' },
-        { label: isAr ? 'الـ CPM المتوقع: ذروة هدايا العيد (45%)' : 'Projected CPM: Late Gifting Peak (45%)', val: '$' + cpmW3_4.toFixed(2) + ' (Budget: $' + (budget*0.45).toFixed(0) + ')' },
-        { label: isAr ? 'الـ CPM المتوقع: أيام عيد الفطر (15%)' : 'Projected CPM: Eid Al-Fitr (15%)', val: '$' + cpmEid.toFixed(2) + ' (Budget: $' + (budget*0.15).toFixed(0) + ')' },
-        { label: isAr ? 'ساعات المزايدة الذهبية (Dayparting)' : 'Prime Dayparting Window', val: (isAr ? 'من 9 مساءً إلى 3:30 صباحاً (بين الإفطار والسحور)' : '9:00 PM to 3:30 AM (Post-Iftar to Suhoor)') }
+        { label: isAr ? 'السوق والقناة' : 'Market & Channel', val: marketName + ' · ' + channelName },
+        { label: isAr ? 'الـ CPM: ما قبل رمضان (15%)' : 'Projected CPM: Pre-Ramadan (15%)', val: '$' + cpmW1.toFixed(2) + ' (Budget: $' + (budget*0.15).toFixed(0) + ')' },
+        { label: isAr ? 'الـ CPM: الأسبوع 1-2 (25%)' : 'Projected CPM: Weeks 1-2 (25%)', val: '$' + cpmW2.toFixed(2) + ' (Budget: $' + (budget*0.25).toFixed(0) + ')' },
+        { label: isAr ? 'الـ CPM: ذروة هدايا العيد (45%)' : 'Projected CPM: Late Gifting Peak (45%)', val: '$' + cpmW3_4.toFixed(2) + ' (Budget: $' + (budget*0.45).toFixed(0) + ')' },
+        { label: isAr ? 'الـ CPM: أيام عيد الفطر (15%)' : 'Projected CPM: Eid Al-Fitr (15%)', val: '$' + cpmEid.toFixed(2) + ' (Budget: $' + (budget*0.15).toFixed(0) + ')' },
+        { label: isAr ? 'ساعات المزايدة الذهبية' : 'Prime Dayparting Window', val: windowText }
       ],
-      alert: {
-        type: 'warning',
-        title: isAr ? 'تضخم الأسعار في موسم رمضان' : 'Seasonal Auction Surge',
-        text: isAr ? 'يرتفع الـ CPM بنسبة تصل إلى +90% في العشر الأواخر من رمضان. اضبط عروض الأسعار وركز ميزانيتك في ساعات ما بعد الإفطار والسحور.' : 'CPM surges by up to +90% in late Ramadan. Heavily concentrate delivery between 9pm and 3am.'
-      }
+      alert: { type: 'warning', title: isAr ? 'تضخم الأسعار في موسم رمضان' : 'Seasonal Auction Surge',
+        text: isAr ? ('في ' + marketName + ' على ' + channelName + ' يرتفع الـ CPM بنسبة +' + peakPct + '% في العشر الأواخر. ركز الميزانية بعد الإفطار وحتى السحور.') : ('In ' + marketName + ' on ' + channelName + ', CPM surges by +' + peakPct + '% in late Ramadan. Concentrate delivery after Iftar through Suhoor.') }
     };
   }
 

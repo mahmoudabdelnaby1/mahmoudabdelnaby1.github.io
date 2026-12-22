@@ -48,14 +48,17 @@
             <label class="form-label" for="raw_hashtags">
               <span data-en="List of Hashtags (comma or space separated)" data-ar="قائمة الهاشتاجات">List of Hashtags (comma or space separated)</span><span class="required">*</span>
             </label>
-            <input type="text" id="raw_hashtags" class="form-control" value="">
+            <input type="text" id="raw_hashtags" class="form-control" value="#الرياض #تسوق_اونلاين #عطور_فاخرة #عروض_اليوم #السعودية #متجر_الكتروني #riyadh #perfume #sale #ksa">
           </div>
           <div class="form-group">
             <label class="form-label" for="platform">
               <span data-en="Platform (Instagram / TikTok / LinkedIn / X)" data-ar="المنصة">Platform (Instagram / TikTok / LinkedIn / X)</span><span class="required">*</span>
             </label>
             <select id="platform" class="form-control">
-
+              <option value="instagram" data-en="Instagram" data-ar="إنستجرام" selected>Instagram</option>
+              <option value="tiktok" data-en="TikTok" data-ar="تيك توك">TikTok</option>
+              <option value="linkedin" data-en="LinkedIn" data-ar="لينكدإن">LinkedIn</option>
+              <option value="x" data-en="X" data-ar="إكس">X</option>
             </select>
           </div>
           <div class="form-group">
@@ -63,7 +66,8 @@
               <span data-en="Remove Duplicates" data-ar="حذف التكرار تلقائياً">Remove Duplicates</span><span class="required">*</span>
             </label>
             <select id="deduplicate" class="form-control">
-
+              <option value="yes" data-en="Yes — remove duplicates" data-ar="نعم — احذف التكرار" selected>Yes — remove duplicates</option>
+              <option value="no" data-en="No — keep duplicates" data-ar="لا — أبقِ التكرار">No — keep duplicates</option>
             </select>
           </div>
           <div style="display:flex;gap:0.75rem;margin-top:1.5rem;flex-wrap:wrap;">

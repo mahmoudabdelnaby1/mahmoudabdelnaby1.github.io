@@ -49,7 +49,13 @@
               <span data-en="Niche (Fashion/Abayas, Perfumes, Electronics, Beauty/Skincare, Food/Restaurants, Real Estate, Services)" data-ar="المجال أو نوع المنتج">Niche (Fashion/Abayas, Perfumes, Electronics, Beauty/Skincare, Food/Restaurants, Real Estate, Services)</span><span class="required">*</span>
             </label>
             <select id="niche" class="form-control">
-
+              <option value="perfumes" data-en="Perfumes" data-ar="العطور والبخور" selected>Perfumes</option>
+              <option value="fashion_abayas" data-en="Fashion / Abayas" data-ar="الأزياء والعبايات">Fashion / Abayas</option>
+              <option value="electronics" data-en="Electronics" data-ar="الإلكترونيات">Electronics</option>
+              <option value="beauty_skincare" data-en="Beauty / Skincare" data-ar="الجمال والعناية بالبشرة">Beauty / Skincare</option>
+              <option value="food_restaurants" data-en="Food / Restaurants" data-ar="الأكل والمطاعم">Food / Restaurants</option>
+              <option value="real_estate" data-en="Real Estate" data-ar="العقارات">Real Estate</option>
+              <option value="services" data-en="Services" data-ar="الخدمات">Services</option>
             </select>
           </div>
           <div class="form-group">
@@ -57,14 +63,16 @@
               <span data-en="Dialect (Saudi/Gulf / Egyptian / Modern Standard)" data-ar="اللهجة">Dialect (Saudi/Gulf / Egyptian / Modern Standard)</span><span class="required">*</span>
             </label>
             <select id="dialect" class="form-control">
-
+              <option value="saudi_gulf" data-en="Saudi / Gulf" data-ar="سعودي / خليجي" selected>Saudi / Gulf</option>
+              <option value="egyptian" data-en="Egyptian" data-ar="مصري">Egyptian</option>
+              <option value="modern_standard" data-en="Modern Standard" data-ar="فصحى مبسطة">Modern Standard</option>
             </select>
           </div>
           <div class="form-group">
             <label class="form-label" for="product_name">
               <span data-en="Product Name or Key Benefit" data-ar="اسم المنتج أو الميزة الأساسية">Product Name or Key Benefit</span><span class="required">*</span>
             </label>
-            <input type="text" id="product_name" class="form-control" value="">
+            <input type="text" id="product_name" class="form-control" value="عطر يدوم 48 ساعة">
           </div>
           <div style="display:flex;gap:0.75rem;margin-top:1.5rem;flex-wrap:wrap;">
             <button id="btn-calculate" type="button" class="btn btn-primary" style="flex:1;" data-en="Calculate Now" data-ar="حساب النتائج">Calculate Now</button>

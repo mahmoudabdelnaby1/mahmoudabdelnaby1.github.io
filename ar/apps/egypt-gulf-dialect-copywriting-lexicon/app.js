@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-041';
   var outputsList = ["Localized Ad Headline & Body Text", "Substituted Slang & Idiom Comparison Table", "Cultural Fit Score (0-100)", "Local Call-to-Action (CTA) Recommendations (e.g. 'اطلب الحين' vs 'اطلب دلوقتي')"];
-  var defaultValues = {"source_copy": "اشتري دلوقتي واستمتع بأحسن العروض والخصومات على كل المنتجات قبل ما تخلص.", "target_dialect": "saudi_khaleeji", "tone": "conversational"};
+  var defaultValues = {"marketing_copy": "اشتري دلوقتي واستمتع بأحسن العروض والخصومات على كل المنتجات قبل ما تخلص.", "source_dialect": "egyptian_arabic", "target_dialect": "saudi_khaleeji"};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : 0; })(el.value);
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,56 +36,44 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var copy = inp.source_copy || '';
+    var copy = inp.marketing_copy || '';
+    var source = inp.source_dialect || 'egyptian_arabic';
     var dialect = inp.target_dialect || 'saudi_khaleeji';
-    var tone = inp.tone || 'conversational';
-
+    var sameDialect = (source === dialect) || (source === 'gulf_arabic' && dialect === 'saudi_khaleeji');
     var converted = copy;
-    if (dialect === 'saudi_khaleeji') {
-      var mapKhaleeji = {
-        'دلوقتي': 'الحين',
-        'عشانك': 'لعيونك',
-        'علشان': 'عشان',
-        'كويس': 'زين',
-        'كتير': 'واجد',
-        'قوي': 'حيل',
-        'اشتري': 'اطلب',
-        'النهاردة': 'اليوم',
-        'أحسن': 'أفضل',
-        'قبل ما تخلص': 'قبل نفاد الكمية وفالك طيب'
-      };
-      for (var k in mapKhaleeji) {
-        converted = converted.replace(new RegExp(k, 'g'), mapKhaleeji[k]);
+    var replacements = 0;
+    if (!sameDialect) {
+      var map = {};
+      if (dialect === 'saudi_khaleeji') {
+        map = {'دلوقتي':'الحين','عشانك':'لعيونك','علشان':'عشان','كويس':'زين','كتير':'واجد','قوي':'حيل','اشتري':'اطلب','النهاردة':'اليوم','أحسن':'أفضل','قبل ما تخلص':'قبل نفاد الكمية وفالك طيب','جداً':'حيل','الآن':'الحين','جيد':'زين','كثير':'واجد'};
+      } else if (dialect === 'egyptian_arabic') {
+        map = {'الحين':'دلوقتي','واجد':'كتير','حيل':'جداً','زين':'كويس','فالك طيب':'من عيونا','اطلب':'اشتري','الآن':'دلوقتي','كثير':'كتير','جيد':'كويس'};
+      } else {
+        map = {'دلوقتي':'الآن','الحين':'الآن','عشان':'لأن','علشان':'لأن','كويس':'جيد','زين':'جيد','كتير':'كثير','واجد':'كثير','اشتري':'اشترِ','اطلب':'اطلب الآن','النهاردة':'اليوم','أحسن':'الأفضل','قوي':'جداً','حيل':'جداً'};
       }
-    } else if (dialect === 'egyptian_arabic') {
-      var mapEgy = {
-        'الحين': 'دلوقتي',
-        'واجد': 'كتير',
-        'حيل': 'جداً',
-        'زين': 'كويس',
-        'فالك طيب': 'من عيونا'
-      };
-      for (var e in mapEgy) {
-        converted = converted.replace(new RegExp(e, 'g'), mapEgy[e]);
+      for (var k in map) {
+        var parts = converted.split(k);
+        if (parts.length > 1) { replacements += parts.length - 1; converted = parts.join(map[k]); }
       }
     }
-
+    var names = {egyptian_arabic:'Egyptian', gulf_arabic:'Gulf', saudi_khaleeji:'Saudi / Khaleeji', modern_standard:'Modern Standard'};
+    var namesAr = {egyptian_arabic:'المصرية', gulf_arabic:'الخليجية', saudi_khaleeji:'السعودية والخليجية', modern_standard:'الفصحى'};
     var isAr = (lang === 'ar');
     return {
       metrics: [
         { label: isAr ? 'طول النص المعدل' : 'Output Length', val: converted.length + ' chars' },
-        { label: isAr ? 'اللهجة المستهدفة' : 'Target Market Dialect', val: dialect },
-        { label: isAr ? 'مستوى الألفة والمحلية' : 'Localization Authenticity', val: '100% Native Feel' }
+        { label: isAr ? 'اتجاه التحويل' : 'Conversion Direction', val: (isAr ? (namesAr[source] || source) + ' ← ' + (namesAr[dialect] || dialect) : (names[source] || source) + ' → ' + (names[dialect] || dialect)) },
+        { label: isAr ? 'كلمات تم توطينها' : 'Words Localized', val: sameDialect ? (isAr ? 'نفس اللهجة — بدون تغيير' : 'Same dialect — unchanged') : replacements + (isAr ? ' كلمة' : ' words') }
       ],
       breakdown: [
         { label: isAr ? 'النص الإعلاني بعد التعريب المحلي' : 'Localized Copywriting Output', val: converted },
         { label: isAr ? 'النص الأصلي المدخل' : 'Original Source Copy', val: copy },
-        { label: isAr ? 'نبرة الخطاب' : 'Selected Copy Tone', val: tone }
+        { label: isAr ? 'اللهجة الحالية / المستهدفة' : 'Source / Target Dialect', val: source + ' → ' + dialect }
       ],
       alert: {
-        type: 'success',
-        title: isAr ? 'نص إعلاني بنكهة محلية موثوقة' : 'Native Dialect Copy Ready',
-        text: isAr ? 'استخدام المصطلحات المألوفة للمستهلك في السوق المستهدف يرفع معدل النقر CTR ونسبة الشراء بأكثر من 40%.' : 'Native vocabulary improves ad CTR and builds immediate regional trust.'
+        type: sameDialect ? 'warning' : 'success',
+        title: isAr ? (sameDialect ? 'اللهجة الحالية هي نفس المستهدفة' : 'نص إعلاني بنكهة محلية موثوقة') : (sameDialect ? 'Source and target dialect match' : 'Native Dialect Copy Ready'),
+        text: isAr ? 'استخدام المصطلحات المألوفة للمستهلك في السوق المستهدف يرفع معدل النقر CTR ونسبة الشراء.' : 'Native vocabulary improves ad CTR and builds immediate regional trust.'
       }
     };
   }

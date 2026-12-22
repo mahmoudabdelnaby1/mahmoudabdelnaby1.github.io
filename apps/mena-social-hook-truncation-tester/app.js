@@ -7,8 +7,8 @@
   'use strict';
 
   var APP_ID = 'APP-043';
-  var outputsList = ["Visible Above-the-Fold Hook Text", "Hidden Below-the-Fold Text (After 'اقرأ المزيد')", "Hook Character & Line Count Analysis", "Interactive Visual Post Feed Preview (Mobile Frame with RTL)", "Hook Punchiness Score & Recommendation"];
-  var defaultValues = {"post_caption": "السر الأكبر اللي يخفيه عنك خبراء الإعلانات في الخليج لخفض تكلفة النقرة CPC للنصف بدون زيادة الميزانية! تابع القراءة لمعرفة التفاصيل كاملة...", "platform": "instagram"};
+  var outputsList = ["Visible Above-the-Fold Hook Text", 'Hidden Below-the-Fold Text (After Read More)', "Hook Character & Line Count Analysis", "Interactive Visual Post Feed Preview (Mobile Frame with RTL)", "Hook Punchiness Score & Recommendation"];
+  var defaultValues = {"post_caption":"السر الأكبر اللي يخفيه عنك خبراء الإعلانات في الخليج لخفض تكلفة النقرة CPC للنصف بدون زيادة الميزانية! تابع القراءة لمعرفة التفاصيل كاملة...","target_platform":"instagram"};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/,/g, '').replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -35,37 +35,22 @@
 
   // Specific Application Calculation Engine
 
+
   function calculateApp(inp, lang) {
-    var caption = inp.post_caption || '';
-    var plat = inp.platform || 'instagram';
-
-    var limits = { 'instagram': 125, 'linkedin': 140, 'tiktok': 90, 'facebook': 250 };
-    var limit = limits[plat] || 125;
-
-    var visiblePart = caption.substring(0, limit);
-    var hiddenPart = caption.substring(limit);
-    var isTruncated = caption.length > limit;
-
-    var isAr = (lang === 'ar');
-    return {
-      metrics: [
-        { label: isAr ? 'طول النص الظاهر' : 'Visible Chars', val: Math.min(caption.length, limit) + ' / ' + limit },
-        { label: isAr ? 'إجمالي طول الكابشن' : 'Total Caption Length', val: caption.length + ' chars' },
-        { label: isAr ? 'حالة القص (Truncation)' : 'Cut-off Status', val: isTruncated ? (isAr ? 'يتم قصه بـ "...المزيد"' : 'Truncated ("...more")') : (isAr ? 'ظاهر بالكامل' : 'Fully Visible') }
-      ],
-      breakdown: [
-        { label: isAr ? 'النص الذي يراه العميل قبل النقر (Hook)' : 'Visible Hook Before Click', val: visiblePart + (isTruncated ? '... [المزيد]' : '') },
-        { label: isAr ? 'النص المخفي خلف زر "...المزيد"' : 'Hidden Content Below the Fold', val: hiddenPart ? (hiddenPart.substring(0, 50) + '...') : (isAr ? 'لا يوجد نص مخفي' : 'None') },
-        { label: isAr ? 'المنصة المختارة' : 'Social Platform Benchmark', val: plat.toUpperCase() + ' (~' + limit + ' chars)' }
-      ],
-      alert: {
-        type: isTruncated ? 'warning' : 'success',
-        title: isAr ? (isTruncated ? 'احرص على أن تكون الفكرة الصادمة في أول 125 حرفاً!' : 'الكابشن قصير ويظهر بالكامل') : 'Truncation Hook Verdict',
-        text: isAr ? 'العميل يقرر التوقف أو التمرير خلال ثانية واحدة بناءً على الكلمات الأولى الظاهرة فقط. اجعل الفائدة واضحة قبل نقطة القص.' : 'First characters determine whether the user clicks "...more" or scrolls away.'
-      }
-    };
+    var isAr=(lang==='ar'), caption=String(inp.post_caption||''), plat=inp.target_platform||'instagram';
+    var limits={instagram:125,linkedin:140,tiktok:90,facebook:250,x:280}, limit=limits[plat]||125;
+    var visible=caption.substring(0,limit), hidden=caption.substring(limit), truncated=caption.length>limit;
+    var words=caption.trim()?caption.trim().split(/\s+/).length:0;
+    return {metrics:[{label:isAr?'طول النص الظاهر':'Visible Chars',val:Math.min(caption.length,limit)+' / '+limit},
+      {label:isAr?'إجمالي طول الكابشن':'Total Caption Length',val:caption.length+' chars · '+words+(isAr?' كلمة':' words')},
+      {label:isAr?'حالة القص':'Cut-off Status',val:truncated?(isAr?'يُقص بـ "...المزيد"':'Truncated ("...more")'):(isAr?'ظاهر بالكامل':'Fully Visible')}],
+    breakdown:[{label:isAr?'النص الظاهر قبل النقر (Hook)':'Visible Hook Before Click',val:visible+(truncated?'... [المزيد]':'')},
+      {label:isAr?'النص المخفي خلف "...المزيد"':'Hidden Text Below the Fold',val:hidden?(hidden.substring(0,80)+(hidden.length>80?'...':'')):(isAr?'لا يوجد نص مخفي':'None')},
+      {label:isAr?'المنصة وحد الظهور':'Platform & Visible Limit',val:plat.toUpperCase()+' (~'+limit+' chars)'},
+      {label:isAr?'نسبة النص الظاهر':'Share Visible Above Fold',val:(caption.length?Math.min(100,Math.round(limit/caption.length*100)):100)+'%'}],
+    alert:{type:truncated?'warning':'success',title:isAr?'حكم خطاف المنشور':'Truncation Hook Verdict',
+      text:isAr?'ضع الفائدة أو الرقم الصادم داخل أول '+limit+' حرفًا؛ العميل يقرر التوقف أو التمرير من الكلمات الظاهرة فقط.':'Put the benefit or shock number inside the first '+limit+' characters; readers decide from the visible words only.'}};
   }
-
 
   function updateUI() {
     var inputs = getInputs();
@@ -118,7 +103,7 @@
     var res = calculateApp(inputs, lang);
     var isAr = (lang === 'ar');
 
-    var text = (isAr ? '=== تقرير ' : '=== Report: ') + 'مدقق طول الخطاف التسويقي ونقاط قطع النصوص 'اقرأ المزيد' في السوشيال ميديا' + ' (' + APP_ID + ') ===\n\n';
+    var text = (isAr ? '=== تقرير ' : '=== Report: ') + 'مدقق طول الخطاف التسويقي ونقاط قطع النصوص «اقرأ المزيد» في السوشيال ميديا' + ' (' + APP_ID + ') ===\n\n';
     text += (isAr ? '[المدخلات]:\n' : '[Inputs]:\n');
     for (var k in inputs) {
       text += '  • ' + k + ': ' + inputs[k] + '\n';

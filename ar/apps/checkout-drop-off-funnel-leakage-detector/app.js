@@ -8,7 +8,17 @@
 
   var APP_ID = 'APP-062';
   var outputsList = ["Funnel Step-by-Step Conversion & Drop-off Rates", "Biggest Funnel Leakage Bottleneck Identified", "Monthly Revenue Lost at the Biggest Bottleneck", "Projected Revenue Uplift from a 15% Leakage Repair", "Targeted Fixes for the Identified Problem Step"];
-  var defaultValues = {"landing_page_visitors": 10000, "add_to_cart_count": 1200, "initiated_checkout_count": 750, "shipping_info_entered_count": 420, "completed_purchases": 260};
+  var defaultValues = {"visitors_to_cart": "", "initiated_checkout": "", "reached_payment_step": "", "completed_orders": "", "average_order_value": ""};
+
+
+  function parseNum(v, def) {
+    if (typeof v === 'number' && isFinite(v)) return v;
+    var m = String(v === null || v === undefined ? '' : v).replace(/,/g, '').match(/-?\d+(?:\.\d+)?/);
+    var n = m ? parseFloat(m[0]) : NaN;
+    return isFinite(n) ? n : def;
+  }
+  function pos(v, def) { var n = parseNum(v, 0); return n > 0 ? n : def; }
+  function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +26,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseNum(el.value, 0);
       } else {
         inputs[el.id] = el.value;
       }
@@ -34,44 +44,41 @@
   }
 
   // Specific Application Calculation Engine
-
   function calculateApp(inp, lang) {
-    var v = Math.max(1, inp.landing_page_visitors || 1000);
-    var atc = Math.max(0, inp.add_to_cart_count || 0);
-    var ic = Math.max(0, inp.initiated_checkout_count || 0);
-    var ship = Math.max(0, inp.shipping_info_entered_count || 0);
-    var pur = Math.max(0, inp.completed_purchases || 0);
-
-    var atcRate = (atc / v) * 100;
-    var cartToCheckoutDrop = atc > 0 ? (((atc - ic) / atc) * 100) : 0;
-    var checkoutToShipDrop = ic > 0 ? (((ic - ship) / ic) * 100) : 0;
-    var shipToPaymentDrop = ship > 0 ? (((ship - pur) / ship) * 100) : 0;
-    var overallCvr = (pur / v) * 100;
-
     var isAr = (lang === 'ar');
-    var biggestBottleneck = isAr ? 'تسرب مرحلة إدخال الشحن (صدمة تكلفة الشحن)' : 'Shipping Info Drop-off';
-    if (cartToCheckoutDrop > checkoutToShipDrop && cartToCheckoutDrop > shipToPaymentDrop) {
-      biggestBottleneck = isAr ? 'تسرب السلة (التردد قبل بدء الدفع)' : 'Cart Abandonment';
-    } else if (shipToPaymentDrop > checkoutToShipDrop) {
-      biggestBottleneck = isAr ? 'تسرب مرحلة السداد (مشاكل بوابات الدفع/رفض البطاقات)' : 'Payment Gate Failure';
+    var steps = [
+      { n: pos(inp.visitors_to_cart, 10000), en: 'Visitors to Cart', ar: 'الزوار إلى السلة' },
+      { n: pos(inp.initiated_checkout, 1200), en: 'Initiated Checkout', ar: 'بدء إتمام الطلب' },
+      { n: pos(inp.reached_payment_step, 750), en: 'Reached Payment', ar: 'الوصول للدفع' },
+      { n: pos(inp.completed_orders, 260), en: 'Completed Orders', ar: 'الطلبات المكتملة' }
+    ];
+    var aov = pos(inp.average_order_value, 320);
+    var drops = [];
+    for (var i = 1; i < steps.length; i++) {
+      var prev = steps[i - 1].n, cur = steps[i].n;
+      drops.push({ from: steps[i - 1], to: steps[i], lost: Math.max(0, prev - cur), dropPct: prev > 0 ? Math.max(0, (prev - cur) / prev * 100) : 0, convPct: prev > 0 ? cur / prev * 100 : 0 });
     }
-
+    var worst = drops.slice().sort(function (a, b) { return b.dropPct - a.dropPct; })[0];
+    var overallCvr = steps[0].n > 0 ? steps[3].n / steps[0].n * 100 : 0;
+    var downstreamRate = worst.from.n > 0 ? steps[3].n / worst.from.n : 0;
+    var recoverableOrders = worst.lost * downstreamRate * 0.25;
+    var recoverableRevenue = recoverableOrders * aov;
+    var currentRevenue = steps[3].n * aov;
+    var breakdown = drops.map(function (d) {
+      return { label: (isAr ? 'من ' + d.from.ar + ' إلى ' + d.to.ar : d.from.en + ' → ' + d.to.en), val: d.convPct.toFixed(1) + '% ' + (isAr ? 'تحويل' : 'conversion') + ' · ' + d.dropPct.toFixed(1) + '% ' + (isAr ? 'تسرب' : 'drop-off') + ' (' + fmt(d.lost) + (isAr ? ' مفقود)' : ' lost)') };
+    });
+    breakdown.push({ label: isAr ? 'الإيراد الحالي من الطلبات المكتملة' : 'Current Completed-Order Revenue', val: fmt(currentRevenue) + ' (' + fmt(steps[3].n) + ' orders × ' + fmt(aov) + ' AOV)' });
     return {
       metrics: [
-        { label: isAr ? 'معدل التحويل الكلي للمتجر' : 'Overall Store Conversion Rate', val: overallCvr.toFixed(2) + '%' },
-        { label: isAr ? 'أكبر نقطة نزيف للأرباح' : 'Primary Funnel Bottleneck', val: biggestBottleneck },
-        { label: isAr ? 'إجمالي الطلبات المكتملة' : 'Completed Purchases', val: pur.toLocaleString() + ' orders' }
+        { label: isAr ? 'معدل التحويل الكلي' : 'Overall Conversion Rate', val: overallCvr.toFixed(2) + '%' },
+        { label: isAr ? 'أكبر نقطة تسرب' : 'Primary Funnel Bottleneck', val: (isAr ? worst.from.ar + ' → ' + worst.to.ar : worst.from.en + ' → ' + worst.to.en) + ' (' + worst.dropPct.toFixed(1) + '%)' },
+        { label: isAr ? 'إيراد قابل للاسترداد بإصلاح ربع التسرب' : 'Revenue Recoverable by Fixing 25% of Worst Leak', val: fmt(recoverableRevenue) }
       ],
-      breakdown: [
-        { label: isAr ? 'معدل الإضافة للسلة من الزوار' : 'Visitor to Add-to-Cart %', val: atcRate.toFixed(2) + '%' },
-        { label: isAr ? 'نسبة الانسحاب بين السلة وبدء الشراء' : 'Cart to Checkout Drop-off %', val: cartToCheckoutDrop.toFixed(1) + '%' },
-        { label: isAr ? 'نسبة الانسحاب عند إدخال الشحن' : 'Checkout to Shipping Drop-off %', val: checkoutToShipDrop.toFixed(1) + '%' },
-        { label: isAr ? 'نسبة الانسحاب عند خطوة الدفع الأخيرة' : 'Payment Gate Drop-off %', val: shipToPaymentDrop.toFixed(1) + '%' }
-      ],
+      breakdown: breakdown,
       alert: {
         type: 'warning',
-        title: isAr ? ('أكبر نقطة هدر: ' + biggestBottleneck) : ('Bottleneck: ' + biggestBottleneck),
-        text: isAr ? 'إصلاح هذا التسرب وحده عبر تبسيط الحقول أو توفير شحن مجاني أو خيارات دفع سريعة سيرفع المبيعات فوراً.' : 'Fixing this specific bottleneck unlocks substantial revenue without additional ad spend.'
+        title: isAr ? 'أكبر نقطة هدر محددة بالأرقام' : 'Bottleneck Pinpointed',
+        text: isAr ? ('خسارة ' + fmt(worst.lost) + ' عميل عند هذه الخطوة؛ استرداد ربعهم فقط يضيف نحو ' + fmt(recoverableOrders) + ' طلب بقيمة ' + fmt(recoverableRevenue) + '.') : ('Losing ' + fmt(worst.lost) + ' shoppers at this step; recovering just a quarter adds about ' + fmt(recoverableOrders) + ' orders worth ' + fmt(recoverableRevenue) + '.')
       }
     };
   }

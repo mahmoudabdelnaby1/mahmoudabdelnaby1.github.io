@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-064';
   var outputsList = ["Projected Conversion Rate Change (e.g. 3.2% -> 5.8%)", "Projected Additional Leads Generated per Month", "Effective Reduction in Cost Per Lead (CPL Savings)", "Field Necessity Matrix (Essential vs Candidates for Post-Submission Follow-Up)"];
-  var defaultValues = {"number_of_form_fields": 6, "asks_for_phone_number": "yes", "asks_for_company_or_budget": "yes", "mobile_traffic_share_pct": 85};
+  var defaultValues = {"monthly_page_visitors": 10000, "current_field_count": 6, "proposed_field_count": 3, "target_cost_per_lead": 50};
 
   function getInputs() {
     var inputs = {};
@@ -36,43 +36,40 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var fields = Math.max(1, inp.number_of_form_fields || 4);
-    var phone = (inp.asks_for_phone_number === 'yes');
-    var company = (inp.asks_for_company_or_budget === 'yes');
-    var mobilePct = Math.min(100, Math.max(0, inp.mobile_traffic_share_pct || 80)) / 100;
-
-    // Base baseline CVR for 3-field form ~12%
-    var baseCvr = 16.0;
-    // Each field beyond 3 reduces CVR by 10%
-    var fieldPenalty = Math.max(0, fields - 3) * 1.5;
-    var phonePenalty = phone ? 2.5 : 0;
-    var companyPenalty = company ? 3.0 : 0;
-
-    var expectedCvr = Math.max(1.5, baseCvr - fieldPenalty - phonePenalty - companyPenalty);
-    // Extra friction on mobile
-    expectedCvr = expectedCvr * (1 - (mobilePct * 0.15));
-
+    function num(v,d){var n=parseFloat(String(v==null?'':v).replace(/,/g,'').replace(/[^0-9.\-]/g,''));return isFinite(n)?n:d;}
     var isAr = (lang === 'ar');
+    var visitors = Math.max(0, num(inp.monthly_page_visitors, 0));
+    var currentFields = Math.max(1, Math.round(num(inp.current_field_count, 6)));
+    var proposedFields = Math.max(1, Math.round(num(inp.proposed_field_count, 3)));
+    var targetCpl = Math.max(0, num(inp.target_cost_per_lead, 0));
+    function completionRate(fields) {
+      var rate = 16.0 - Math.max(0, fields - 3) * 1.5 - (fields >= 5 ? 2.5 : 0);
+      return Math.max(1.5, Math.min(40, rate * (1 - 0.85 * 0.15)));
+    }
+    var currentRate = completionRate(currentFields);
+    var proposedRate = completionRate(proposedFields);
+    var currentLeads = visitors * currentRate / 100;
+    var proposedLeads = visitors * proposedRate / 100;
+    var extraLeads = proposedLeads - currentLeads;
+    var uplift = currentRate > 0 ? ((proposedRate - currentRate) / currentRate * 100) : 0;
+    function fmt(n){ return Math.round(n).toLocaleString('en-US'); }
     return {
       metrics: [
-        { label: isAr ? 'معدل إكمال النموذج المتوقع' : 'Projected Completion Rate', val: expectedCvr.toFixed(1) + '%' },
-        { label: isAr ? 'مؤشر الاحتكاك وصعوبة التعبئة' : 'Form Friction Index', val: fields > 5 ? (isAr ? 'مرتفع ومنفر' : 'High Friction') : (isAr ? 'منخفض وسهل' : 'Low Friction') },
-        { label: isAr ? 'عدد الحقول الإجمالية' : 'Total Form Fields', val: fields + ' fields' }
+        { label: isAr ? 'معدل الإكمال بعد التبسيط' : 'Projected Completion Rate (Proposed)', val: proposedRate.toFixed(1) + '%' },
+        { label: isAr ? 'عملاء محتملون إضافيون شهرياً' : 'Extra Leads per Month', val: (extraLeads >= 0 ? '+' : '') + fmt(extraLeads) },
+        { label: isAr ? 'قيمة العملاء الإضافيين بسعر الهدف' : 'Value of Extra Leads at Target CPL', val: fmt(extraLeads * targetCpl) }
       ],
       breakdown: [
-        { label: isAr ? 'معدل التحويل المتوقع لنموذج البيانات' : 'Forecasted Form Conversion Rate', val: expectedCvr.toFixed(2) + '%' },
-        { label: isAr ? 'أثر طلب رقم الهاتف على التحويل' : 'Phone Field Friction Impact', val: phone ? '-20% to -25% Drop' : 'Zero Friction' },
-        { label: isAr ? 'نسبة زيارات الموبايل المطبقة' : 'Mobile Viewport Share Applied', val: (mobilePct*100).toFixed(0) + '%' },
-        { label: isAr ? 'التوصية الفورية لتحسين الإكمال' : 'Optimization Recommendation', val: fields > 4 ? (isAr ? 'تقليص الحقول إلى 3 فقط وتقسيم الباقي لخطوة ثانية بعد الشراء' : 'Reduce to 3 fields for 35% higher volume') : (isAr ? 'النموذج متوازن وخفيف' : 'Form length is optimal') }
+        { label: isAr ? 'النموذج الحالي' : 'Current Form', val: currentFields + ' fields → ' + currentRate.toFixed(2) + '% → ' + fmt(currentLeads) + ' leads/month' },
+        { label: isAr ? 'النموذج المقترح' : 'Proposed Form', val: proposedFields + ' fields → ' + proposedRate.toFixed(2) + '% → ' + fmt(proposedLeads) + ' leads/month' },
+        { label: isAr ? 'نسبة التحسن المتوقعة' : 'Expected Uplift', val: (uplift >= 0 ? '+' : '') + uplift.toFixed(1) + '% from ' + fmt(visitors) + ' monthly visitors' },
+        { label: isAr ? 'ميزانية العملاء عند تكلفة الهدف' : 'Lead Budget at Target CPL', val: fmt(proposedLeads * targetCpl) + ' (' + fmt(proposedLeads) + ' leads × ' + targetCpl + ')' }
       ],
-      alert: {
-        type: fields <= 4 ? 'success' : 'warning',
-        title: isAr ? (fields <= 4 ? 'نموذج خفيف وسلس للعميل' : 'تنبيه: كثرة الحقول ترفع تكلفة الـ Lead!') : 'Form Friction Verdict',
-        text: isAr ? 'في سوق الشرق الأوسط، 85% من الزوار يتصفحون عبر الموبايل؛ كل حقل إضافي يضاعف فرص الخروج من الصفحة دون إرسال.' : 'Every additional form field on mobile drops completion rate by ~10%.'
-      }
+      alert: { type: proposedFields < currentFields ? 'success' : 'warning',
+        title: isAr ? (proposedFields < currentFields ? 'تبسيط النموذج يرفع عدد العملاء دون زيادة الزيارات' : 'النموذج المقترح ليس أبسط من الحالي') : (proposedFields < currentFields ? 'Simplifying the form lifts lead volume at the same traffic' : 'Proposed form is not simpler than the current one'),
+        text: isAr ? 'أغلب زوار المنطقة على الموبايل؛ كل حقل إضافي يرفع فرص الخروج دون إرسال. انقل الحقول الثانوية لخطوة تأهيل لاحقة.' : 'Most MENA traffic is mobile; every extra field raises abandonment. Move secondary questions to a post-submit qualification step.' }
     };
   }
-
 
   function updateUI() {
     var inputs = getInputs();

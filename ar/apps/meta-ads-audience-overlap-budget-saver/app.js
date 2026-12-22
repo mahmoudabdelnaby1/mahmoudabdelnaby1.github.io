@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-005';
   var outputsList = ["Estimated Shared Audience Headcount", "Auction Overlap Severity Score (Low/Medium/High)", "Projected Monthly Wasted Spend on Self-Competition", "Actionable Consolidation Recommendation"];
-  var defaultValues = {"audience_a_size": 1200000, "audience_b_size": 850000, "estimated_overlap_pct": 28, "total_daily_spend": 300};
+  var defaultValues = {"audience_a_size":1200000,"audience_b_size":850000,"estimated_overlap_pct":28,"total_daily_spend":300};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/,/g, '').replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -35,41 +35,25 @@
 
   // Specific Application Calculation Engine
 
+
   function calculateApp(inp, lang) {
-    var a = Math.max(0, inp.audience_a_size || 0);
-    var b = Math.max(0, inp.audience_b_size || 0);
-    var overlap = Math.min(100, Math.max(0, inp.estimated_overlap_pct || 0));
-    var spend = Math.max(0, inp.total_daily_spend || 0);
-
-    var sharedCount = Math.round(Math.min(a, b) * (overlap / 100));
-    var wastedDaily = spend * (overlap / 100) * 0.35;
-    var wastedMonthly = wastedDaily * 30;
-
-    var isAr = (lang === 'ar');
-    var severity = overlap > 25 ? (isAr ? 'مرتفع جداً (High)' : 'High') : (overlap >= 15 ? (isAr ? 'متوسط (Moderate)' : 'Moderate') : (isAr ? 'منخفض (Low)' : 'Low'));
-    var alertType = overlap > 25 ? 'danger' : (overlap >= 15 ? 'warning' : 'success');
-
-    return {
-      metrics: [
-        { label: isAr ? 'الهدر الشهري المتوقع' : 'Projected Monthly Wasted Spend', val: '$' + wastedMonthly.toFixed(2) },
-        { label: isAr ? 'درجة التنافس الداخلي' : 'Auction Overlap Severity', val: severity },
-        { label: isAr ? 'الجمهور المتطابق المشترك' : 'Shared Audience Headcount', val: sharedCount.toLocaleString() }
-      ],
-      breakdown: [
-        { label: isAr ? 'حجم الجمهور المشترك بين المجموعتين' : 'Estimated Shared Audience Headcount', val: sharedCount.toLocaleString() + ' ' + (isAr?'مستخدم':'users') },
-        { label: isAr ? 'درجة خطورة التداخل' : 'Auction Overlap Severity Score', val: severity },
-        { label: isAr ? 'الميزانية المهدرة يومياً على التنافس' : 'Daily Wasted Spend on Self-Competition', val: '$' + wastedDaily.toFixed(2) },
-        { label: isAr ? 'الهدر الشهري المتوقع' : 'Projected Monthly Wasted Spend', val: '$' + wastedMonthly.toFixed(2) },
-        { label: isAr ? 'التوصية الفورية' : 'Actionable Consolidation Recommendation', val: (overlap > 25 ? (isAr ? 'دمج المجموعتين الإعلانيتين فوراً في حملة Advantage+ واحدة' : 'Consolidate into single Advantage+ ad set') : (isAr ? 'الإبقاء مع مراقبة التكرار Frequency' : 'Keep separated and monitor frequency')) }
-      ],
-      alert: {
-        type: alertType,
-        title: isAr ? ('مستوى التداخل: ' + severity) : ('Overlap Severity: ' + severity),
-        text: isAr ? (overlap > 25 ? 'تداخل خطير يرفع الـ CPM ويؤدي لمزايدة حسابك ضد نفسه! ادمج المجموعات فوراً.' : 'التداخل ضمن الحدود المقبولة ولا يؤثر بشكل كبير على المزاد.') : (overlap > 25 ? 'Dangerous self-bidding inflating CPM! Consolidate ad sets immediately.' : 'Overlap is within acceptable operating tolerance.')
-      }
-    };
+    var num=function(v,d){var n=parseFloat(String(v==null?'':v).replace(/,/g,'').replace(/[^0-9.\-]/g,''));return isFinite(n)?n:d;}; var isAr=(lang==='ar');
+    var aSize=Math.max(0,num(inp.audience_a_size,0)), bSize=Math.max(0,num(inp.audience_b_size,0));
+    var overlap=Math.min(100,Math.max(0,num(inp.estimated_overlap_pct,0))), spend=Math.max(0,num(inp.total_daily_spend,0));
+    var shared=Math.round(Math.min(aSize,bSize)*overlap/100), union=Math.max(0,aSize+bSize-shared);
+    var pctA=aSize?shared/aSize*100:0, pctB=bSize?shared/bSize*100:0;
+    var wastedDaily=spend*overlap/100*0.35, wastedMonthly=wastedDaily*30;
+    var severity=overlap>25?(isAr?'مرتفع جداً (High)':'High'):(overlap>=15?(isAr?'متوسط (Moderate)':'Moderate'):(isAr?'منخفض (Low)':'Low'));
+    return {metrics:[{label:isAr?'الهدر الشهري المتوقع':'Projected Monthly Wasted Spend',val:'$'+wastedMonthly.toFixed(2)},
+      {label:isAr?'درجة التنافس الداخلي':'Auction Overlap Severity',val:severity},
+      {label:isAr?'الجمهور المشترك':'Shared Audience Headcount',val:shared.toLocaleString()}],
+    breakdown:[{label:isAr?'الجمهور المشترك ونسبته من كل مجموعة':'Shared Audience & Share of Each Set',val:shared.toLocaleString()+' '+(isAr?'مستخدم':'users')+' ('+pctA.toFixed(1)+'% A · '+pctB.toFixed(1)+'% B)'},
+      {label:isAr?'إجمالي الجمهور الفريد بعد الدمج':'Unique Combined Audience (Union)',val:union.toLocaleString()+' '+(isAr?'مستخدم':'users')+' (A '+aSize.toLocaleString()+' + B '+bSize.toLocaleString()+')'},
+      {label:isAr?'الهدر اليومي والشهري على التنافس الذاتي':'Daily / Monthly Self-Competition Waste',val:'$'+wastedDaily.toFixed(2)+' / $'+wastedMonthly.toFixed(2)},
+      {label:isAr?'التوصية الفورية':'Consolidation Recommendation',val:overlap>25?(isAr?'دمج المجموعتين في مجموعة Advantage+ واحدة فوراً':'Consolidate into a single Advantage+ ad set now'):(overlap>=15?(isAr?'استبعد جمهور إحدى المجموعتين من الأخرى وراقب التكرار':'Exclude one audience from the other and monitor frequency'):(isAr?'الإبقاء منفصلتين مع مراقبة التكرار':'Keep separated and monitor frequency'))}],
+    alert:{type:overlap>25?'danger':(overlap>=15?'warning':'success'),title:(isAr?'مستوى التداخل: ':'Overlap Severity: ')+severity,
+      text:overlap>25?(isAr?'تداخل خطير يرفع CPM لأن حسابك يزايد ضد نفسه؛ ادمج المجموعتين.':'Dangerous self-bidding inflates CPM; consolidate the ad sets.'):(isAr?'التداخل ضمن حدود يمكن إدارتها مع الاستبعادات ومراقبة التكرار.':'Overlap is manageable with exclusions and frequency monitoring.')}};
   }
-
 
   function updateUI() {
     var inputs = getInputs();

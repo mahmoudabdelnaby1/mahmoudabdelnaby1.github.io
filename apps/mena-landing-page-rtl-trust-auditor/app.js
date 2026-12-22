@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-061';
   var outputsList = ["MENA Conversion Readiness Score (0 - 100)", "Critical Trust Gaps Identified", "High-Impact Fix Recommendations for Egypt/GCC Shoppers", "Downloadable Arabic CRO Best Practice Checklist"];
-  var defaultValues = {"page_url": "https://brand-store.sa", "has_cr_or_maroof_badge": "yes", "has_whatsapp_floating_button": "yes", "displays_local_payment_logos": "yes", "transparent_return_policy": "yes"};
+  var defaultValues = {"target_country":"saudi_arabia","has_local_payments":"yes","has_whatsapp_support":"yes","has_commercial_registration":"yes","cta_position_rtl":"yes"};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/,/g, '').replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -35,37 +35,30 @@
 
   // Specific Application Calculation Engine
 
+
   function calculateApp(inp, lang) {
-    var cr = (inp.has_cr_or_maroof_badge === 'yes') ? 30 : 0;
-    var wa = (inp.has_whatsapp_floating_button === 'yes') ? 25 : 0;
-    var pay = (inp.displays_local_payment_logos === 'yes') ? 25 : 0;
-    var ret = (inp.transparent_return_policy === 'yes') ? 20 : 0;
-
-    var score = cr + wa + pay + ret;
-    var isAr = (lang === 'ar');
-    var status = score >= 80 ? (isAr ? 'صفحة هبوط فائقة الثقة (تحويل عالي)' : 'High Trust & Conversion Ready') : (score >= 50 ? (isAr ? 'ثقة متوسطة تحتاج تحسين' : 'Moderate Trust') : (isAr ? 'عوامل شك ونفور مرتفعة' : 'High Friction / Suspicion'));
-    var alertType = score >= 80 ? 'success' : (score >= 50 ? 'warning' : 'danger');
-
-    return {
-      metrics: [
-        { label: isAr ? 'مؤشر الثقة الإقليمي (0-100)' : 'MENA Trust Score', val: score + ' / 100' },
-        { label: isAr ? 'جاهزية التحويل (CVR)' : 'Conversion Readiness', val: status },
-        { label: isAr ? 'نسبة الارتداد المتوقعة' : 'Estimated Bounce Impact', val: score >= 80 ? 'Low (-35%)' : 'High (+50%)' }
-      ],
-      breakdown: [
-        { label: isAr ? 'السجل التجاري والتوثيق الرسمي (30 نقطة)' : 'Official Business Registration', val: cr + ' / 30' },
-        { label: isAr ? 'دعم واتساب المباشر (25 نقطة)' : 'Live WhatsApp Float Support', val: wa + ' / 25' },
-        { label: isAr ? 'طرق الدفع المحلية ومدى وأبل باي (25 نقطة)' : 'Local Payment Trust Badges', val: pay + ' / 25' },
-        { label: isAr ? 'سياسة الاستبدال والاسترجاع الشفافة (20 نقطة)' : 'Clear Return Guarantee Policy', val: ret + ' / 20' }
-      ],
-      alert: {
-        type: alertType,
-        title: isAr ? ('تقييم مصداقية صفحة الهبوط: ' + score + '/100') : ('Landing Page Trust Score: ' + score + '/100'),
-        text: isAr ? (score >= 80 ? 'الصفحة تحتوي على جميع إشارات الأمان الأساسية التي يبحث عنها المشتري الخليجي والمصري قبل الدفع.' : 'فقدان التوثيق أو شعارات مدى والدفع عند الاستلام يرفع نسبة التردد والانسحاب من السلة بنسبة كبيرة.') : (score >= 80 ? 'Page features essential trust signals for MENA shoppers.' : 'Missing payment or registration badges hurts conversion.')
-      }
-    };
+    var isAr=(lang==='ar');
+    var market={saudi_arabia:{name:isAr?'السعودية':'Saudi Arabia',pay:isAr?'مدى / تابي / Apple Pay':'Mada / Tabby / Apple Pay',w:[30,30,20,20]},
+      egypt:{name:isAr?'مصر':'Egypt',pay:isAr?'ميزة / فوري / الدفع عند الاستلام':'Meeza / Fawry / Cash on Delivery',w:[20,30,30,20]},
+      uae:{name:isAr?'الإمارات':'UAE',pay:isAr?'تابي / تمارا / Apple Pay':'Tabby / Tamara / Apple Pay',w:[25,25,20,30]}}[inp.target_country]||{name:'Saudi Arabia',pay:'Mada / Tabby',w:[30,30,20,20]};
+    var yes=function(v){return v==='yes';};
+    var cr=yes(inp.has_commercial_registration)?market.w[0]:0, pay=yes(inp.has_local_payments)?market.w[1]:0;
+    var wa=yes(inp.has_whatsapp_support)?market.w[2]:0, cta=yes(inp.cta_position_rtl)?market.w[3]:0;
+    var score=cr+pay+wa+cta, gaps=[];
+    if(!cr)gaps.push(isAr?'التوثيق الرسمي':'official registration'); if(!pay)gaps.push(market.pay);
+    if(!wa)gaps.push('WhatsApp'); if(!cta)gaps.push(isAr?'زر شراء ثابت':'sticky CTA');
+    var status=score>=80?(isAr?'جاهزة للتحويل بثقة عالية':'High Trust & Conversion Ready'):(score>=50?(isAr?'ثقة متوسطة تحتاج تحسين':'Moderate Trust'):(isAr?'عوامل شك مرتفعة':'High Friction / Suspicion'));
+    return {metrics:[{label:isAr?'مؤشر الثقة الإقليمي (0-100)':'MENA Trust Score',val:score+' / 100'},
+      {label:isAr?'جاهزية التحويل':'Conversion Readiness',val:status},
+      {label:isAr?'السوق المستهدف':'Target Market',val:market.name}],
+    breakdown:[{label:(isAr?'السجل التجاري والتوثيق الرسمي':'Official Business Registration')+' ('+market.w[0]+')',val:cr+' / '+market.w[0]},
+      {label:(isAr?'شارات الدفع المحلية: ':'Local Payment Badges: ')+market.pay+' ('+market.w[1]+')',val:pay+' / '+market.w[1]},
+      {label:(isAr?'دعم واتساب المباشر':'Live WhatsApp Support')+' ('+market.w[2]+')',val:wa+' / '+market.w[2]},
+      {label:(isAr?'زر شراء ثابت على الجوال':'Sticky Mobile CTA Bar')+' ('+market.w[3]+')',val:cta+' / '+market.w[3]}],
+    alert:{type:score>=80?'success':(score>=50?'warning':'danger'),
+      title:(isAr?'تقييم مصداقية صفحة الهبوط في ':'Landing Page Trust Score — ')+market.name+': '+score+'/100',
+      text:gaps.length?((isAr?'أهم النواقص: ':'Top gaps to fix: ')+gaps.join(isAr?'، ':', ')+'.'):(isAr?'الصفحة تحتوي على إشارات الثقة الأساسية لهذا السوق.':'Page carries the core trust signals for this market.')}};
   }
-
 
   function updateUI() {
     var inputs = getInputs();

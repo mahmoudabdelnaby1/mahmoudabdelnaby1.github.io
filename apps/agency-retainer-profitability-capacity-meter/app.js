@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-087';
   var outputsList = ["Effective Hourly Realized Rate ($/hour)", "Client Gross Margin %", "Account Profitability Status (Highly Profitable / Healthy / Dangerously Subsidized / In Loss)", "Action Plan (Renegotiate Scope / Raise Retainer by $X / Terminate Contract)"];
-  var defaultValues = {"monthly_retainer_fee": 12000, "allocated_team_hours_monthly": 80, "blended_hourly_cost_of_talent": 65};
+  var defaultValues = {"monthly_retainer_fee": 12000, "actual_team_hours_spent": 80, "blended_hourly_cost": 65};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,9 +36,9 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var fee = Math.max(1, inp.monthly_retainer_fee || 5000);
-    var hours = Math.max(1, inp.allocated_team_hours_monthly || 40);
-    var costRate = Math.max(1, inp.blended_hourly_cost_of_talent || 40);
+    var fee = Math.max(1, isFinite(inp.monthly_retainer_fee) && inp.monthly_retainer_fee > 0 ? inp.monthly_retainer_fee : 5000);
+    var hours = Math.max(1, isFinite(inp.actual_team_hours_spent) && inp.actual_team_hours_spent > 0 ? inp.actual_team_hours_spent : 80);
+    var costRate = Math.max(0, isFinite(inp.blended_hourly_cost) && inp.blended_hourly_cost > 0 ? inp.blended_hourly_cost : 65);
 
     var internalCost = hours * costRate;
     var netProfit = fee - internalCost;

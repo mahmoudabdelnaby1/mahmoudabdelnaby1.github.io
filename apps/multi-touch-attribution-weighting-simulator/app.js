@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-072';
   var outputsList = ["Revenue Allocated per Channel across 5 Attribution Models", "Comparative Attribution Matrix Table (First-Click vs Last-Click vs Position-Based)", "Top-of-Funnel Brand Lift Underestimation Warning", "Strategic Budget Rebalancing Recommendation"];
-  var defaultValues = {"total_conversions": 1000, "channel_touchpoints": "TikTok Spark Ads, Instagram Retargeting, WhatsApp Chat, Google Search", "attribution_model": "position_based"};
+  var defaultValues = {"total_conversion_revenue":100000,"touchpoint_order":"TikTok -> Meta -> Google Search","time_decay_halflife_days":7};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/,/g, '').replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -35,45 +35,28 @@
 
   // Specific Application Calculation Engine
 
+
   function calculateApp(inp, lang) {
-    var convs = Math.max(1, inp.total_conversions || 100);
-    var model = inp.attribution_model || 'position_based';
-
-    var cFirst = 0, cMid1 = 0, cMid2 = 0, cLast = 0;
-    if (model === 'position_based') {
-      cFirst = convs * 0.40;
-      cMid1 = convs * 0.10;
-      cMid2 = convs * 0.10;
-      cLast = convs * 0.40;
-    } else if (model === 'last_touch') {
-      cFirst = 0; cMid1 = 0; cMid2 = 0; cLast = convs;
-    } else if (model === 'linear') {
-      cFirst = convs * 0.25; cMid1 = convs * 0.25; cMid2 = convs * 0.25; cLast = convs * 0.25;
-    } else { // time decay
-      cFirst = convs * 0.10; cMid1 = convs * 0.20; cMid2 = convs * 0.30; cLast = convs * 0.40;
-    }
-
-    var isAr = (lang === 'ar');
-    return {
-      metrics: [
-        { label: isAr ? 'رصيد لمسة الاكتشاف الأولى' : 'First-Touch Credit', val: Math.round(cFirst) + ' convs' },
-        { label: isAr ? 'رصيد اللمسة الختامية' : 'Last-Touch Credit', val: Math.round(cLast) + ' convs' },
-        { label: isAr ? 'نموذج الإسناد المطبق' : 'Active Attribution Model', val: model }
-      ],
-      breakdown: [
-        { label: isAr ? 'قناة الاكتشاف الأولى (Top of Funnel)' : 'First Touch (TikTok Spark)', val: Math.round(cFirst) + ' conversions (' + ((cFirst/convs)*100).toFixed(0) + '%)' },
-        { label: isAr ? 'قناة التغذية وإعادة الاستهداف' : 'Mid-Funnel Retargeting (Instagram)', val: Math.round(cMid1) + ' conversions' },
-        { label: isAr ? 'قناة التفاعل المباشر' : 'Mid-Funnel Engagement (WhatsApp)', val: Math.round(cMid2) + ' conversions' },
-        { label: isAr ? 'قناة إغلاق الشراء النهائي' : 'Last Converting Touch (Google / Direct)', val: Math.round(cLast) + ' conversions (' + ((cLast/convs)*100).toFixed(0) + '%)' }
-      ],
-      alert: {
-        type: 'info',
-        title: isAr ? 'فهم القيمة الحقيقية لكل قناة في رحلة العميل' : 'Multi-Touch Insights',
-        text: isAr ? 'الاعتماد على اللمسة الأخيرة فقط يظلم قنوات الاكتشاف الأولى (مثل تيك توك وسناب) التي لولاها لما بحث العميل عن اسم متجرك.' : 'Avoid last-touch bias; top-of-funnel channels initiate the journey.'
-      }
-    };
+    var num=function(v,d){var n=parseFloat(String(v==null?'':v).replace(/,/g,'').replace(/[^0-9.\-]/g,''));return isFinite(n)?n:d;}; var isAr=(lang==='ar');
+    var revenue=Math.max(0,num(inp.total_conversion_revenue,100000)), half=Math.max(0.5,num(inp.time_decay_halflife_days,7));
+    var points=String(inp.touchpoint_order||'').split(/->|→|,|>/).map(function(s){return s.trim();}).filter(Boolean);
+    if(!points.length)points=['TikTok','Meta','Google Search'];
+    var n=points.length, posW=[], decayW=[], i;
+    for(i=0;i<n;i++)posW.push(n===1?1:(n===2?0.5:(i===0||i===n-1?0.4:0.2/(n-2))));
+    var dSum=0; for(i=0;i<n;i++){var w=Math.pow(0.5,((n-1-i)*7)/half);decayW.push(w);dSum+=w;}
+    decayW=decayW.map(function(w){return w/Math.max(0.0001,dSum);});
+    var money=function(w){return Math.round(revenue*w).toLocaleString();};
+    var rows=points.slice(0,3).map(function(p,i){return {label:p,val:money(posW[i])+' ('+Math.round(posW[i]*100)+'%) '+(isAr?'موضعي':'position-based')+' · '+money(decayW[i])+' '+(isAr?'تناقص زمني':'time-decay')};});
+    if(n>3){var rp=posW.slice(3).reduce(function(x,y){return x+y;},0),rd=decayW.slice(3).reduce(function(x,y){return x+y;},0);
+      rows.push({label:points.slice(3).join(' + '),val:money(rp)+' ('+Math.round(rp*100)+'%) · '+money(rd)+' '+(isAr?'تناقص زمني':'time-decay')});}
+    else rows.push({label:isAr?'عمر النصف للتناقص الزمني':'Time-Decay Half-Life',val:half+(isAr?' يوم':' days')+' · '+(isAr?'آخر لمسة':'last touch')+' '+Math.round(decayW[n-1]*100)+'%'});
+    return {metrics:[{label:isAr?'رصيد اللمسة الأولى':'First-Touch Credit',val:money(posW[0])+' ('+Math.round(posW[0]*100)+'%)'},
+      {label:isAr?'رصيد اللمسة الأخيرة':'Last-Touch Credit',val:money(posW[n-1])+' ('+Math.round(posW[n-1]*100)+'%)'},
+      {label:isAr?'إجمالي الإيرادات الموزعة':'Total Revenue Attributed',val:Math.round(revenue).toLocaleString()+' · '+n+(isAr?' نقاط تماس':' touchpoints')}],
+    breakdown:rows,
+    alert:{type:'info',title:isAr?'مقارنة النموذج الموضعي والتناقص الزمني':'Position-Based vs Time-Decay',
+      text:isAr?'النموذج الموضعي يكافئ أول وآخر لمسة، والتناقص الزمني يرجح اللمسات الأقرب للشراء حسب عمر النصف؛ لا تحكم على قنوات الاكتشاف باللمسة الأخيرة فقط.':'Position-based rewards first/last touch; time-decay weights touches nearer purchase by half-life. Never judge discovery channels on last touch alone.'}};
   }
-
 
   function updateUI() {
     var inputs = getInputs();

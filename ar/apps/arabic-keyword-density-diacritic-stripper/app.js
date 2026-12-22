@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -52,7 +52,13 @@
     var cleanText = norm(text);
     var cleanKw = norm(kw);
 
-    var words = cleanText.split(/\s+/).filter(function(w) { return w.length > 0; });
+    var allWords = cleanText.split(/\s+/).filter(function(w) { return w.length > 0; });
+    var stopWords = ['في','من','الى','إلى','على','عن','ان','أن','إن','ما','لا','لم','لن','هو','هي','كان','مع','هذا','هذه','ذلك','التي','الذي','بعد','قبل','عند','لدى','بين','غير','اكثر','أكثر','حيث','لضمان','باستخدام','يحرص','تعتبر','كل','اي','أي','ذو','ذات','نحو','لدى','لدي','فيه','فيها','منه','منها','به','بها','له','لها','و','ثم','او','أو','بل','لكن','قد','لقد','سوف','حتى','اذا','إذا','لو','كي','لذا','عبر','ضمن','خلال','نحو','لدى'];
+    var stopSet = {};
+    stopWords.forEach(function(w) { stopSet[norm(w)] = true; });
+    var excludeStops = (inp.ignore_common_words !== 'no');
+    var words = excludeStops ? allWords.filter(function(w) { return !stopSet[w]; }) : allWords;
+    var stoppedCount = allWords.length - words.length;
     var totalWords = words.length;
 
     var kwOccurrences = 0;
@@ -77,7 +83,7 @@
       breakdown: [
         { label: isAr ? 'الكلمة المفتاحية المستهدفة' : 'Target Keyword Analyzed', val: kw || 'N/A' },
         { label: isAr ? 'عدد مرات ظهور الكلمة' : 'Exact Occurrences in Text', val: kwOccurrences.toString() },
-        { label: isAr ? 'إجمالي كلمات المقال' : 'Total Word Count', val: totalWords.toString() },
+        { label: isAr ? 'إجمالي كلمات المقال' : 'Total Word Count', val: totalWords.toString() + (excludeStops ? (isAr ? ' (بعد استبعاد ' + stoppedCount + ' كلمة ربط من أصل ' + allWords.length + ')' : ' (excl. ' + stoppedCount + ' stop words of ' + allWords.length + ')') : (isAr ? ' (شامل كل الكلمات)' : ' (all words counted)')) },
         { label: isAr ? 'النسبة المئوية للكثافة' : 'Exact Keyword Density %', val: density.toFixed(2) + '%' },
         { label: isAr ? 'تقييم التوافق مع خوارزميات جوجل' : 'Google Algorithm Verdict', val: status }
       ],

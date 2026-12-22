@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-050';
   var outputsList = ["Formatted Unicode Post Ready to Paste", "Live Interactive LinkedIn Mobile Feed Preview", "Screen-Reader Accessibility Warning & Safety Check", "Character & Hashtag Counter"];
-  var defaultValues = {"post_raw_text": "التسويق الرقمي ليس مجرد إعلانات ممولة.\nالتسويق هو فهم عميق لسلوك العميل وتقديم قيمة حقيقية.\nإليك 3 نصائح لبناء علامة تجارية قوية في 2026:\n1. ركز على بناء الثقة وليس البيع اللحظي فقط.\n2. اهتم بتجربة العميل بعد الشراء.\n3. اجعل رسالتك الإعلانية واضحة وخالية من التعقيد.\nما رأيك في هذه المعادلة؟", "emphasis_keywords": "التسويق الرقمي,بناء الثقة,2026"};
+  var defaultValues = {"post_text": "التسويق الرقمي ليس مجرد إعلانات ممولة. التسويق هو فهم عميق لسلوك العميل وتقديم قيمة حقيقية. إليك 3 نصائح لبناء علامة تجارية قوية في 2026: 1. ركز على بناء الثقة وليس البيع اللحظي فقط. 2. اهتم بتجربة العميل بعد الشراء. 3. اجعل رسالتك واضحة وخالية من التعقيد. ما رأيك في هذه المعادلة؟", "styling_style": "bold_headers"};
 
   function getInputs() {
     var inputs = {};
@@ -36,35 +36,52 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var raw = inp.post_raw_text || '';
-    var keywords = (inp.emphasis_keywords || '').split(',').map(function(k){ return k.trim(); }).filter(function(k){ return k.length > 0; });
-
-    // Format paragraphs with clean readable spacing
-    var lines = raw.split(/[\r\n]+/).filter(function(l){ return l.trim().length > 0; });
-    var formattedText = lines.join('\n\n');
-
-    // Bullet styling
-    formattedText = formattedText.replace(/^(\d+)\.\s*/gm, '🔹 ');
-
+    function str(v,d){var s=String(v==null?'':v).trim();return s?s:d;}
     var isAr = (lang === 'ar');
+    var raw = str(inp.post_text, '');
+    var style = inp.styling_style || 'bold_headers';
+    function mapUnicode(text, upper, lower, digit) {
+      return text.split('').map(function(ch) {
+        var c = ch.charCodeAt(0);
+        if (c >= 65 && c <= 90) return String.fromCodePoint(upper + c - 65);
+        if (c >= 97 && c <= 122) return String.fromCodePoint(lower + c - 97);
+        if (c >= 48 && c <= 57) return String.fromCodePoint(digit + c - 48);
+        return ch;
+      }).join('');
+    }
+    var lines = raw.split(/[\r\n]+/).map(function(l){return l.trim();}).filter(function(l){return l.length>0;});
+    if (lines.length <= 1 && raw) lines = raw.replace(/([.!؟?])\s+/g, '$1\n').split('\n').map(function(l){return l.trim();}).filter(function(l){return l.length>0;});
+    var styleNames = {bold_headers:{en:'Bold Headers',ar:'عناوين عريضة'},sans_serif_bold:{en:'Sans-Serif Bold',ar:'عريض بدون زوائد'},monospace:{en:'Monospace',ar:'أحادي المسافة'},bullet_list_clean:{en:'Bullet List Clean',ar:'قائمة نقطية نظيفة'}};
+    // Unicode mathematical alphabets exist for Latin letters/digits only;
+    // Arabic script has no such variants, so Arabic lines get a distinct
+    // decorative framing per style instead of being left unchanged.
+    var hasArabic = /[\u0600-\u06FF]/.test(raw);
+    var formatted;
+    if (style === 'sans_serif_bold') formatted = lines.map(function(l){return '✦ ' + mapUnicode(l, 0x1D5D4, 0x1D5EE, 0x1D7EC) + ' ✦';}).join('\n\n');
+    else if (style === 'monospace') formatted = lines.map(function(l){return '「 ' + mapUnicode(l, 0x1D670, 0x1D68A, 0x1D7F6) + ' 」';}).join('\n- - - - -\n');
+    else if (style === 'bullet_list_clean') formatted = lines.map(function(l,i){ var clean = l.replace(/^(\d+)[.)]\s*/, '').replace(/^[-•🔹]\s*/, ''); return i === 0 ? '📌 ' + clean : '• ' + clean; }).join('\n\n');
+    else formatted = lines.map(function(l,i){ var isHeader = i === 0 || /[:：]$/.test(l) || l.length <= 45; return isHeader ? '【 ' + mapUnicode(l, 0x1D400, 0x1D41A, 0x1D7CE) + ' 】' : l.replace(/^(\d+)[.)]\s*/, '🔹 '); }).join('\n\n');
+    var styleNote = hasArabic
+      ? (isAr ? 'ملحوظة: حروف Unicode العريضة متاحة للحروف اللاتينية والأرقام فقط، لذا تُنسَّق الأسطر العربية بإطارات وفواصل زخرفية تختلف حسب الأسلوب.' : 'Note: Unicode bold alphabets cover Latin letters/digits only, so Arabic lines are styled with decorative framing/dividers that differ per style.')
+      : (isAr ? 'تم تحويل الحروف اللاتينية والأرقام إلى أشكال Unicode حسب الأسلوب.' : 'Latin letters/digits were converted to Unicode variants for this style.');
+    var words = raw ? raw.split(/\s+/).filter(function(w){return w.length>0;}).length : 0;
+    var st = styleNames[style] || styleNames.bold_headers;
     return {
       metrics: [
         { label: isAr ? 'عدد الأسطر والفقرات' : 'Paragraph Count', val: lines.length + ' blocks' },
-        { label: isAr ? 'الكلمات المفتاحية البارزة' : 'Highlighted Keywords', val: keywords.length.toString() },
-        { label: isAr ? 'سهولة التصفح على الموبايل' : 'Mobile Skimmability', val: isAr ? 'ممتاز ومريح للقراءة' : 'High' }
+        { label: isAr ? 'عدد الكلمات' : 'Word Count', val: words + ' words' },
+        { label: isAr ? 'نمط التنسيق' : 'Formatting Style', val: isAr ? st.ar : st.en }
       ],
       breakdown: [
-        { label: isAr ? 'المنشور المنسق النهائي للينكد إن' : 'Formatted LinkedIn Post Output', val: formattedText },
-        { label: isAr ? 'الأسلوب المتبع' : 'Formatting Style Applied', val: 'Double-spacing, bullet normalization, high-retention layout' }
+        { label: isAr ? 'المنشور المنسق النهائي للينكد إن' : 'Formatted LinkedIn Post Output', val: formatted || (isAr ? 'اكتب نص المنشور أولاً' : 'Enter your post text first') },
+        { label: isAr ? 'الأسلوب المتبع' : 'Formatting Style Applied', val: (isAr ? st.ar : st.en) + ' — ' + lines.length + ' blocks, ' + words + ' words. ' + styleNote },
+        { label: isAr ? 'سهولة التصفح على الموبايل' : 'Mobile Skimmability', val: lines.length >= 3 ? (isAr ? 'ممتاز: فقرات قصيرة منفصلة' : 'High: short separated blocks') : (isAr ? 'متوسطة: قسّم النص لفقرات أقصر' : 'Medium: split into shorter blocks') },
+        { label: isAr ? 'طول المنشور النهائي' : 'Final Post Length', val: formatted.length + ' characters' }
       ],
-      alert: {
-        type: 'success',
-        title: isAr ? 'منشور لينكد إن جاهز للنشر المباشر' : 'LinkedIn Post Formatted',
-        text: isAr ? 'تنسيق الفقرات القصيرة والفواصل المريحة يرفع نسبة إكمال القراءة والتفاعل في لينكد إن بنسبة تفوق 50%.' : 'Short spaced paragraphs improve mobile feed readability and comments.'
-      }
+      alert: { type: raw ? 'success' : 'warning', title: isAr ? 'منشور لينكد إن جاهز للنشر المباشر' : 'LinkedIn Post Formatted',
+        text: isAr ? 'تنسيق الفقرات القصيرة والفواصل المريحة يرفع نسبة إكمال القراءة والتفاعل على لينكد إن.' : 'Short spaced paragraphs improve mobile feed readability and comments.' }
     };
   }
-
 
   function updateUI() {
     var inputs = getInputs();

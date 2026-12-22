@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/,/g, '').replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -37,37 +37,31 @@
 
   function calculateApp(inp, lang) {
     var cohort = Math.max(1, inp.initial_user_cohort || 500);
-    var invites = Math.max(0, inp.invites_sent_per_user || 3);
-    var acceptance = Math.min(100, Math.max(0, inp.invite_acceptance_rate_pct || 25)) / 100;
-
+    var invites = Math.max(0, inp.invites_sent_per_user || 0);
+    var acceptance = Math.min(100, Math.max(0, inp.invite_acceptance_rate_pct || 0)) / 100;
+    var cycleDays = Math.max(1, inp.cycle_time_days || 14);
     var kFactor = invites * acceptance;
     var isViral = (kFactor >= 1.0);
-
-    // Simulate 4 referral cycle generations
-    var gen1 = Math.round(cohort * kFactor);
-    var gen2 = Math.round(gen1 * kFactor);
-    var gen3 = Math.round(gen2 * kFactor);
+    var gen1 = Math.round(cohort * kFactor), gen2 = Math.round(gen1 * kFactor), gen3 = Math.round(gen2 * kFactor);
     var totalViralGain = gen1 + gen2 + gen3;
-
+    var cyclesIn90 = Math.max(1, Math.floor(90 / cycleDays));
+    var gainByDay90 = 0, currentGen = cohort;
+    for (var i = 0; i < cyclesIn90; i++) { currentGen = currentGen * kFactor; gainByDay90 += currentGen; }
     var isAr = (lang === 'ar');
     return {
       metrics: [
         { label: isAr ? 'معامل الانتشار الفيروسي (K-Factor)' : 'Viral Coefficient (K-Factor)', val: kFactor.toFixed(2) },
         { label: isAr ? 'حالة النمو التلقائي الفيروسي' : 'Virality Status', val: isViral ? (isAr ? 'انتشار أسي فيروسي (K >= 1)' : 'Exponential Virality (K >= 1)') : (isAr ? 'نمو مدعوم ومحدود (K < 1)' : 'Sub-Viral Growth (K < 1)') },
-        { label: isAr ? 'العملاء المجانيون المكتسبون (3 دورات)' : 'Viral Users Generated (3 Cycles)', val: totalViralGain.toLocaleString() + ' users' }
-      ],
+        { label: isAr ? 'المستخدمون بعد 90 يوماً' : 'Projected Users by Day 90', val: Math.round(cohort + gainByDay90).toLocaleString() + ' users' }],
       breakdown: [
         { label: isAr ? 'معامل النمو الفيروسي الحقيقي' : 'True K-Factor Value', val: kFactor.toFixed(2) },
-        { label: isAr ? 'مستخدمو الجيل الأول المحالين' : 'Cycle 1 Direct Referrals', val: gen1.toLocaleString() },
-        { label: isAr ? 'مستخدمو الجيل الثاني التراكمي' : 'Cycle 2 Compounded Users', val: gen2.toLocaleString() },
-        { label: isAr ? 'مستخدمو الجيل الثالث التراكمي' : 'Cycle 3 Compounded Users', val: gen3.toLocaleString() },
-        { label: isAr ? 'نسبة تخفيض تكلفة الاستحواذ الإعلانية' : 'CAC Deflation Factor', val: Math.round((totalViralGain / (cohort + totalViralGain)) * 100) + '% Organic Acquisition' }
-      ],
-      alert: {
-        type: isViral ? 'success' : 'info',
-        title: isAr ? ('معامل الانتشار K: ' + kFactor.toFixed(2)) : ('Viral Factor: ' + kFactor.toFixed(2)),
-        text: isAr ? (isViral ? 'المنتج يحقق نمواً ذاتياً فيروسياً! كل مستخدم جديد يجلب أكثر من مستخدم بديل تلقائياً بدون إعلانات.' : 'حتى لو كان K أقل من 1 (مثلاً 0.6)، فإن حلقة الإحالة تضيف 60% مستخدمين إضافيين مجاناً وتخفض تكلفة الـ CAC بشكل كبير.') : 'Viral loops compound customer acquisition efficiency.'
-      }
+        { label: isAr ? 'مستخدمو الجيل الأول المحالين' : 'Cycle 1 Direct Referrals', val: gen1.toLocaleString() + ' (' + cycleDays + (isAr ? ' أيام)' : ' days)') },
+        { label: isAr ? 'مستخدمو الجيل الثاني' : 'Cycle 2 Compounded Users', val: gen2.toLocaleString() + ' (' + (cycleDays * 2) + (isAr ? ' يوماً)' : ' days)') },
+        { label: isAr ? 'مستخدمو الجيل الثالث' : 'Cycle 3 Compounded Users', val: gen3.toLocaleString() + ' (' + (cycleDays * 3) + (isAr ? ' يوماً)' : ' days)') },
+        { label: isAr ? 'دورات الانتشار خلال 90 يوماً' : 'Viral Cycles in 90 Days', val: cyclesIn90 + (isAr ? ' دورة — مكسب ' : ' cycles — gain ') + Math.round(gainByDay90).toLocaleString() },
+        { label: isAr ? 'نسبة الاستحواذ العضوي من الإحالات' : 'Organic Acquisition Share', val: Math.round((totalViralGain / Math.max(1, cohort + totalViralGain)) * 100) + '% Organic Acquisition' }],
+      alert: { type: isViral ? 'success' : 'info', title: isAr ? ('معامل الانتشار K: ' + kFactor.toFixed(2)) : ('Viral Factor: ' + kFactor.toFixed(2)),
+        text: isAr ? ('كل دورة انتشار تستغرق ' + cycleDays + ' أيام؛ تقصير الدورة يسرّع التراكم حتى لو ثبت معامل K.') : ('Each viral cycle takes ' + cycleDays + ' days; shortening cycle time compounds growth faster at the same K-factor.') }
     };
   }
 

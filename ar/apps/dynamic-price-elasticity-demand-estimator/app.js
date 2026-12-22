@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-095';
   var outputsList = ["Price Elasticity of Demand Coefficient (PED)", "Demand Classification (Inelastic |PED| < 1, Unit Elastic = 1, Elastic |PED| > 1)", "Total Revenue Impact (Initial Total Revenue vs New Total Revenue)", "Optimal Pricing Action Recommendation"];
-  var defaultValues = {"current_price": 200, "current_monthly_sales_units": 800, "proposed_price": 240, "price_elasticity_coefficient": -1.2};
+  var defaultValues = {"initial_price": 200, "new_price": 240, "initial_sales_volume": 800, "new_sales_volume": 608};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : 0; })(el.value);
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,36 +36,34 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var p0 = Math.max(1, inp.current_price || 100);
-    var q0 = Math.max(1, inp.current_monthly_sales_units || 100);
-    var p1 = Math.max(1, inp.proposed_price || 120);
-    var e = inp.price_elasticity_coefficient || -1.2;
-
+    var p0 = Math.max(1, inp.initial_price || 200);
+    var p1 = Math.max(1, inp.new_price || 240);
+    var q0 = Math.max(1, inp.initial_sales_volume || 800);
+    var q1 = Math.max(0, inp.new_sales_volume || 0);
     var priceChangePct = (p1 - p0) / p0;
-    var quantityChangePct = priceChangePct * e;
-    var q1 = Math.max(0, Math.round(q0 * (1 + quantityChangePct)));
-
+    var quantityChangePct = (q1 - q0) / q0;
+    var ped = priceChangePct !== 0 ? quantityChangePct / priceChangePct : 0;
     var rev0 = p0 * q0;
     var rev1 = p1 * q1;
     var revDiff = rev1 - rev0;
-
     var isAr = (lang === 'ar');
+    var classification = Math.abs(ped) > 1 ? (isAr ? 'طلب مرن (Elastic)' : 'Elastic Demand') : (Math.abs(ped) === 1 ? (isAr ? 'مرونة وحدوية' : 'Unit Elastic') : (isAr ? 'طلب غير مرن (Inelastic)' : 'Inelastic Demand'));
     return {
       metrics: [
-        { label: isAr ? 'الإيراد الشهري المتوقع بعد تعديل السعر' : 'Projected Monthly Revenue', val: '$' + Math.round(rev1).toLocaleString() },
-        { label: isAr ? 'فارق المبيعات الناتج عن التسعير' : 'Revenue Variance', val: (revDiff >= 0 ? '+' : '') + '$' + Math.round(revDiff).toLocaleString() },
-        { label: isAr ? 'الكمية المتوقع بيعها' : 'Projected Sales Units', val: q1.toLocaleString() + ' units' }
+        { label: isAr ? 'معامل مرونة الطلب السعرية (PED)' : 'Price Elasticity of Demand (PED)', val: ped.toFixed(2) },
+        { label: isAr ? 'تصنيف الطلب' : 'Demand Classification', val: classification },
+        { label: isAr ? 'فارق الإيرادات الشهرية' : 'Monthly Revenue Variance', val: (revDiff >= 0 ? '+' : '') + '$' + Math.round(revDiff).toLocaleString() }
       ],
       breakdown: [
-        { label: isAr ? 'نسبة التغير في السعر' : 'Price Change %', val: (priceChangePct*100).toFixed(1) + '%' },
-        { label: isAr ? 'نسبة التغير في حجم الطلب (المرونة)' : 'Demand Quantity Change %', val: (quantityChangePct*100).toFixed(1) + '%' },
-        { label: isAr ? 'الإيراد الأساسي الحالي' : 'Baseline Revenue', val: '$' + Math.round(rev0).toLocaleString() },
-        { label: isAr ? 'توصية التسعير المثلى' : 'Pricing Elasticity Recommendation', val: revDiff > 0 ? (isAr ? 'رفع السعر مفيد ويزيد الإيرادات الإجمالية' : 'Price increase is accretive to revenue') : (isAr ? 'الطلب حساس جداً، رفع السعر سيقلل الإيرادات' : 'Elastic demand; price hike decreases gross revenue') }
+        { label: isAr ? 'نسبة التغير في السعر' : 'Price Change %', val: (priceChangePct*100).toFixed(1) + '% ($' + p0.toLocaleString() + ' → $' + p1.toLocaleString() + ')' },
+        { label: isAr ? 'نسبة التغير في حجم الطلب' : 'Demand Quantity Change %', val: (quantityChangePct*100).toFixed(1) + '% (' + q0.toLocaleString() + ' → ' + q1.toLocaleString() + ' units)' },
+        { label: isAr ? 'الإيراد قبل / بعد تعديل السعر' : 'Revenue Before / After', val: '$' + Math.round(rev0).toLocaleString() + ' → $' + Math.round(rev1).toLocaleString() },
+        { label: isAr ? 'توصية التسعير' : 'Pricing Recommendation', val: revDiff > 0 ? (isAr ? 'السعر الجديد يرفع إجمالي الإيرادات' : 'New price is accretive to revenue') : (isAr ? 'السعر الجديد يقلل إجمالي الإيرادات' : 'New price reduces gross revenue') }
       ],
       alert: {
         type: revDiff > 0 ? 'success' : 'warning',
-        title: isAr ? (revDiff > 0 ? 'قرار تسعير صائب يرفع إجمالي الدخل' : 'تحذير: مرونة طلب مرتفعة تؤدي لتراجع الدخل') : 'Price Elasticity Verdict',
-        text: isAr ? 'معادلة مرونة الطلب تحدد بدقة النقطة السعرية المثلى التي تعظم الأرباح دون الإضرار بحجم المبيعات.' : 'Measures consumer price sensitivity before rolling out price hikes.'
+        title: isAr ? (revDiff > 0 ? 'قرار تسعير صائب يرفع إجمالي الدخل' : 'تحذير: السعر الجديد يقلل الإيرادات') : 'Price Elasticity Verdict',
+        text: isAr ? 'مرونة الطلب محسوبة من تغير السعر وحجم المبيعات الفعليين اللذين أدخلتهما.' : 'PED is computed from your actual before/after price and sales volume.'
       }
     };
   }

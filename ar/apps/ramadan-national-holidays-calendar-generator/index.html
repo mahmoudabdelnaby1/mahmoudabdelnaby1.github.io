@@ -49,7 +49,10 @@
               <span data-en="Countries (Egypt, Saudi Arabia, UAE, or All)" data-ar="الدول المستهدفة">الدول المستهدفة</span><span class="required">*</span>
             </label>
             <select id="target_countries" class="form-control">
-
+              <option value="egypt" data-en="Egypt" data-ar="مصر" selected>مصر</option>
+              <option value="ksa" data-en="Saudi Arabia" data-ar="السعودية">السعودية</option>
+              <option value="uae" data-en="UAE" data-ar="الإمارات">الإمارات</option>
+              <option value="all" data-en="All (Egypt, Saudi Arabia & UAE)" data-ar="الكل (مصر والسعودية والإمارات)">الكل (مصر والسعودية والإمارات)</option>
             </select>
           </div>
           <div class="form-group">
@@ -57,14 +60,15 @@
               <span data-en="Calendar Year (2026 / 2027)" data-ar="سنة التخطيط">سنة التخطيط</span><span class="required">*</span>
             </label>
             <select id="planning_year" class="form-control">
-
+              <option value="2026" data-en="2026" data-ar="2026" selected>2026</option>
+              <option value="2027" data-en="2027" data-ar="2027">2027</option>
             </select>
           </div>
           <div class="form-group">
             <label class="form-label" for="campaign_lead_time_weeks">
               <span data-en="Production Lead Time Weeks (Default: 4)" data-ar="فترة التجهيز المسبقة بالأسابيع">فترة التجهيز المسبقة بالأسابيع</span>
             </label>
-            <input type="number" id="campaign_lead_time_weeks" class="form-control" value="" step="1">
+            <input type="number" id="campaign_lead_time_weeks" class="form-control" value="4" step="1">
           </div>
           <div style="display:flex;gap:0.75rem;margin-top:1.5rem;flex-wrap:wrap;">
             <button id="btn-calculate" type="button" class="btn btn-primary" style="flex:1;" data-en="Calculate Now" data-ar="حساب النتائج">حساب النتائج</button>

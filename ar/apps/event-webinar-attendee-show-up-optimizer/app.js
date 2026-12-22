@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-086';
   var outputsList = ["Projected Live Attendee Headcount", "Projected Live Show-Up Rate % (e.g. 46.5%)", "Incremental Attendees Gained by Multi-Channel Reminders", "Optimal Multi-Touch Reminder Timing (24h before, 2h before, 10m before live)"];
-  var defaultValues = {"registered_attendees_count": 600, "traffic_source": "paid_ads", "has_whatsapp_reminder_sequence": "yes"};
+  var defaultValues = {"total_registered_leads": 600, "event_type": "free_public_webinar", "reminder_channels": "email_whatsapp"};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : 0; })(el.value);
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,34 +36,32 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var reg = Math.max(1, inp.registered_attendees_count || 100);
-    var src = inp.traffic_source || 'paid_ads';
-    var wa = (inp.has_whatsapp_reminder_sequence === 'yes');
-
-    var baseRate = (src === 'organic_email') ? 0.42 : 0.24;
-    if (wa) {
-      baseRate += 0.22; // Massive lift with WhatsApp in MENA
-    }
-    var showUpRate = Math.min(0.85, baseRate);
+    var reg = Math.max(1, inp.total_registered_leads || 600);
+    var eventRates = { free_public_webinar: 0.24, paid_virtual_workshop: 0.55, in_person_conference: 0.70 };
+    var reminderLift = { email_only: 0, email_whatsapp: 0.18, email_whatsapp_sms: 0.24 };
+    var eventType = inp.event_type || 'free_public_webinar';
+    var reminders = inp.reminder_channels || 'email_whatsapp';
+    var baseRate = eventRates[eventType] !== undefined ? eventRates[eventType] : 0.24;
+    var lift = reminderLift[reminders] !== undefined ? reminderLift[reminders] : 0;
+    var showUpRate = Math.min(0.92, baseRate + lift);
     var attendees = Math.round(reg * showUpRate);
-
     var isAr = (lang === 'ar');
     return {
       metrics: [
         { label: isAr ? 'نسبة الحضور المباشر المتوقعة' : 'Predicted Show-Up Rate', val: (showUpRate * 100).toFixed(1) + '%' },
         { label: isAr ? 'عدد الحاضرين الفعلي المتوقع' : 'Live Attendees Count', val: attendees.toLocaleString() + ' attendees' },
-        { label: isAr ? 'أثر تذكيرات واتساب' : 'WhatsApp Reminder Impact', val: wa ? '+22% Show-Up Lift' : 'No WA (+0%)' }
+        { label: isAr ? 'أثر قنوات التذكير' : 'Reminder Channel Lift', val: '+' + Math.round(lift * 100) + '% ' + (isAr ? 'نقطة حضور' : 'show-up points') }
       ],
       breakdown: [
-        { label: isAr ? 'إجمالي المسجلين في الويبنار' : 'Total Registered Attendees', val: reg.toLocaleString() },
-        { label: isAr ? 'نسبة الحضور المباشر المقدرة' : 'Expected Live Show-Up %', val: (showUpRate*100).toFixed(1) + '%' },
-        { label: isAr ? 'العدد المتوقع في الغرفة الافتراضية' : 'Live Audience in Session', val: attendees.toLocaleString() },
-        { label: isAr ? 'تأثير قنوات التذكير' : 'Channel Lift Factor', val: wa ? (isAr ? 'تذكير واتساب يضاعف الحضور' : 'WhatsApp doubled attendance') : (isAr ? 'الإيميل فقط يسبب تسرب 70%' : 'Email-only loses 70% of signups') }
+        { label: isAr ? 'إجمالي المسجلين' : 'Total Registered Attendees', val: Math.round(reg).toLocaleString() },
+        { label: isAr ? 'نوع الفعالية / النسبة الأساسية' : 'Event Type / Base Rate', val: eventType + ' · ' + Math.round(baseRate * 100) + '%' },
+        { label: isAr ? 'قنوات التذكير / الرفع' : 'Reminder Stack / Lift', val: reminders + ' · +' + Math.round(lift * 100) + '%' },
+        { label: isAr ? 'العدد المتوقع في الجلسة' : 'Live Audience in Session', val: attendees.toLocaleString() + ' / ' + Math.round(reg).toLocaleString() }
       ],
       alert: {
-        type: wa ? 'success' : 'warning',
-        title: isAr ? (wa ? 'معدل حضور قياسي بفضل واتساب' : 'تحذير: الإيميل وحده سيفقدك 75% من المسجلين!') : 'Webinar Show-Up Forecast',
-        text: isAr ? 'في منطقة الشرق الأوسط، رسائل تذكير واتساب قبل الويبنار بساعة وبـ 10 دقائق ترفع الحضور من 24% إلى أكثر من 45%.' : 'WhatsApp SMS/Chat reminders increase MENA webinar show-up rates by +20%.'
+        type: lift > 0 ? 'success' : 'warning',
+        title: isAr ? (lift > 0 ? 'معدل حضور أقوى بفضل التذكيرات' : 'تحذير: الإيميل وحده يفقدك أغلب المسجلين!') : (lift > 0 ? 'Stronger Show-Up With Reminders' : 'Email-Only Loses Most Registrants'),
+        text: isAr ? 'تذكيرات واتساب قبل الفعالية بساعة وبـ 10 دقائق ترفع الحضور بشكل ملحوظ في المنطقة.' : 'WhatsApp reminders before the event materially lift MENA show-up rates.'
       }
     };
   }

@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-046';
   var outputsList = ["Exact Estimated Spoken Duration (Minutes : Seconds)", "Total Word and Syllable Count", "Duration Over-Budget Alert", "Interactive Browser-Based Teleprompter View with Adjustable Speed", "Script Trimming Suggestion (Cut X words to hit target seconds)"];
-  var defaultValues = {"video_script_text": "إذا كنت تعاني من ارتفاع تكلفة إعلانات متجرك الإلكتروني، فهذا الفيديو لك! المشكلة ليست في الميزانية، المشكلة في خطاف الفيديو وصفحة الهبوط. في 3 خطوات بسيطة:\\nأولاً: ابدأ الفيديو بسؤال صادم أو نتيجة حقيقية بالأرقام.\\nثانياً: وضح حل المشكلة في أول 10 ثوانٍ.\\nثالثاً: ضع دعوة واضحة لشراء العرض مع كود خصم حصري.\\nجرب هذه الطريقة وشاركنا النتائج!", "speaking_pace_wpm": 130, "target_duration_seconds": 30};
+  var defaultValues = {"script_text": "إذا كنت تعاني من ارتفاع تكلفة إعلانات متجرك الإلكتروني فهذا الفيديو لك. المشكلة ليست في الميزانية، المشكلة في خطاف الفيديو وصفحة الهبوط. في ثلاث خطوات بسيطة: ابدأ بسؤال صادم، وضح الحل في أول عشر ثوان، وضع دعوة واضحة للشراء مع كود خصم حصري.", "pacing_style": "standard_130", "target_max_seconds": 30};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,9 +36,10 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var script = inp.video_script_text || '';
-    var wpm = Math.max(50, inp.speaking_pace_wpm || 130);
-    var targetSec = Math.max(5, inp.target_duration_seconds || 30);
+    var script = inp.script_text || '';
+    var paceMap = { energetic_150: 150, standard_130: 130, deliberate_110: 110 };
+    var wpm = paceMap[inp.pacing_style] || 130;
+    var targetSec = Math.max(5, isFinite(inp.target_max_seconds) && inp.target_max_seconds > 0 ? inp.target_max_seconds : 30);
 
     var words = script.trim().split(/\s+/).filter(function(w){ return w.length > 0; });
     var wordCount = words.length;

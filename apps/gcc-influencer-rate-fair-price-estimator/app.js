@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -35,28 +35,43 @@
 
   // Specific Application Calculation Engine
 
+
+  function num(v, def) {
+    if (v === null || v === undefined || v === '') return def;
+    var n = parseFloat(String(v).replace(/[^0-9.\-]/g, ''));
+    return isNaN(n) ? def : n;
+  }
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
   function calculateApp(inp, lang) {
-    var views = Math.max(100, inp.average_story_views || 10000);
-    var plat = inp.platform || 'snapchat';
-
-    // Regional CPM rates per 1,000 genuine views (SAR)
+    var views = Math.max(100, num(inp.average_story_views, 35000));
     var cpmRates = { 'snapchat': 110, 'instagram': 135, 'tiktok': 75 };
-    var baseCpm = cpmRates[plat] || 100;
-
-    var fairRate = (views / 1000) * baseCpm;
-    var lowRange = fairRate * 0.80;
-    var highRange = fairRate * 1.25;
-
+    var nicheMult = { 'beauty_fashion': 1.15, 'tech_gaming': 1.05, 'fnb_lifestyle': 0.90 };
+    var scopeMult = { 'story_set': 1.0, 'dedicated_reel': 1.6, 'store_visit': 2.2 };
+    var scopeNames = {
+      story_set: { en: '3x Snapchat Snaps', ar: '3 سنابات' },
+      dedicated_reel: { en: '1x Dedicated Reel/Video', ar: 'ريل/فيديو مخصص' },
+      store_visit: { en: 'Store Visit Coverage', ar: 'تغطية زيارة متجر' }
+    };
+    var baseCpm = cpmRates[inp.platform] || 100;
+    var nMult = nicheMult[inp.influencer_niche] || 1;
+    var sMult = scopeMult[inp.deliverables] || 1;
+    var effectiveCpm = baseCpm * nMult;
+    var fairRate = (views / 1000) * effectiveCpm * sMult;
+    var lowRange = fairRate * 0.80, highRange = fairRate * 1.25;
+    var scope = scopeNames[inp.deliverables] || scopeNames.story_set;
     var isAr = (lang === 'ar');
     return {
       metrics: [
         { label: isAr ? 'السعر العادل التقديري للإعلان' : 'Fair Estimated Rate', val: Math.round(fairRate).toLocaleString() + ' SAR' },
         { label: isAr ? 'النطاق التفاوضي المقبول' : 'Negotiation Range', val: Math.round(lowRange).toLocaleString() + ' - ' + Math.round(highRange).toLocaleString() + ' SAR' },
-        { label: isAr ? 'معدل الـ CPM المعياري' : 'Benchmark Cost per 1k Views', val: baseCpm + ' SAR/CPM' }
+        { label: isAr ? 'معدل الـ CPM الفعلي بعد تعديل المجال' : 'Effective CPM After Niche Adjustment', val: Math.round(effectiveCpm) + ' SAR/CPM' }
       ],
       breakdown: [
-        { label: isAr ? 'متوسط المشاهدات المعتمد للحساب' : 'Average Verified Viewership', val: views.toLocaleString() + ' ' + (isAr?'مشاهدة':'views') },
-        { label: isAr ? 'تكلفة الألف مشاهدة الفعلية (CPM)' : 'Effective Fair CPM', val: baseCpm + ' SAR' },
+        { label: isAr ? 'متوسط المشاهدات المعتمد للحساب' : 'Average Verified Viewership', val: Math.round(views).toLocaleString() + ' ' + (isAr ? 'مشاهدة' : 'views') },
+        { label: isAr ? 'نوع التغطية ومعامل نطاقها' : 'Deliverable Scope & Multiplier', val: (isAr ? scope.ar : scope.en) + ' ×' + sMult.toFixed(1) },
+        { label: isAr ? 'معامل تعديل المجال' : 'Niche Adjustment Multiplier', val: '×' + nMult.toFixed(2) },
         { label: isAr ? 'الحد الأدنى المقبول للتفاوض' : 'Minimum Negotiation Floor', val: Math.round(lowRange).toLocaleString() + ' SAR' },
         { label: isAr ? 'الحد الأقصى العادل للإعلان' : 'Maximum Fair Ceiling', val: Math.round(highRange).toLocaleString() + ' SAR' }
       ],

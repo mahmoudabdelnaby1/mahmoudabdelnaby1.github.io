@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-084';
   var outputsList = ["Recommended Proposal Selling Price", "Total Estimated Internal Delivery Cost", "Net Profit Contribution Dollar/SAR Amount", "Effective Hourly Billing Rate", "Three-Option Proposal Tier Matrix (Anchor / Recommended / Minimum)"];
-  var defaultValues = {"scope_hours_required": 120, "senior_consultant_hourly_rate": 85, "expected_software_licensing_costs": 1500, "target_profit_margin_pct": 45};
+  var defaultValues = {"estimated_delivery_hours": 120, "average_team_hourly_cost": 85, "scope_creep_buffer_pct": 20, "target_profit_margin_pct": 45};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -35,34 +35,45 @@
 
   // Specific Application Calculation Engine
 
+
+  function num(v, def) {
+    if (v === null || v === undefined || v === '') return def;
+    var n = parseFloat(String(v).replace(/[^0-9.\-]/g, ''));
+    return isNaN(n) ? def : n;
+  }
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
   function calculateApp(inp, lang) {
-    var hours = Math.max(1, inp.scope_hours_required || 50);
-    var rate = Math.max(1, inp.senior_consultant_hourly_rate || 50);
-    var tools = Math.max(0, inp.expected_software_licensing_costs || 0);
-    var margin = Math.min(90, Math.max(5, inp.target_profit_margin_pct || 40)) / 100;
-
+    var hours = Math.max(1, num(inp.estimated_delivery_hours, 120));
+    var rate = Math.max(0, num(inp.average_team_hourly_cost, 85));
+    var bufferPct = Math.min(200, Math.max(0, num(inp.scope_creep_buffer_pct, 20)));
+    var margin = Math.min(90, Math.max(0, num(inp.target_profit_margin_pct, 45))) / 100;
     var directLaborCost = hours * rate;
-    var totalCost = directLaborCost + tools;
-    var proposalQuote = totalCost / (1 - margin);
+    var bufferCost = directLaborCost * bufferPct / 100;
+    var totalCost = directLaborCost + bufferCost;
+    var proposalQuote = margin < 1 ? totalCost / (1 - margin) : totalCost;
     var netProfit = proposalQuote - totalCost;
-
     var isAr = (lang === 'ar');
     return {
       metrics: [
         { label: isAr ? 'قيمة العرض المالي المقترح' : 'Recommended Proposal Price', val: '$' + Math.round(proposalQuote).toLocaleString() },
         { label: isAr ? 'صافي الربح المتوقع من المشروع' : 'Net Project Profit', val: '$' + Math.round(netProfit).toLocaleString() },
-        { label: isAr ? 'الهامش الصافي المحقق' : 'Net Margin %', val: (margin*100).toFixed(0) + '%' }
+        { label: isAr ? 'الهامش الصافي المحقق' : 'Net Margin %', val: (margin * 100).toFixed(0) + '%' }
       ],
       breakdown: [
-        { label: isAr ? 'تكلفة ساعات عمل الفريق المباشرة' : 'Direct Labor Cost', val: '$' + directLaborCost.toLocaleString() },
-        { label: isAr ? 'تكاليف البرمجيات والأدوات المخصصة' : 'Software & Tool Expenses', val: '$' + tools.toLocaleString() },
-        { label: isAr ? 'إجمالي تكلفة تسليم المشروع' : 'Total Cost of Delivery', val: '$' + totalCost.toLocaleString() },
+        { label: isAr ? 'تكلفة ساعات عمل الفريق المباشرة' : 'Direct Labor Cost', val: '$' + Math.round(directLaborCost).toLocaleString() },
+        { label: isAr ? 'تكلفة طوارئ التعديلات (' + bufferPct.toFixed(0) + '%)' : 'Scope Creep Buffer Cost (' + bufferPct.toFixed(0) + '%)', val: '$' + Math.round(bufferCost).toLocaleString() },
+        { label: isAr ? 'إجمالي تكلفة تسليم المشروع' : 'Total Cost of Delivery', val: '$' + Math.round(totalCost).toLocaleString() },
+        { label: isAr ? 'السعر الفعلي لساعة العمل في العرض' : 'Effective Hourly Billing Rate', val: '$' + (proposalQuote / hours).toFixed(2) + '/h' },
         { label: isAr ? 'السعر العادل المقترح للعميل' : 'Final High-Ticket Proposal Quote', val: '$' + Math.round(proposalQuote).toLocaleString() }
       ],
       alert: {
         type: 'success',
         title: isAr ? 'تسعير متوازن يحمي هامش الربح' : 'Protected Margin High-Ticket Quote',
-        text: isAr ? 'التسعير القائم على التكلفة المضاف إليها هامش ربح محمي (Cost-plus with 45% margin) يمنع خسائر تضخم نطاق العمل (Scope Creep).' : 'Protects against scope creep while guaranteeing healthy consulting margins.'
+        text: isAr
+          ? 'التسعير القائم على التكلفة مضافاً إليها طوارئ التعديلات وهامش ربح محمي (' + (margin * 100).toFixed(0) + '%) يمنع خسائر تضخم نطاق العمل (Scope Creep).'
+          : 'Cost-plus pricing with a ' + bufferPct.toFixed(0) + '% scope buffer and protected ' + (margin * 100).toFixed(0) + '% margin prevents scope-creep losses.'
       }
     };
   }

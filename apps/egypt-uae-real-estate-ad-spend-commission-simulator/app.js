@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-082';
   var outputsList = ["Gross Commission Earned per Closed Deal", "Total Ad Cost Invested to Close 1 Unit", "Net Broker Profit per Sale After Ad Spend", "Real Estate Advertising ROAS (Commission / Ad Spend)", "Maximum Permissible Cost Per Lead (CPL) to Maintain 70% Margin"];
-  var defaultValues = {"property_selling_price": 1500000, "broker_commission_pct": 2.0, "ad_budget_allocated": 25000, "target_qualified_buyer_leads": 180, "expected_closing_rate_pct": 1.5};
+  var defaultValues = {"market": "egypt_offplan", "average_unit_price": 1500000, "broker_commission_pct": 2.0, "monthly_lead_ad_spend": 25000, "leads_to_close_one_unit": 60};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : 0; })(el.value);
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,35 +36,39 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var price = Math.max(10000, inp.property_selling_price || 500000);
+    var profiles = {
+      egypt_offplan: { cpl: 1200, currency: 'EGP', cycle: 4, labelEn: 'Egypt Off-Plan', labelAr: 'مصر — تحت الإنشاء' },
+      dubai_secondary_offplan: { cpl: 450, currency: 'AED', cycle: 2, labelEn: 'Dubai Secondary & Off-Plan', labelAr: 'دبي — ثانوي وتحت الإنشاء' },
+      riyadh: { cpl: 350, currency: 'SAR', cycle: 3, labelEn: 'Riyadh', labelAr: 'الرياض' }
+    };
+    var profile = profiles[inp.market] || profiles.egypt_offplan;
+    var price = Math.max(10000, inp.average_unit_price || 1500000);
     var commPct = Math.min(10, Math.max(0.1, inp.broker_commission_pct || 2.0)) / 100;
-    var ads = Math.max(1, inp.ad_budget_allocated || 10000);
-    var leads = Math.max(1, inp.target_qualified_buyer_leads || 100);
-    var closeRate = Math.min(100, Math.max(0.1, inp.expected_closing_rate_pct || 1.0)) / 100;
-
+    var ads = Math.max(1, inp.monthly_lead_ad_spend || 25000);
+    var leadsPerDeal = Math.max(1, inp.leads_to_close_one_unit || 60);
+    var leadsGenerated = ads / profile.cpl;
+    var expectedDeals = leadsGenerated / leadsPerDeal;
     var commissionPerSale = price * commPct;
-    var expectedDeals = leads * closeRate;
     var grossCommissionEarned = expectedDeals * commissionPerSale;
     var netBrokerProfit = grossCommissionEarned - ads;
     var roi = (netBrokerProfit / ads) * 100;
-
     var isAr = (lang === 'ar');
     return {
       metrics: [
-        { label: isAr ? 'صافي أرباح الوساطة العقارية' : 'Net Broker Ad Profit', val: Math.round(netBrokerProfit).toLocaleString() + ' AED/EGP' },
-        { label: isAr ? 'عمولة الصفقة الواحدة' : 'Commission per Closed Unit', val: commissionPerSale.toLocaleString() + ' AED/EGP' },
+        { label: isAr ? 'صافي أرباح الوساطة العقارية' : 'Net Broker Ad Profit', val: Math.round(netBrokerProfit).toLocaleString() + ' ' + profile.currency },
+        { label: isAr ? 'عمولة الصفقة الواحدة' : 'Commission per Closed Unit', val: Math.round(commissionPerSale).toLocaleString() + ' ' + profile.currency },
         { label: isAr ? 'العائد على الإنفاق الإعلاني (ROI)' : 'Broker Ad Spend ROI', val: (roi >= 0 ? '+' : '') + Math.round(roi) + '%' }
       ],
       breakdown: [
-        { label: isAr ? 'إجمالي الصفقات المتوقع إغلاقها' : 'Projected Closed Deals', val: expectedDeals.toFixed(1) + ' ' + (isAr?'صفقة':'deals') },
-        { label: isAr ? 'إجمالي العمولات المحصلة من المطور' : 'Gross Brokerage Commissions', val: Math.round(grossCommissionEarned).toLocaleString() },
-        { label: isAr ? 'الميزانية الإعلانية المنفقة على الحملة' : 'Ad Campaign Investment', val: ads.toLocaleString() },
-        { label: isAr ? 'تكلفة اكتساب العميل المشتري الفعلي' : 'Effective Cost per Closed Buyer', val: Math.round(ads / Math.max(0.1, expectedDeals)).toLocaleString() }
+        { label: isAr ? 'السوق / تكلفة الليد التخطيطية' : 'Market / Planning Cost per Lead', val: (isAr ? profile.labelAr : profile.labelEn) + ' · ' + profile.cpl.toLocaleString() + ' ' + profile.currency + ' / lead' },
+        { label: isAr ? 'ليدز متوقعة / صفقات متوقعة' : 'Expected Leads / Closed Deals', val: Math.round(leadsGenerated).toLocaleString() + ' leads → ' + expectedDeals.toFixed(2) + ' ' + (isAr ? 'صفقة' : 'deals') + ' (' + leadsPerDeal + ' leads/deal)' },
+        { label: isAr ? 'إجمالي العمولات المتوقعة' : 'Gross Brokerage Commissions', val: Math.round(grossCommissionEarned).toLocaleString() + ' ' + profile.currency },
+        { label: isAr ? 'دورة الإغلاق النموذجية' : 'Typical Closing Cycle', val: profile.cycle + ' ' + (isAr ? 'أشهر' : 'months') + ' · ' + (isAr ? 'ميزانية شهرية' : 'monthly spend') + ' ' + Math.round(ads).toLocaleString() + ' ' + profile.currency }
       ],
       alert: {
         type: netBrokerProfit > 0 ? 'success' : 'danger',
         title: isAr ? 'جدوى الحملة العقارية' : 'Real Estate Campaign Economics',
-        text: isAr ? ('صفقة واحدة تكفي لتغطية كامل ميزانية الإعلانات وتوليد أرباح صافية ممتازة للوسيط العقاري.') : ('A single closing covers the entire lead generation ad spend.')
+        text: isAr ? 'الحساب يستخدم تكلفة ليد تخطيطية خاصة بالسوق المختار وعدد الليدز اللازمة لإغلاق وحدة واحدة.' : 'Uses a market-specific planning cost per lead and your leads-needed-to-close assumption.'
       }
     };
   }

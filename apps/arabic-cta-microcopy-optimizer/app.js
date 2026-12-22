@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-066';
   var outputsList = ["15+ High-Converting Arabic CTA Variations (Benefit-Driven, Low-Risk, Urgent)", "Button Microcopy Subtext (Click Triggers: 'الدفع عند الاستلام متاح', 'بدون بطاقة ائتمان')", "Live Interactive Button Preview with Hover States & RTL Arabic Typography", "Copyable Button Text & Micro-Label"];
-  var defaultValues = {"current_cta_text": "شراء الآن", "business_vertical": "ecommerce", "offer_type": "free_shipping"};
+  var defaultValues = {"current_button_text": "شراء الآن", "conversion_action": "ecommerce_checkout", "buyer_hesitation": "upfront_payment"};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,31 +36,50 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var rawCta = inp.current_cta_text || 'شراء الآن';
-    var vert = inp.business_vertical || 'ecommerce';
-    var off = inp.offer_type || 'free_shipping';
-
-    var suggestions = [
-      'اطلب الحين وفالك الشحن المجاني 🚚',
-      'احصل على العرض بخصم خاص اليوم ✨',
-      'ادفع عند الاستلام بعد معاينة طلبك 🛡️',
-      'اطلب قطعتك قبل نفاد الكمية &larr;'
-    ];
-
+    var rawCta = (inp.current_button_text || '').trim() || 'شراء الآن';
+    var action = inp.conversion_action || 'ecommerce_checkout';
+    var hesitation = inp.buyer_hesitation || 'upfront_payment';
     var isAr = (lang === 'ar');
+
+    var byAction = {
+      ecommerce_checkout: ['اطلب الحين وفالك الشحن المجاني 🚚', 'أضف للسلة وادفع عند الاستلام 🛡️', 'اشترِ الآن بخصم اليوم ✨', 'اطلب قطعتك قبل نفاد الكمية ←'],
+      lead_magnet: ['حمّل الدليل المجاني الآن 📥', 'أرسل لي النسخة المجانية ✉️', 'احصل على الدليل في دقيقة ⚡', 'ابدأ القراءة مجاناً ←'],
+      booking_consultation: ['احجز استشارتك المجانية 📅', 'اختر موعدك المناسب الآن 🗓️', 'تحدث مع خبير اليوم 💬', 'احجز جلستك الأولى ←'],
+      whatsapp_direct: ['راسلنا واتساب الآن 💬', 'اطلب عبر واتساب في دقيقة ⚡', 'اسألنا على واتساب مباشرة 📱', 'ابدأ المحادثة الآن ←']
+    };
+    var frictionFix = {
+      upfront_payment: { ar: 'الدفع عند الاستلام متاح — بدون دفع مقدم', en: 'Cash on delivery available — no upfront payment', lift: '+28% to +40%' },
+      long_commitment: { ar: 'بدون التزام طويل — إلغاء في أي وقت', en: 'No long commitment — cancel anytime', lift: '+18% to +30%' },
+      need_speed: { ar: 'يستغرق أقل من دقيقة واحدة فقط', en: 'Takes less than one minute', lift: '+22% to +35%' }
+    };
+    var suggestions = byAction[action] || byAction.ecommerce_checkout;
+    var fix = frictionFix[hesitation] || frictionFix.upfront_payment;
+
+    var generic = /^(شراء الآن|اشتري الآن|إرسال|تسجيل|submit|buy now|send|register)$/i.test(rawCta);
+    var hasBenefit = /(مجان|خصم|شحن|استلام|سريع|اليوم|free|discount|fast)/i.test(rawCta);
+    var score = 40 + (rawCta.length >= 8 ? 15 : 0) + (hasBenefit ? 30 : 0) - (generic ? 20 : 0);
+    score = Math.max(5, Math.min(95, score));
+    var verdict = score >= 70 ? (isAr ? 'زر قوي مدعوم بفائدة واضحة' : 'Strong benefit-led CTA')
+      : score >= 45 ? (isAr ? 'زر مقبول لكنه يحتاج فائدة أوضح' : 'Acceptable, needs a clearer benefit')
+      : (isAr ? 'زر عام ضعيف يحتاج إعادة صياغة' : 'Generic and weak — rewrite recommended');
+
+    var breakdown = suggestions.map(function(sug, idx) {
+      return { label: (isAr ? 'صيغة بديلة محسنة ' : 'Optimized Alternative ') + (idx + 1), val: sug };
+    });
+    breakdown.push({ label: isAr ? 'نص إزالة التردد أسفل الزر' : 'Friction-Removing Subtext', val: isAr ? fix.ar : fix.en });
+    breakdown.push({ label: isAr ? 'تقييم الزر الحالي' : 'Current Button Assessment', val: '"' + rawCta + '" — ' + score + '/100 · ' + verdict });
+
     return {
       metrics: [
-        { label: isAr ? 'نسبة النقر المتوقعة للبدائل' : 'Projected CTA Click Lift', val: '+22% to +35%' },
+        { label: isAr ? 'نسبة النقر المتوقعة للبدائل' : 'Projected CTA Click Lift', val: fix.lift },
         { label: isAr ? 'عدد الصياغات المقترحة' : 'Optimized Microcopy Variants', val: suggestions.length + ' variants' },
-        { label: isAr ? 'عنصر التحفيز النفسي' : 'Psychological Trigger', val: 'Value-First Action Copy' }
+        { label: isAr ? 'درجة الزر الحالي' : 'Current CTA Score', val: score + ' / 100' }
       ],
-      breakdown: suggestions.map(function(s, idx) {
-        return { label: (isAr ? 'صيغة بديلة محسنة ' : 'Optimized Alternative ') + (idx + 1), val: s };
-      }),
+      breakdown: breakdown,
       alert: {
-        type: 'success',
+        type: score >= 70 ? 'success' : 'warning',
         title: isAr ? 'أزرار إجراء مدعومة بالقيمة والمكافأة' : 'Value-Driven CTA Copy Ready',
-        text: isAr ? 'استبدال الكلمات التقليدية الجافة مثل "شراء الآن" أو "إرسال" بصياغات توضح مكسب العميل المباشر يرفع نسبة النقر بنسبة تفوق 25%.' : 'Replacing generic "Submit" with benefit-driven microcopy boosts CTR by 25%.'
+        text: (isAr ? 'زرك الحالي "' + rawCta + '" درجته ' + score + '/100. ' : 'Your current button "' + rawCta + '" scores ' + score + '/100. ') + (isAr ? fix.ar + '.' : fix.en + '.')
       }
     };
   }

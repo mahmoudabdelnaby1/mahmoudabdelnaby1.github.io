@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-036';
   var outputsList = ["Remaining Character Count / Overflow Alert", "Live Visual WhatsApp Profile Preview (RTL Card)", "Applied Formatting Toolbar (Bold, Italic, Strikethrough, Monospace, Bullet Lists)", "Copyable Ready-to-Paste Formatted Text"];
-  var defaultValues = {"business_name": "دار النخبة للعبايات الخليجية", "business_category": "fashion"};
+  var defaultValues = {"field_type": "business_description_512", "content": "متجر عبايات خليجية فاخرة — شحن سريع ودفع آمن"};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,35 +36,39 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var name = inp.business_name || 'اسم المتجر';
-    var cat = inp.business_category || 'fashion';
-
-    var bio = '✨ ' + name + ' | المتجر الرسمي الموثق\n' +
-      '👗 أحدث التصاميم الحصرية بجودة استثنائية\n' +
-      '🚚 شحن سريع لكافة مناطق المملكة والخليج\n' +
-      '💳 دفع آمن: مدى، أبل باي، وتمارا / تابي\n' +
-      '📍 الرياض | متاح التوصيل الفوري\n' +
-      '👇 تصفح الكتالوج واطلب مباشرة:';
-
-    var len = bio.length;
-    var maxChars = 512;
+    var fields = {
+      business_description_512: { ar: 'وصف النشاط التجاري', en: 'Business Description', limit: 512 },
+      status_139: { ar: 'الحالة', en: 'Status', limit: 139 },
+      catalog_item_256: { ar: 'وصف منتج في الكتالوج', en: 'Catalog Item', limit: 256 }
+    };
+    var f = fields[inp.field_type] || fields.business_description_512;
+    var raw = (inp.content || '').trim();
     var isAr = (lang === 'ar');
-
+    var lines = raw ? raw.split(/\r?\n/).map(function(s) { return s.trim(); }).filter(Boolean) : [];
+    var formatted = lines.map(function(line, idx) {
+      return idx === 0 ? '*' + line.replace(/\*/g, '') + '*' : '• ' + line;
+    }).join('\n');
+    if (!formatted) formatted = isAr ? '*اكتب وصف نشاطك هنا*' : '*Write your business description here*';
+    var len = formatted.length;
+    var remaining = f.limit - len;
+    var over = remaining < 0;
+    var safe = over ? formatted.slice(0, Math.max(0, f.limit - 1)) + '…' : formatted;
     return {
       metrics: [
-        { label: isAr ? 'طول البايو (أقصى حد 512)' : 'Bio Length (Max 512)', val: len + ' / 512' },
-        { label: isAr ? 'عناصر الثقة المعتمدة' : 'Trust Elements Included', val: '4 Key Signals' },
-        { label: isAr ? 'حالة التوافق مع واتساب' : 'WhatsApp Profile Status', val: isAr ? 'متوافق 100%' : '100% Compliant' }
+        { label: isAr ? ('طول النص (أقصى حد ' + f.limit + ')') : ('Text Length (Max ' + f.limit + ')'), val: len + ' / ' + f.limit },
+        { label: isAr ? 'الحروف المتبقية' : 'Remaining Characters', val: remaining.toString() },
+        { label: isAr ? 'حالة التوافق مع واتساب' : 'WhatsApp Field Status', val: over ? (isAr ? 'يتجاوز الحد — استخدم النسخة المختصرة' : 'Over limit — use the trimmed version') : (isAr ? 'متوافق وجاهز للصق' : 'Compliant and ready to paste') }
       ],
       breakdown: [
-        { label: isAr ? 'نص البايو المعتمد المنسق' : 'Formatted WhatsApp Bio Content', val: bio },
-        { label: isAr ? 'الحروف المتبقية المتاحة' : 'Remaining Allowed Characters', val: (maxChars - len).toString() },
-        { label: isAr ? 'إشارات الثقة (سياسة الدفع والشحن)' : 'Signals Embedded', val: 'Fast Shipping, Local Payment, Physical City, Verified Badge' }
+        { label: isAr ? 'الحقل المختار وحده الأقصى' : 'Selected Field & Limit', val: (isAr ? f.ar : f.en) + ' · ' + f.limit },
+        { label: isAr ? 'النص المنسق الجاهز للصق' : 'Formatted Text Ready to Paste', val: safe },
+        { label: isAr ? 'النص قبل التنسيق' : 'Original Text', val: raw || (isAr ? 'فارغ' : 'Empty') },
+        { label: isAr ? 'الحروف المتبقية المتاحة' : 'Remaining Allowed Characters', val: remaining.toString() }
       ],
       alert: {
-        type: 'success',
-        title: isAr ? 'نبذة تعريفية احترافية مكتملة' : 'Professional Business Bio Ready',
-        text: isAr ? 'تم تضمين كافة عناصر بناء الثقة (طرق الدفع، الشحن، الموقع) ضمن حدود الحروف المسموحة في واتساب.' : 'Optimal bio formatting under 512 characters ready to paste.'
+        type: over ? 'warning' : 'success',
+        title: isAr ? (over ? 'النص أطول من حد الحقل' : 'نص منسق مكتمل ضمن الحد') : (over ? 'Text Exceeds the Field Limit' : 'Formatted Text Within Limit'),
+        text: isAr ? ('حقل ' + f.ar + ' يقبل حتى ' + f.limit + ' حرفاً؛ نصك المنسق ' + len + ' حرفاً' + (over ? '، فجهزنا نسخة مختصرة آمنة للصق.' : ' وجاهز للصق مباشرة في واتساب.')) : ('The ' + f.en + ' field allows up to ' + f.limit + ' characters; your formatted text is ' + len + (over ? ', so a safe trimmed version is ready.' : ' and ready to paste into WhatsApp.'))
       }
     };
   }

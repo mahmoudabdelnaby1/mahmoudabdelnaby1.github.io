@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-017';
   var outputsList = ["Duty-Free Exemption (De Minimis) Status", "Customs Duty Payable", "Import VAT Amount Payable", "Estimated Courier Clearance Administration Fee", "Total Landed Cost per Package"];
-  var defaultValues = {"destination_country": "ksa", "goods_cif_value": 450, "product_category": "fashion", "customs_duty_rate_pct": 5.0};
+  var defaultValues = {"destination_country": "ksa", "goods_cif_value": 450, "product_category": "apparel", "customs_duty_rate_pct": 5.0};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -35,20 +35,34 @@
 
   // Specific Application Calculation Engine
 
+
+  function num(v, def) {
+    if (v === null || v === undefined || v === '') return def;
+    var n = parseFloat(String(v).replace(/[^0-9.\-]/g, ''));
+    return isNaN(n) ? def : n;
+  }
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
   function calculateApp(inp, lang) {
-    var cif = Math.max(0, inp.goods_cif_value || 0);
-    var dutyRate = Math.max(0, inp.customs_duty_rate_pct || 5.0) / 100;
+    var cif = Math.max(0, num(inp.goods_cif_value, 450));
+    var dutyRate = Math.max(0, num(inp.customs_duty_rate_pct, 5)) / 100;
     var dest = inp.destination_country || 'ksa';
-
-    var vatRate = (dest === 'ksa') ? 0.15 : ((dest === 'uae') ? 0.05 : 0.0);
-    var deMinimis = (dest === 'ksa') ? 266 : ((dest === 'uae') ? 80 : 100);
-
-    var isExempt = (cif <= deMinimis);
-    var duty = isExempt ? 0 : (cif * dutyRate);
+    var vatRates = { ksa: 0.15, uae: 0.05, kuwait: 0.0, qatar: 0.05 };
+    var deMinimisMap = { ksa: 266, uae: 80, kuwait: 100, qatar: 275 };
+    var vatRate = vatRates[dest] !== undefined ? vatRates[dest] : 0;
+    var deMinimis = deMinimisMap[dest] !== undefined ? deMinimisMap[dest] : 100;
+    var categoryFee = { apparel: 25, perfumes: 40, electronics: 35, general: 25 };
+    var categoryNames = {
+      apparel: { en: 'Apparel', ar: 'ملابس' }, perfumes: { en: 'Perfumes', ar: 'عطور' },
+      electronics: { en: 'Electronics', ar: 'إلكترونيات' }, general: { en: 'General', ar: 'عام' }
+    };
+    var cat = categoryFee[inp.product_category] !== undefined ? inp.product_category : 'general';
+    var isExempt = cif <= deMinimis;
+    var duty = isExempt ? 0 : cif * dutyRate;
     var vat = (cif + duty) * vatRate;
-    var clearance = isExempt ? 0 : 25; // Benchmark carrier handling fee
+    var clearance = isExempt ? 0 : categoryFee[cat];
     var totalLanded = cif + duty + vat + clearance;
-
     var isAr = (lang === 'ar');
     return {
       metrics: [
@@ -58,10 +72,11 @@
       ],
       breakdown: [
         { label: isAr ? 'قيمة الشحنة CIF (بضاعة + تأمين + شحن)' : 'Base Goods CIF Value', val: '$' + cif.toFixed(2) },
-        { label: isAr ? 'حالة الإعفاء الجمركي (De Minimis)' : 'Duty-Free Exemption Status', val: (isExempt ? (isAr ? 'معفي من الرسوم الجمركية (أقل من الحد)' : 'Exempt (Below Threshold)') : (isAr ? 'خاضع للجمارك والرسوم' : 'Taxable / Subject to Duty')) },
-        { label: isAr ? 'الرسوم الجمركية (' + (dutyRate*100).toFixed(0) + '%)' : 'Customs Duty Payable', val: '$' + duty.toFixed(2) },
+        { label: isAr ? 'نوع المنتج' : 'Product Category', val: isAr ? categoryNames[cat].ar : categoryNames[cat].en },
+        { label: isAr ? 'حالة الإعفاء الجمركي (De Minimis)' : 'Duty-Free Exemption Status', val: isExempt ? (isAr ? 'معفي من الرسوم الجمركية (أقل من الحد)' : 'Exempt (Below Threshold)') : (isAr ? 'خاضع للجمارك والرسوم' : 'Taxable / Subject to Duty') },
+        { label: isAr ? 'الرسوم الجمركية (' + (dutyRate * 100).toFixed(1) + '%)' : 'Customs Duty Payable', val: '$' + duty.toFixed(2) },
         { label: isAr ? 'ضريبة القيمة المضافة عند المنفذ' : 'Import VAT Amount', val: '$' + vat.toFixed(2) },
-        { label: isAr ? 'رسوم التخليص الإداري لشركة الشحن' : 'Courier Clearance Administrative Fee', val: '$' + clearance.toFixed(2) }
+        { label: isAr ? 'رسوم التخليص والمناولة حسب نوع المنتج' : 'Courier Clearance & Category Handling Fee', val: '$' + clearance.toFixed(2) }
       ],
       alert: {
         type: isExempt ? 'success' : 'warning',

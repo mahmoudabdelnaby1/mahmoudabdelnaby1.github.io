@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-057';
   var outputsList = ["Remaining Paid Media Amplification Budget", "Paid Spend to Creator Fee Ratio (e.g. 4:1 Ratio)", "Required Conversion Volume to Cover Creator Fixed Fee", "Budget Allocation Health Score (Overpaid Creator vs Optimal Growth Ratio)"];
-  var defaultValues = {"total_campaign_budget": 20000, "creator_content_licensing_fee": 4000, "paid_ad_spend_budget": 16000};
+  var defaultValues = {"total_partnership_budget": 20000, "creator_licensing_fee": 4000, "target_cpa": 50};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : 0; })(el.value);
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,31 +36,31 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var fee = Math.max(0, inp.creator_content_licensing_fee || 3000);
-    var ads = Math.max(0, inp.paid_ad_spend_budget || 10000);
-    var total = fee + ads;
-
+    var total = Math.max(0, inp.total_partnership_budget || 0);
+    var fee = Math.min(total, Math.max(0, inp.creator_licensing_fee || 0));
+    var cpa = Math.max(1, inp.target_cpa || 50);
+    var ads = Math.max(0, total - fee);
     var feePct = total > 0 ? ((fee / total) * 100) : 0;
     var adsPct = total > 0 ? ((ads / total) * 100) : 0;
-
+    var conversions = ads / cpa;
+    var feeCoverConversions = fee / cpa;
     var isAr = (lang === 'ar');
     var isBalanced = (feePct <= 30 && adsPct >= 70);
-
     return {
       metrics: [
         { label: isAr ? 'نسبة الإنفاق الإعلاني (Media)' : 'Paid Media Share %', val: adsPct.toFixed(1) + '%' },
         { label: isAr ? 'نسبة أتعاب صناعة المحتوى' : 'Creator Licensing Share %', val: feePct.toFixed(1) + '%' },
-        { label: isAr ? 'تقييم كفاءة التوزيع' : 'Budget Efficiency Verdict', val: isBalanced ? (isAr ? 'توزيع مثالي (70/30)' : 'Optimal (70/30)') : (isAr ? 'أتعاب إنتاج مفرطة' : 'Top-Heavy Creative Fee') }
+        { label: isAr ? 'التحويلات المتوقعة عند CPA المستهدف' : 'Expected Conversions at Target CPA', val: Math.round(conversions).toLocaleString() }
       ],
       breakdown: [
-        { label: isAr ? 'ميزانية الإعلانات الممولة الموجهة للجمهور' : 'Paid Media Ad Spend', val: '$' + ads.toLocaleString() },
-        { label: isAr ? 'أتعاب المؤثر وحقوق الترخيص (Whitelisting)' : 'Creator Content Fee', val: '$' + fee.toLocaleString() },
-        { label: isAr ? 'إجمالي ميزانية الحملة المجمعة' : 'Total Combined Campaign Spend', val: '$' + total.toLocaleString() },
-        { label: isAr ? 'المعادلة الذهبية الموصى بها' : 'Industry Standard Split', val: '20-30% Content Creation, 70-80% Paid Amplification' }
+        { label: isAr ? 'ميزانية الإعلانات الممولة المتبقية' : 'Remaining Paid Media Ad Spend', val: '$' + Math.round(ads).toLocaleString() },
+        { label: isAr ? 'أتعاب المؤثر وحقوق الترخيص (Whitelisting)' : 'Creator Content Fee', val: '$' + Math.round(fee).toLocaleString() },
+        { label: isAr ? 'إجمالي ميزانية الشراكة' : 'Total Partnership Budget', val: '$' + Math.round(total).toLocaleString() },
+        { label: isAr ? 'تحويلات لازمة لتغطية أتعاب المؤثر' : 'Conversions Needed to Cover Creator Fee', val: Math.ceil(feeCoverConversions).toLocaleString() + ' @ $' + cpa.toLocaleString() + ' CPA' }
       ],
       alert: {
         type: isBalanced ? 'success' : 'warning',
-        title: isAr ? (isBalanced ? 'توزيع مالي ذكي يعظم العائد' : 'تحذير: إنفاق زائد على صناعة المحتوى دون ميزانية توزيع كافية') : 'Budget Split Allocation',
+        title: isAr ? (isBalanced ? 'توزيع مالي ذكي يعظم العائد' : 'تحذير: إنفاق زائد على صناعة المحتوى دون ميزانية توزيع كافية') : (isBalanced ? 'Optimal (70/30) Budget Split' : 'Top-Heavy Creative Fee'),
         text: isAr ? 'أفضل الممارسات تقتضي رصد 70% إلى 80% من الميزانية للإعلانات الممولة خلف فيديو المؤثر لضمان وصوله لآلاف العملاء.' : 'Allocate at least 70% of budget to media spend behind the creator asset.'
       }
     };

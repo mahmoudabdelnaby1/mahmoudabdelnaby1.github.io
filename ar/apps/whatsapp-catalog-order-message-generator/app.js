@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-034';
   var outputsList = ["Customer-Facing Structured Order Template", "Instant Click-to-Order wa.me Link with Pre-filled Variables", "Embeddable 'Order via WhatsApp' HTML Button", "Order Confirmation Receipt Template for Merchant"];
-  var defaultValues = {"customer_name": "عبدالله الشمري", "product_items": "1x عطر لافندر فاخر (280 ر.س)\n1x بخور عود ملكي (150 ر.س)", "delivery_address": "الرياض - حي الملقا - شارع وادي حنيفة", "payment_method": "mada"};
+  var defaultValues = {"merchant_phone": "966501234567", "product_name": "عطر لافندر فاخر", "price": 280, "available_variants": "50ml, 100ml / أسود, أزرق"};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,36 +36,35 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var name = inp.customer_name || 'العميل العزيز';
-    var items = inp.product_items || '';
-    var addr = inp.delivery_address || '';
-    var pay = inp.payment_method || 'mada';
-
-    var payText = pay === 'cod' ? 'الدفع عند الاستلام (يرجى تجهيز المبلغ)' : (pay === 'tabby' ? 'مدفوع بالأقساط عبر تابي/تمارا' : 'مدفوع إلكترونياً بالكامل');
-
-    var orderMsg = 'أهلاً بك أستاذ ' + name + ' 🌸\n\n' +
-      'تم استلام طلبك بنجاح من متجرنا! تفاصيل الطلب:\n' +
-      '📦 المنتجات:\n' + items + '\n\n' +
-      '📍 عنوان التوصيل:\n' + addr + '\n\n' +
-      '💳 طريقة السداد: ' + payText + '\n\n' +
-      'سيتم إشعارك برابط تتبع الشحنة فور تسليمها لشركة التوصيل. شكراً لثقتك بنا! ✨';
-
+    var phone = String(inp.merchant_phone || '').replace(/\D/g, '') || '966501234567';
+    var product = (inp.product_name || '').trim() || 'المنتج';
+    var price = Math.max(0, inp.price || 0);
+    var variants = String(inp.available_variants || '').split(/[,،\/\n]+/).map(function(s) { return s.trim(); }).filter(Boolean);
     var isAr = (lang === 'ar');
+    var variantLines = variants.length ? variants.map(function(v) { return '• ' + v; }).join('\n') : (isAr ? '• الخيار الأساسي' : '• Standard option');
+    var orderMsg = (isAr ? 'مرحباً، أرغب في طلب:\n' : 'Hello, I would like to order:\n') +
+      '📦 ' + product + '\n' +
+      (isAr ? '💰 السعر: ' : '💰 Price: ') + price.toFixed(2) + '\n' +
+      (isAr ? '🎨 الخيارات المتوفرة:\n' : '🎨 Available variants:\n') + variantLines + '\n' +
+      (isAr ? 'يرجى تأكيد التوفر وطريقة الدفع والتوصيل. شكراً!' : 'Please confirm availability, payment and delivery. Thank you!');
+    var waLink = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(orderMsg);
+    var buttonCode = '<a href="' + waLink + '" target="_blank" rel="noopener">' + (isAr ? 'اطلب عبر واتساب' : 'Order via WhatsApp') + '</a>';
     return {
       metrics: [
-        { label: isAr ? 'طول رسالة التأكيد' : 'Message Length', val: orderMsg.length + ' chars' },
-        { label: isAr ? 'حالة الرسالة' : 'Message Readiness', val: isAr ? 'جاهزة للإرسال' : 'Ready' },
-        { label: isAr ? 'نبرة التواصل' : 'Customer Experience Tone', val: isAr ? 'احترافية وودودة' : 'Polite & Clear' }
+        { label: isAr ? 'طول رسالة الطلب' : 'Order Message Length', val: orderMsg.length + ' chars' },
+        { label: isAr ? 'عدد الخيارات المتوفرة' : 'Available Variants Count', val: Math.max(1, variants.length).toString() },
+        { label: isAr ? 'سعر المنتج في الرسالة' : 'Product Price in Message', val: price.toFixed(2) }
       ],
       breakdown: [
-        { label: isAr ? 'نص رسالة الواتساب النهائية' : 'Full Structured WhatsApp Message', val: orderMsg },
-        { label: isAr ? 'اسم المستلم' : 'Customer Recipient', val: name },
-        { label: isAr ? 'حالة السداد المسجلة' : 'Payment Status Confirmed', val: payText }
+        { label: isAr ? 'نص رسالة الطلب الجاهزة' : 'Ready Order Message', val: orderMsg },
+        { label: isAr ? 'رابط الطلب المباشر' : 'Click-to-Order WhatsApp Link', val: waLink },
+        { label: isAr ? 'كود زر الطلب للموقع' : 'Embeddable Order Button Code', val: buttonCode },
+        { label: isAr ? 'رقم واتساب المتجر' : 'Merchant WhatsApp Number', val: phone }
       ],
       alert: {
         type: 'success',
-        title: isAr ? 'رسالة تأكيد طلب منسقة وجاهزة للنسخ' : 'Formatted Order Receipt Ready',
-        text: isAr ? 'انسخ الرسالة وأرسلها للعميل عبر واتساب فور إتمام الطلب لتقليل نسبة المرتجعات وبناء الثقة.' : 'Ready to paste into WhatsApp Web to confirm order details.'
+        title: isAr ? 'رسالة طلب جاهزة برابط مباشر' : 'Order Message with Direct Link Ready',
+        text: isAr ? ('الرابط يفتح واتساب على رقم ' + phone + ' ورسالة طلب ' + product + ' بسعر ' + price.toFixed(2) + ' مكتوبة مسبقاً مع الخيارات المتوفرة.') : ('The link opens WhatsApp to ' + phone + ' with the order for ' + product + ' at ' + price.toFixed(2) + ' prefilled, including the available variants.')
       }
     };
   }

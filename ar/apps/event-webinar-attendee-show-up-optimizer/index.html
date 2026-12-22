@@ -48,14 +48,16 @@
             <label class="form-label" for="total_registered_leads">
               <span data-en="Total Registrations Collected" data-ar="عدد المسجلين في الفعالية أو الويبينار">عدد المسجلين في الفعالية أو الويبينار</span><span class="required">*</span>
             </label>
-            <input type="number" id="total_registered_leads" class="form-control" value="" step="1">
+            <input type="number" id="total_registered_leads" class="form-control" value="600" step="1">
           </div>
           <div class="form-group">
             <label class="form-label" for="event_type">
               <span data-en="Type (Free Public Webinar / Paid Virtual Workshop / In-Person Conference)" data-ar="نوع الفعالية">نوع الفعالية</span><span class="required">*</span>
             </label>
             <select id="event_type" class="form-control">
-
+              <option value="free_public_webinar" data-en="Free Public Webinar" data-ar="ويبنار عام مجاني" selected>ويبنار عام مجاني</option>
+              <option value="paid_virtual_workshop" data-en="Paid Virtual Workshop" data-ar="ورشة افتراضية مدفوعة">ورشة افتراضية مدفوعة</option>
+              <option value="in_person_conference" data-en="In-Person Conference" data-ar="مؤتمر حضوري">مؤتمر حضوري</option>
             </select>
           </div>
           <div class="form-group">
@@ -63,7 +65,9 @@
               <span data-en="Reminder Stack (Email Only / Email + WhatsApp / Email + WhatsApp + SMS)" data-ar="قنوات تذكير المشتركين">قنوات تذكير المشتركين</span><span class="required">*</span>
             </label>
             <select id="reminder_channels" class="form-control">
-
+              <option value="email_only" data-en="Email Only" data-ar="بريد إلكتروني فقط">بريد إلكتروني فقط</option>
+              <option value="email_whatsapp" data-en="Email + WhatsApp" data-ar="بريد + واتساب" selected>بريد + واتساب</option>
+              <option value="email_whatsapp_sms" data-en="Email + WhatsApp + SMS" data-ar="بريد + واتساب + رسائل SMS">بريد + واتساب + رسائل SMS</option>
             </select>
           </div>
           <div style="display:flex;gap:0.75rem;margin-top:1.5rem;flex-wrap:wrap;">

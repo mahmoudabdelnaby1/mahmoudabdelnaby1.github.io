@@ -49,7 +49,10 @@
               <span data-en="E-Commerce CMS (WooCommerce, Shopify, Salla, Custom)" data-ar="منصة المتجر">منصة المتجر</span><span class="required">*</span>
             </label>
             <select id="platform_cms" class="form-control">
-
+              <option value="woocommerce" data-en="WooCommerce" data-ar="ووكومرس" selected>ووكومرس</option>
+              <option value="shopify" data-en="Shopify" data-ar="شوبيفاي">شوبيفاي</option>
+              <option value="salla" data-en="Salla" data-ar="سلة">سلة</option>
+              <option value="custom" data-en="Custom" data-ar="مخصص">مخصص</option>
             </select>
           </div>
           <div class="form-group">
@@ -63,7 +66,8 @@
               <span data-en="Block Internal Search Query Parameters (?s=, ?q=, ?filter=)" data-ar="حجب صفحات نتائج البحث الداخلي والتصنيفات المتكررة">حجب صفحات نتائج البحث الداخلي والتصنيفات المتكررة</span><span class="required">*</span>
             </label>
             <select id="block_internal_search" class="form-control">
-
+              <option value="yes" data-en="Yes — block ?s=, ?q=, ?filter=" data-ar="نعم — احجب ?s= و ?q= و ?filter=" selected>نعم — احجب ?s= و ?q= و ?filter=</option>
+              <option value="no" data-en="No — allow internal search parameters" data-ar="لا — اسمح بمعاملات البحث الداخلي">لا — اسمح بمعاملات البحث الداخلي</option>
             </select>
           </div>
           <div style="display:flex;gap:0.75rem;margin-top:1.5rem;flex-wrap:wrap;">

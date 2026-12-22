@@ -36,18 +36,19 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var followers = Math.max(10, inp.total_followers || 10000);
-    var likes = Math.max(0, inp.sample_post_likes || 0);
-    var comments = Math.max(0, inp.sample_post_comments || 0);
-
-    var interactions = likes + (comments * 2);
-    var er = (interactions / followers) * 100;
+    function num(v,d){var n=parseFloat(String(v==null?'':v).replace(/,/g,'').replace(/[^0-9.\-]/g,''));return isFinite(n)?n:d;}
+    var followers = Math.max(10, num(inp.total_followers, 10000));
+    var likes = Math.max(0, num(inp.sample_post_likes, 0));
+    var comments = Math.max(0, num(inp.sample_post_comments, 0));
+    var platform = inp.platform === 'tiktok' ? 'tiktok' : 'instagram';
+    var bench = platform === 'tiktok' ? {low:4.0, high:9.0, name:'TikTok'} : {low:1.5, high:3.5, name:'Instagram'};
+    var er = ((likes + comments * 2) / followers) * 100;
     var commentToLikeRatio = likes > 0 ? ((comments / likes) * 100) : 0;
-
     var isAr = (lang === 'ar');
-    var suspicion = (er < 0.8 || commentToLikeRatio < 0.5) ? (isAr ? 'شبهة متابعين وهميين عالية' : 'High Fake Follower Suspicion') : (isAr ? 'تفاعل طبيعي وصحي' : 'Healthy Engagement');
-    var alertType = (er < 0.8 || commentToLikeRatio < 0.5) ? 'danger' : 'success';
-
+    var belowBench = er < bench.low;
+    var danger = er < bench.low * 0.6 || commentToLikeRatio < 0.5;
+    var suspicion = danger ? (isAr ? 'شبهة متابعين وهميين عالية' : 'High Fake Follower Suspicion') : (belowBench ? (isAr ? 'تفاعل أقل من معيار المنصة' : 'Below Platform Benchmark') : (isAr ? 'تفاعل طبيعي وصحي' : 'Healthy Engagement'));
+    var alertType = danger ? 'danger' : (belowBench ? 'warning' : 'success');
     return {
       metrics: [
         { label: isAr ? 'معدل التفاعل الحقيقي (ER)' : 'True Engagement Rate', val: er.toFixed(2) + '%' },
@@ -55,19 +56,16 @@
         { label: isAr ? 'تقييم مصداقية الحساب' : 'Audience Authenticity', val: suspicion }
       ],
       breakdown: [
-        { label: isAr ? 'معدل التفاعل الإجمالي' : 'True Engagement Rate (ER %)', val: er.toFixed(2) + '%' },
+        { label: isAr ? 'معدل التفاعل الإجمالي' : 'True Engagement Rate (ER %)', val: er.toFixed(2) + '% on ' + bench.name },
         { label: isAr ? 'نسبة التعليقات الطبيعية' : 'Comment Ratio vs Likes', val: commentToLikeRatio.toFixed(2) + '% (Benchmark: 1% - 5%)' },
+        { label: isAr ? 'معيار المنصة المختارة' : 'Selected Platform Benchmark', val: bench.name + ': ' + bench.low.toFixed(1) + '% - ' + bench.high.toFixed(1) + '%' },
         { label: isAr ? 'المعيار الطبيعي لحجم الحساب' : 'Industry Benchmark for Tier', val: followers > 100000 ? '1.2% - 2.5%' : '2.5% - 5.0%' },
-        { label: isAr ? 'القرار الاستثماري الموصى به' : 'Collaboration Recommendation', val: (alertType === 'danger' ? (isAr ? 'تجنب التعاقد أو اطلب إحصائيات موثوقة' : 'Avoid or demand verified analytics') : (isAr ? 'حساب متفاعل ومناسب للتعاون' : 'Approved for collaboration')) }
+        { label: isAr ? 'القرار الاستثماري الموصى به' : 'Collaboration Recommendation', val: danger ? (isAr ? 'تجنب التعاقد أو اطلب إحصائيات موثوقة' : 'Avoid or demand verified analytics') : (belowBench ? (isAr ? 'تفاوض على السعر واطلب إحصائيات حديثة قبل التعاقد' : 'Negotiate rate and request recent analytics before signing') : (isAr ? 'حساب متفاعل ومناسب للتعاون' : 'Approved for collaboration')) }
       ],
-      alert: {
-        type: alertType,
-        title: isAr ? ('تقييم مصداقية المؤثر: ' + suspicion) : ('Audience Verdict: ' + suspicion),
-        text: isAr ? (alertType === 'danger' ? 'معدل التفاعل متدنٍ جداً نسبة لعدد المتابعين! احتمال كبير وجود متابعين وهميين أو حسابات خاملة.' : 'التفاعل حقيقي ومتوازن ويعكس اهتماماً فعلياً من الجمهور بالمحتوى.') : (alertType === 'danger' ? 'Disproportionately low engagement points to bought followers.' : 'Audience interactions align with healthy creator benchmarks.')
-      }
+      alert: { type: alertType, title: isAr ? ('تقييم مصداقية المؤثر: ' + suspicion) : ('Audience Verdict: ' + suspicion),
+        text: isAr ? (danger ? 'معدل التفاعل متدنٍ جداً نسبة لعدد المتابعين ومعيار المنصة! احتمال كبير وجود متابعين وهميين.' : (belowBench ? 'التفاعل دون الحد الأدنى لمعيار هذه المنصة، فراجع السعر المطلوب.' : 'التفاعل حقيقي ومتوازن ويعكس اهتماماً فعلياً من الجمهور.')) : (danger ? 'Disproportionately low engagement for this platform points to bought followers.' : (belowBench ? 'Engagement sits below this platform benchmark floor; check the asking rate.' : 'Audience interactions align with healthy benchmarks for this platform.')) }
     };
   }
-
 
   function updateUI() {
     var inputs = getInputs();

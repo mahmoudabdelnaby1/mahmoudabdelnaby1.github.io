@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-028';
   var outputsList = ["Formatted JSON-LD Code Block", "Interactive RTL FAQ Accordion HTML Preview", "HTML Accordion Embed Code for Website", "Google Rich Test Quick Validator Link"];
-  var defaultValues = {"faq_raw_text": "Q: هل الشحن مجاني لجميع مناطق المملكة؟\nA: نعم، الشحن مجاني للطلبات التي تتجاوز 250 ريال سعودي.\n\nQ: ما هي طرق الدفع المتاحة؟\nA: نقبل الدفع عبر مدى، فيزا، ماستركارد، أبل باي، والتقسيط عبر تابي وتمارا."};
+  var defaultValues = {"faq_items": "Q: هل الشحن مجاني لجميع مناطق المملكة؟\nA: نعم، الشحن مجاني للطلبات التي تتجاوز 250 ريال سعودي.\n\nQ: ما هي طرق الدفع المتاحة؟\nA: نقبل الدفع عبر مدى، فيزا، ماستركارد، أبل باي، والتقسيط عبر تابي وتمارا."};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -35,54 +35,66 @@
 
   // Specific Application Calculation Engine
 
-  function calculateApp(inp, lang) {
-    var raw = inp.faq_raw_text || '';
-    var blocks = raw.split(/[\r\n]{2,}/);
-    var mainEntity = [];
 
-    blocks.forEach(function(blk) {
-      var lines = blk.split(/[\r\n]+/);
-      var q = '', a = '';
-      lines.forEach(function(l) {
-        if (/^Q:/i.test(l.trim())) q = l.replace(/^Q:/i, '').trim();
-        else if (/^A:/i.test(l.trim())) a = l.replace(/^A:/i, '').trim();
+  function num(v, def) {
+    if (v === null || v === undefined || v === '') return def;
+    var n = parseFloat(String(v).replace(/[^0-9.\-]/g, ''));
+    return isNaN(n) ? def : n;
+  }
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function calculateApp(inp, lang) {
+    var raw = String(inp.faq_items || '').trim();
+    var mainEntity = [];
+    function push(q, a) {
+      q = String(q || '').trim(); a = String(a || '').trim();
+      if (q && a) mainEntity.push({ "@type": "Question", "name": q, "acceptedAnswer": { "@type": "Answer", "text": a } });
+    }
+    if (/(^|\n)\s*Q\s*:/i.test(raw)) {
+      raw.split(/\r?\n\s*\r?\n/).forEach(function (blk) {
+        var q = '', a = '';
+        blk.split(/\r?\n/).forEach(function (l) {
+          if (/^\s*Q\s*:/i.test(l)) q = l.replace(/^\s*Q\s*:/i, '').trim();
+          else if (/^\s*A\s*:/i.test(l)) a = l.replace(/^\s*A\s*:/i, '').trim();
+          else if (a) a += ' ' + l.trim();
+          else if (q) q += ' ' + l.trim();
+        });
+        push(q, a);
       });
-      if (q && a) {
-        mainEntity.push({
-          "@type": "Question",
-          "name": q,
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": a
-          }
+    } else if (raw) {
+      var lines = raw.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+      if (lines.length >= 2 && raw.indexOf('?') === -1 && raw.indexOf('؟') === -1) {
+        for (var i = 0; i + 1 < lines.length; i += 2) push(lines[i], lines[i + 1]);
+      } else {
+        raw.split(/(?<=[?؟])\s+/).forEach(function (chunk) {
+          var m = chunk.match(/^([\s\S]*?[?؟])\s*([\s\S]*)$/);
+          if (m) push(m[1], m[2] || (lang === 'ar' ? 'أضف الإجابة هنا.' : 'Add the answer here.'));
+          else if (chunk.trim()) push(chunk.trim(), lang === 'ar' ? 'أضف الإجابة هنا.' : 'Add the answer here.');
         });
       }
-    });
-
-    var schemaObj = {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      "mainEntity": mainEntity
-    };
-
-    var jsonLd = JSON.stringify(schemaObj, null, 2);
+    }
+    var jsonLd = JSON.stringify({ "@context": "https://schema.org", "@type": "FAQPage", "mainEntity": mainEntity }, null, 2);
     var isAr = (lang === 'ar');
-
+    var hasPairs = mainEntity.length > 0;
     return {
       metrics: [
         { label: isAr ? 'عدد الأسئلة المستخرجة' : 'Parsed Questions Count', val: mainEntity.length + ' FAQs' },
         { label: isAr ? 'حالة التوافق مع Google FAQ' : 'Schema Type', val: 'FAQPage JSON-LD' },
-        { label: isAr ? 'النتائج المنسقة الغنية' : 'Rich Snippet Eligibility', val: isAr ? 'مؤهل للظهور' : 'Eligible' }
+        { label: isAr ? 'صلاحية الترميز' : 'Markup Validity', val: hasPairs ? (isAr ? 'ترميز FAQPage صالح — العرض المنسق في نتائج Google بقرار Google وحده' : 'Valid FAQPage markup — rich-result display is at Google\'s discretion') : (isAr ? 'لا توجد أزواج صالحة بعد' : 'No valid pairs yet') }
       ],
       breakdown: [
         { label: isAr ? 'كود Schema JSON-LD الجاهز' : 'Generated JSON-LD Code', val: jsonLd },
         { label: isAr ? 'عدد الأسئلة والأجوبة المعتمدة' : 'Valid Question-Answer Pairs', val: mainEntity.length.toString() },
-        { label: isAr ? 'أول سؤال مستخرج' : 'Sample Extracted Question', val: (mainEntity[0] ? mainEntity[0].name : 'N/A') }
+        { label: isAr ? 'أول سؤال مستخرج' : 'Sample Extracted Question', val: (mainEntity[0] ? mainEntity[0].name : (isAr ? 'لا يوجد بعد' : 'None yet')) },
+        { label: isAr ? 'ملحوظة العرض المنسق' : 'Rich-Result Note', val: isAr ? 'الترميز الصالح لا يضمن الظهور المنسق؛ Google يقرر العرض حسب الصفحة والسياسات الحالية.' : 'Valid markup does not guarantee a rich result; Google decides display based on the page and current policies.' }
       ],
       alert: {
-        type: mainEntity.length > 0 ? 'success' : 'warning',
+        type: hasPairs ? 'success' : 'warning',
         title: isAr ? 'مخطط الأسئلة الشائعة جاهز' : 'FAQ Schema Ready',
-        text: isAr ? 'إدراج هذا الكود يمنح صفحتك مساحة إضافية وأسئلة منسدلة داخل صفحة نتائج بحث جوجل مباشرة.' : 'Adds interactive collapsible FAQ accordions directly into Google search results.'
+        text: hasPairs
+          ? (isAr ? 'الكود ترميز FAQPage صالح. ظهور الأسئلة بشكل منسق في نتائج Google ليس مضمونًا ويخضع لتقدير Google وسياساته.' : 'This is valid FAQPage markup. Whether Google shows it as a rich result is at Google\'s discretion and subject to its policies — it is not guaranteed.')
+          : (isAr ? 'اكتب كل سؤال بصيغة Q: وكل إجابة بصيغة A: وبين كل زوج سطر فارغ.' : 'Write each pair as Q: question / A: answer, separated by a blank line.')
       }
     };
   }

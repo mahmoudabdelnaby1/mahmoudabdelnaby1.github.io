@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-070';
   var outputsList = ["Live Interactive Mobile Frame Preview with Scroll Activation", "Single Embeddable HTML/CSS/JS Code Snippet (Under 5 KB)", "Scroll-Depth Trigger Configuration (Appears after scrolling 300px)", "Zero Dependency & 100% Core Web Vitals Compliant"];
-  var defaultValues = {"product_price": 249, "button_text_ar": "أضف للسلة - شحن سريع ⚡", "button_text_en": "Add to Cart - Fast Shipping ⚡", "include_fast_shipping_pill": "yes"};
+  var defaultValues = {"product_title": "Premium Product", "product_price": "249", "cta_button_text": "أضف للسلة - شحن سريع ⚡", "accent_color": "royal-blue"};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/,/g, '').replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,33 +36,35 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var price = Math.max(1, inp.product_price || 199);
-    var btnText = inp.button_text_ar || 'أضف للسلة';
-    var fastShip = (inp.include_fast_shipping_pill === 'yes');
-
-    var barHtml = '<div style="position:fixed;bottom:0;left:0;right:0;background:#182234;border-top:1px solid #3b82f6;padding:0.75rem 1rem;display:flex;align-items:center;justify-content:space-between;z-index:9999;box-shadow:0 -4px 10px rgba(0,0,0,0.4);">' +
-      '<div><div style="font-size:1.2rem;font-weight:bold;color:#fff;">' + price + ' SAR</div>' +
-      (fastShip ? '<div style="font-size:0.75rem;color:#10b981;">توصيل سريع متاح ⚡</div>' : '') + '</div>' +
-      '<button style="background:#3b82f6;color:#fff;border:none;padding:0.75rem 1.5rem;border-radius:8px;font-weight:bold;font-size:0.95rem;cursor:pointer;">' + btnText + '</button>' +
-      '</div>';
-
+    function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    var title = String(inp.product_title || '').trim() || (lang === 'ar' ? 'منتج مميز' : 'Premium Product');
+    var priceRaw = String(inp.product_price == null ? '' : inp.product_price);
+    var price = parseFloat(priceRaw.replace(/,/g, '').replace(/[^0-9.]/g, ''));
+    if (!isFinite(price) || price <= 0) price = 199;
+    var currencyMatch = priceRaw.match(/EGP|SAR|AED|KWD|QAR|USD|\$|جنيه|ريال|درهم/i);
+    var currency = currencyMatch ? currencyMatch[0].toUpperCase() : 'SAR';
+    var btnText = String(inp.cta_button_text || '').trim() || (lang === 'ar' ? 'أضف للسلة' : 'Add to Cart');
+    var theme = inp.accent_color || 'royal-blue';
+    var colors = { 'forest-green': '#16a34a', 'royal-blue': '#3b82f6', 'jet-black': '#111827', 'orange': '#f97316' };
+    var color = colors[theme] || colors['royal-blue'];
+    var barHtml = '<div style="position:fixed;bottom:0;left:0;right:0;background:#182234;border-top:1px solid ' + color + ';padding:0.75rem 1rem;display:flex;align-items:center;justify-content:space-between;z-index:9999;box-shadow:0 -4px 10px rgba(0,0,0,0.4);">' +
+      '<div><div style="font-size:0.85rem;color:#cbd5e1;">' + esc(title) + '</div>' +
+      '<div style="font-size:1.2rem;font-weight:bold;color:#fff;">' + price.toLocaleString() + ' ' + esc(currency) + '</div></div>' +
+      '<button style="background:' + color + ';color:#fff;border:none;padding:0.75rem 1.5rem;border-radius:8px;font-weight:bold;font-size:0.95rem;cursor:pointer;">' + esc(btnText) + '</button></div>';
     var isAr = (lang === 'ar');
+    var themeName = { 'forest-green': isAr ? 'أخضر غابات' : 'Forest Green', 'royal-blue': isAr ? 'أزرق ملكي' : 'Royal Blue', 'jet-black': isAr ? 'أسود فحمي' : 'Jet Black', 'orange': isAr ? 'برتقالي' : 'Orange' }[theme] || theme;
     return {
       metrics: [
-        { label: isAr ? 'زيادة التحويل المتوقعة على الموبايل' : 'Projected Mobile CVR Lift', val: '+14% to +22%' },
-        { label: isAr ? 'سرعة الوصول لزر الشراء' : 'Buy Button Accessibility', val: 'Permanent 1-Thumb Reach' },
-        { label: isAr ? 'حجم كود الشريط الثابت' : 'Asset Code Size', val: '< 1 KB' }
-      ],
+        { label: isAr ? 'مرجع منشور (Baymard) — ليس توقعًا لمتجرك' : 'Published Benchmark (Baymard) — Not a Projection', val: isAr ? '+7% إلى +10% إتمام شراء في دراسات Baymard المنشورة (المصدر أسفل الصفحة)؛ نتيجتك الفعلية تختلف حسب متجرك' : '+7% to +10% checkout completion in published Baymard studies (source below); your actual result will vary' },
+        { label: isAr ? 'لون الشريط والزر' : 'Bar & Button Theme', val: themeName + ' (' + color + ')' },
+        { label: isAr ? 'حجم كود الشريط الثابت' : 'Asset Code Size', val: (barHtml.length / 1024).toFixed(2) + ' KB' }],
       breakdown: [
-        { label: isAr ? 'كود الشريط السفلي المثبت الجاهز' : 'Generated Mobile Sticky Bar HTML', val: barHtml },
+        { label: isAr ? 'كود الشريط السفلي الجاهز' : 'Generated Mobile Sticky Bar HTML', val: barHtml },
+        { label: isAr ? 'اسم المنتج والسعر' : 'Product & Price', val: title + ' — ' + price.toLocaleString() + ' ' + currency },
         { label: isAr ? 'نص زر الشراء' : 'Primary Button Copy', val: btnText },
-        { label: isAr ? 'شارة سرعة الشحن' : 'Fast Shipping Badge Status', val: fastShip ? (isAr ? 'مدرجة' : 'Active') : (isAr ? 'معطلة' : 'Disabled') }
-      ],
-      alert: {
-        type: 'success',
-        title: isAr ? 'شريط شراء سفلي مثبت يرفع مبيعات الموبايل' : 'High-Converting Sticky Buy Bar',
-        text: isAr ? 'يبقي زر الشراء والسعر ظاهراً دائماً تحت إبهام العميل مهما كان طول صفحة الهبوط أو تصفحه للتقييمات.' : 'Ensures the primary purchase button is always 1-tap accessible on mobile viewports.'
-      }
+        { label: isAr ? 'مظهر اللون' : 'Color Theme', val: themeName }],
+      alert: { type: 'success', title: isAr ? 'شريط شراء سفلي جاهز' : 'Sticky Buy Bar Ready',
+        text: isAr ? 'يبقي اسم المنتج والسعر وزر الشراء ظاهرين دائماً تحت إبهام العميل. نسبة +7% إلى +10% مرجع منشور من Baymard وليست توقعًا محسوبًا من مدخلاتك.' : 'Keeps product, price and buy button always 1-tap accessible. The +7% to +10% figure is a published Baymard benchmark, not a projection calculated from your inputs.' }
     };
   }
 

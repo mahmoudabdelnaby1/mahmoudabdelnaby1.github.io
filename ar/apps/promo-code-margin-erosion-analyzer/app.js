@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-056';
   var outputsList = ["Total Discount Dollar/SAR Bleed Given Away", "True Incremental Sales (Excluding Organic Leakage)", "Real Campaign ROAS & Net Profit Contribution", "Effective Cost per Truly Incremental Customer", "Code Extension Verdict (Renew / Renegotiate / Terminate Code)"];
-  var defaultValues = {"full_retail_price": 350, "cogs": 110, "discount_code_pct": 15, "creator_commission_pct": 10, "fixed_shipping_cost": 35};
+  var defaultValues = {"code_usage_count": 400, "discount_pct": 15, "total_code_gross_revenue": 60000, "influencer_fee_paid": 5000, "estimated_leakage_pct": 20};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/,/g, '').replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,37 +36,39 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var price = Math.max(1, inp.full_retail_price || 100);
-    var cogs = Math.max(0, inp.cogs || 0);
-    var disc = Math.min(90, Math.max(0, inp.discount_code_pct || 0)) / 100;
-    var comm = Math.min(50, Math.max(0, inp.creator_commission_pct || 0)) / 100;
-    var ship = Math.max(0, inp.fixed_shipping_cost || 0);
-
-    var discountedPrice = price * (1 - disc);
-    var creatorFee = discountedPrice * comm;
-    var regularProfit = price - cogs - ship;
-    var promoProfit = discountedPrice - cogs - ship - creatorFee;
-    var marginErosion = regularProfit - promoProfit;
-
+    var uses = Math.max(0, inp.code_usage_count || 0);
+    var disc = Math.min(90, Math.max(0, inp.discount_pct || 0)) / 100;
+    var gross = Math.max(0, inp.total_code_gross_revenue || 0);
+    var fee = Math.max(0, inp.influencer_fee_paid || 0);
+    var leak = Math.min(100, Math.max(0, inp.estimated_leakage_pct == null ? 20 : inp.estimated_leakage_pct)) / 100;
+    var discountBleed = Math.max(0, (disc < 1 ? gross / (1 - disc) : gross) - gross);
+    var leakageRevenue = gross * leak;
+    var incrementalRevenue = Math.max(0, gross - leakageRevenue);
+    var incrementalOrders = uses * (1 - leak);
+    var netContribution = incrementalRevenue - fee - (discountBleed * (1 - leak));
+    var roas = fee > 0 ? incrementalRevenue / fee : 0;
+    var costPerIncremental = incrementalOrders > 0 ? (fee + discountBleed * (1 - leak)) / incrementalOrders : 0;
+    var avgOrder = uses > 0 ? gross / uses : 0;
+    var verdict = netContribution > fee ? 'renew' : (netContribution > 0 ? 'renegotiate' : 'terminate');
     var isAr = (lang === 'ar');
+    var verdictText = { renew: isAr ? 'جدّد الكود' : 'Renew Code', renegotiate: isAr ? 'أعد التفاوض' : 'Renegotiate', terminate: isAr ? 'أوقف الكود' : 'Terminate Code' }[verdict];
     return {
       metrics: [
-        { label: isAr ? 'صافي الربح مع كود المؤثر' : 'Net Profit with Promo Code', val: promoProfit.toFixed(2) },
-        { label: isAr ? 'تآكل هامش الربح' : 'Profit Margin Erosion', val: '-' + marginErosion.toFixed(2) },
-        { label: isAr ? 'نسبة الربح المتبقية' : 'Retained Net Margin %', val: ((promoProfit / discountedPrice) * 100).toFixed(1) + '%' }
+        { label: isAr ? 'إجمالي قيمة الخصم الممنوح' : 'Total Discount Bleed Given Away', val: discountBleed.toFixed(2) },
+        { label: isAr ? 'المبيعات الإضافية الحقيقية' : 'True Incremental Sales', val: incrementalRevenue.toFixed(2) },
+        { label: isAr ? 'العائد على رسوم المؤثر' : 'Incremental ROAS on Influencer Fee', val: roas.toFixed(2) + 'x' }
       ],
       breakdown: [
-        { label: isAr ? 'سعر البيع الأصلي قبل العرض' : 'Regular Retail Price', val: price.toFixed(2) },
-        { label: isAr ? 'سعر البيع بعد خصم الكود للعميل' : 'Discounted Consumer Price', val: discountedPrice.toFixed(2) },
-        { label: isAr ? 'عمولة المؤثر المخصومة' : 'Creator Commission Paid', val: creatorFee.toFixed(2) },
-        { label: isAr ? 'صافي الربح للطلب الواحد' : 'True Net Profit per Unit', val: promoProfit.toFixed(2) },
-        { label: isAr ? 'حجم المبيعات الإضافي المطلوب للتعويض' : 'Volume Multiplier to Match Profit', val: (promoProfit > 0 ? (regularProfit / promoProfit).toFixed(2) + 'x' : 'Infinite') }
+        { label: isAr ? 'مبيعات الكود الإجمالية' : 'Total Gross Sales from Code', val: gross.toFixed(2) + ' (' + uses.toLocaleString() + (isAr ? ' استخدام' : ' uses') + ')' },
+        { label: isAr ? 'متوسط قيمة الطلب بالكود' : 'Average Code Order Value', val: avgOrder.toFixed(2) },
+        { label: isAr ? 'مبيعات التسرب العضوي المستبعدة' : 'Organic Leakage Excluded', val: leakageRevenue.toFixed(2) + ' (' + (leak * 100).toFixed(0) + '%)' },
+        { label: isAr ? 'صافي المساهمة بعد الرسوم والخصم' : 'Net Contribution After Fee & Discount', val: netContribution.toFixed(2) },
+        { label: isAr ? 'تكلفة العميل الإضافي الحقيقي' : 'Cost per Truly Incremental Customer', val: costPerIncremental.toFixed(2) },
+        { label: isAr ? 'قرار تمديد الكود' : 'Code Extension Verdict', val: verdictText }
       ],
-      alert: {
-        type: promoProfit > 0 ? 'success' : 'danger',
-        title: isAr ? (promoProfit > 0 ? 'كود الخصم يحافظ على الربحية' : 'تنبيه: كود الخصم يسبب خسارة مباشرة!') : 'Margin Erosion Verdict',
-        text: isAr ? 'يجب أن تزيد مبيعات الكود بنسبة لا تقل عن التعويض الرياضي لتبرير تقديم هذا الخصم والعمولة.' : 'Ensure influencer order volume compensates for the margin compression.'
-      }
+      alert: { type: verdict === 'terminate' ? 'danger' : (verdict === 'renew' ? 'success' : 'warning'),
+        title: isAr ? 'قرار الكود: ' + verdictText : 'Code Verdict: ' + verdictText,
+        text: isAr ? 'الحساب يستبعد التسرب العضوي قبل مقارنة النتيجة برسوم المؤثر وقيمة الخصم.' : 'Organic leakage is excluded before comparing results against the influencer fee and discount cost.' }
     };
   }
 

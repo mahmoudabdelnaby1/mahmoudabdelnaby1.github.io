@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-047';
   var outputsList = ["Regulatory Risk Score (Low / Moderate / High Risk)", "Jurisdiction-Specific Mandatory Disclosures (e.g. Ministry of Commerce permit for raffles)", "Flagged Potential Cultural / Religious Sensitivities", "Actionable Pre-Launch Compliance Checklist"];
-  var defaultValues = {"ad_concept_summary": "إعلان ترويجي لمنتجات تجميل وعناية بالبشرة يبرز نتائج سريعة خلال 3 أيام.", "target_country": "ksa", "content_elements": "medical_claims,influencer_disclosure"};
+  var defaultValues = {"target_market": "saudi_arabia", "campaign_type": "health_beauty", "creative_elements": "إعلان ترويجي لمنتجات تجميل وعناية بالبشرة يبرز نتائج سريعة خلال 3 أيام مع خصم خاص"};
 
   function getInputs() {
     var inputs = {};
@@ -36,47 +36,58 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var ctry = inp.target_country || 'ksa';
-
-    var checks = [];
-    if (ctry === 'ksa') {
-      checks = [
-        { item: 'ترخيص موثوق (Mawthoq)', status: 'إلزامي للمؤثرين السعوديين والأجانب داخل المملكة' },
-        { item: 'موافقة هيئة الغذاء والدواء (SFDA)', status: 'ممنوع الادعاءات الطبية العلاجية غير المثبتة' },
-        { item: 'احترام القيم والذوق العام', status: 'الالتزام بضوابط اللائحة التنفيذية للنشر والإعلام' },
-        { item: 'الوضوح السعري وضريبة القيمة المضافة', status: 'ذكر الأسعار شاملة ضريبة الـ 15% دون تضليل' }
-      ];
-    } else if (ctry === 'uae') {
-      checks = [
-        { item: 'رخصة المؤثرين (National Media Council)', status: 'إلزامية للإعلانات التجارية المدفوعة' },
-        { item: 'شفافية الإعلان والإفصاح (#ad)', status: 'وجوب وضع وسم #إعلان بشكل واضح وظاهر' },
-        { item: 'دقة الأسعار ورسوم الشحن', status: 'توضيح كافة الرسوم الإضافية قبل إتمام الطلب' }
-      ];
-    } else {
-      checks = [
-        { item: 'شروط جهاز حماية المستهلك', status: 'إيضاح سياسة الاسترجاع (14-30 يوماً)' },
-        { item: 'السعر النهائي بالجنيه شامل الضريبة', status: 'حظر بيع السلع للمستهلك دون فواتير رسمية' }
-      ];
-    }
-
+    function str(v,d){var s=String(v==null?'':v).trim();return s?s:d;}
     var isAr = (lang === 'ar');
+    var market = inp.target_market || 'saudi_arabia';
+    var type = inp.campaign_type || 'general_retail';
+    var creative = str(inp.creative_elements, '');
+    var marketChecks = {
+      saudi_arabia: {name:{en:'Saudi Arabia',ar:'السعودية'}, items:[
+        {en:'Mawthoq license for creators advertising in KSA', ar:'ترخيص موثوق للمؤثرين المعلنين داخل المملكة'},
+        {en:'SFDA rules: no unproven medical or curative claims', ar:'ضوابط هيئة الغذاء والدواء: ممنوع الادعاءات الطبية غير المثبتة'},
+        {en:'Prices shown VAT-inclusive (15%) with no misleading totals', ar:'ذكر الأسعار شاملة ضريبة القيمة المضافة 15% دون تضليل'}]},
+      uae: {name:{en:'UAE',ar:'الإمارات'}, items:[
+        {en:'National Media Council advertiser license for paid ads', ar:'رخصة الإعلان من المجلس الوطني للإعلام للإعلانات المدفوعة'},
+        {en:'Clear #ad disclosure on every paid placement', ar:'وضع وسم #إعلان بشكل واضح في كل محتوى مدفوع'},
+        {en:'Full price transparency including shipping and extra fees', ar:'توضيح السعر الكامل شاملاً الشحن والرسوم الإضافية'}]},
+      egypt: {name:{en:'Egypt',ar:'مصر'}, items:[
+        {en:'Consumer Protection Agency: clear return policy (14-30 days)', ar:'جهاز حماية المستهلك: إيضاح سياسة الاسترجاع 14-30 يوماً'},
+        {en:'Final price in EGP including tax, with official invoice', ar:'السعر النهائي بالجنيه شامل الضريبة مع فاتورة رسمية'},
+        {en:'No misleading discount or fake scarcity claims', ar:'حظر الخصومات الوهمية وادعاءات الندرة المضللة'}]},
+      pan_arab: {name:{en:'Pan-Arab',ar:'عموم الدول العربية'}, items:[
+        {en:'Apply the strictest market rule across all targeted countries', ar:'تطبيق القاعدة الأشد بين كل الدول المستهدفة'},
+        {en:'Arabic copy reviewed per dialect; avoid locally offensive terms', ar:'مراجعة النص العربي حسب اللهجة وتجنب الألفاظ المسيئة محلياً'},
+        {en:'Currency, tax and shipping terms stated per destination country', ar:'ذكر العملة والضريبة والشحن حسب دولة الوصول'}]}
+    };
+    var typeChecks = {
+      discounts_competitions: {name:{en:'Discounts / Competitions',ar:'خصومات ومسابقات'}, item:{en:'Competition/discount terms, dates and winner selection published clearly', ar:'نشر شروط المسابقة أو الخصم والتواريخ وآلية اختيار الفائزين بوضوح'}},
+      health_beauty: {name:{en:'Health / Beauty',ar:'صحة وتجميل'}, item:{en:'No before/after or guaranteed-result claims without approved evidence', ar:'ممنوع وعود النتائج المضمونة أو صور قبل وبعد دون دليل معتمد'}},
+      finance: {name:{en:'Finance',ar:'تمويل وخدمات مالية'}, item:{en:'Licensed-entity disclosure and full cost/APR transparency required', ar:'الإفصاح عن الجهة المرخصة والتكلفة الكاملة ونسبة الفائدة بوضوح'}},
+      general_retail: {name:{en:'General Retail',ar:'تجزئة عامة'}, item:{en:'Product specs, stock status and delivery time stated accurately', ar:'ذكر مواصفات المنتج وحالة المخزون ومدة التوصيل بدقة'}}
+    };
+    var mk = marketChecks[market] || marketChecks.saudi_arabia;
+    var tp = typeChecks[type] || typeChecks.general_retail;
+    var risky = ['guaranteed','cure','علاج نهائي','نتائج مضمونة','مضمون 100','free money','ربح مضمون','قبل وبعد','before and after'];
+    var lower = creative.toLowerCase();
+    var flags = risky.filter(function(w){ return lower.indexOf(w.toLowerCase()) >= 0; });
+    var words = creative ? creative.split(/\s+/).filter(function(w){return w.length>0;}).length : 0;
+    var checksText = mk.items.concat([tp.item]).map(function(c,i){ return (i+1) + '. ' + (isAr ? c.ar : c.en); }).join('\n');
     return {
       metrics: [
-        { label: isAr ? 'عدد الاشتراطات التنظيمية' : 'Mandatory Regulations', val: checks.length + ' checks' },
-        { label: isAr ? 'السوق الرقابي' : 'Governing Jurisdiction', val: ctry.toUpperCase() },
-        { label: isAr ? 'جاهزية الاعتماد' : 'Compliance Readiness', val: isAr ? 'جاهز للمطابقة' : 'Ready' }
+        { label: isAr ? 'عدد الاشتراطات التنظيمية' : 'Mandatory Regulations', val: (mk.items.length + 1) + ' checks' },
+        { label: isAr ? 'السوق الرقابي' : 'Governing Jurisdiction', val: isAr ? mk.name.ar : mk.name.en },
+        { label: isAr ? 'مخاطر نص الإعلان' : 'Creative Copy Risk', val: flags.length ? (isAr ? 'مرتفعة: عبارات تحتاج مراجعة' : 'High: phrases need review') : (isAr ? 'منخفضة' : 'Low') }
       ],
-      breakdown: checks.map(function(c) {
-        return { label: c.item, val: c.status };
-      }),
-      alert: {
-        type: 'info',
-        title: isAr ? 'قائمة الفحص النظامي قبل إطلاق الحملة' : 'Ad Regulatory Compliance Matrix',
-        text: isAr ? 'مخالفة ضوابط الإعلانات في السعودية والإمارات تعرض الحساب الإعلاني للإيقاف الفوري وغرامات نظامية.' : 'Non-compliant ad copy risks immediate Meta/TikTok account suspension.'
-      }
+      breakdown: [
+        { label: isAr ? 'قائمة الفحص للسوق ونوع الحملة' : 'Checklist for Market & Campaign Type', val: checksText },
+        { label: isAr ? 'السوق ونوع الحملة' : 'Market & Campaign Type', val: (isAr ? mk.name.ar : mk.name.en) + ' — ' + (isAr ? tp.name.ar : tp.name.en) },
+        { label: isAr ? 'فحص نص الإعلان' : 'Creative Copy Scan', val: words + (isAr ? ' كلمة تم فحصها' : ' words scanned') + (flags.length ? ((isAr ? ' · عبارات خطرة: ' : ' · flagged: ') + flags.join(', ')) : (isAr ? ' · لا عبارات خطرة مكتشفة' : ' · no risky phrases detected')) },
+        { label: isAr ? 'نص الإعلان المدخل' : 'Entered Ad Copy', val: creative || (isAr ? 'لم يُدخل نص بعد' : 'No copy entered yet') }
+      ],
+      alert: { type: flags.length ? 'warning' : 'info', title: isAr ? 'قائمة الفحص النظامي قبل إطلاق الحملة' : 'Ad Regulatory Compliance Matrix',
+        text: isAr ? 'مخالفة ضوابط الإعلانات في السعودية والإمارات تعرض الحساب الإعلاني للإيقاف الفوري وغرامات نظامية.' : 'Non-compliant ad copy risks immediate Meta/TikTok account suspension.' }
     };
   }
-
 
   function updateUI() {
     var inputs = getInputs();

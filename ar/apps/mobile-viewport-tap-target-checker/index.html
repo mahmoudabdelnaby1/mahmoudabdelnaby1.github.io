@@ -55,21 +55,25 @@
               <span data-en="Button Width (Full Width 100% / Auto / Fixed Pixels)" data-ar="عرض الزر (كامل الشاشة 100% أو تلقائي)">عرض الزر (كامل الشاشة 100% أو تلقائي)</span><span class="required">*</span>
             </label>
             <select id="button_width_type" class="form-control">
-
+              <option value="full_width" data-en="Full width (100%)" data-ar="عرض كامل (100%)" selected>عرض كامل (100%)</option>
+              <option value="auto" data-en="Auto width" data-ar="عرض تلقائي">عرض تلقائي</option>
+              <option value="fixed_px" data-en="Fixed pixels" data-ar="عرض ثابت بالبكسل">عرض ثابت بالبكسل</option>
             </select>
           </div>
           <div class="form-group">
             <label class="form-label" for="spacing_between_links_px">
               <span data-en="Spacing Between Adjacent Clickable Items (Pixels)" data-ar="المسافة الفاصلة بين الروابط أو الأزرار المتجاورة">المسافة الفاصلة بين الروابط أو الأزرار المتجاورة</span><span class="required">*</span>
             </label>
-            <input type="number" id="spacing_between_links_px" class="form-control" value="" step="1">
+            <input type="number" id="spacing_between_links_px" class="form-control" value="12" step="1">
           </div>
           <div class="form-group">
             <label class="form-label" for="thumb_zone_position">
               <span data-en="Screen Placement (Sticky Bottom Bar / Middle of Page / Top Header)" data-ar="موقع الزر بالنسبة لمنطقة الإبهام">موقع الزر بالنسبة لمنطقة الإبهام</span><span class="required">*</span>
             </label>
             <select id="thumb_zone_position" class="form-control">
-
+              <option value="sticky_bottom" data-en="Sticky bottom bar" data-ar="شريط ثابت أسفل الشاشة" selected>شريط ثابت أسفل الشاشة</option>
+              <option value="middle" data-en="Middle of page" data-ar="منتصف الصفحة">منتصف الصفحة</option>
+              <option value="top_header" data-en="Top header" data-ar="أعلى الصفحة (الهيدر)">أعلى الصفحة (الهيدر)</option>
             </select>
           </div>
           <div style="display:flex;gap:0.75rem;margin-top:1.5rem;flex-wrap:wrap;">

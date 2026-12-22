@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-078';
   var outputsList = ["Total Potential Search Market Demand (Total Available Impressions)", "Uncaptured Impressions Due to Budget Limits", "Uncaptured Impressions Due to Poor Ad Rank/Bids", "Required Budget Increase to Capture 80% Impression Share", "Primary Action Priority (Add Budget vs Fix Landing Page & Quality Score)"];
-  var defaultValues = {"search_impression_share_pct": 42, "lost_is_budget_pct": 38, "lost_is_rank_pct": 20, "current_monthly_spend": 12000, "current_conversions": 350};
+  var defaultValues = {"current_impressions":42000,"impression_share_pct":42,"lost_is_budget_pct":38,"lost_is_rank_pct":20,"average_cpc":4};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/,/g, '').replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -35,38 +35,28 @@
 
   // Specific Application Calculation Engine
 
+
   function calculateApp(inp, lang) {
-    var isShare = Math.min(100, Math.max(1, inp.search_impression_share_pct || 40)) / 100;
-    var lostBudget = Math.min(100, Math.max(0, inp.lost_is_budget_pct || 30)) / 100;
-    var lostRank = Math.min(100, Math.max(0, inp.lost_is_rank_pct || 20)) / 100;
-    var spend = Math.max(100, inp.current_monthly_spend || 5000);
-    var convs = Math.max(1, inp.current_conversions || 100);
-
-    var totalMarketOpportunitySpend = spend / isShare;
-    var lostBudgetMoney = totalMarketOpportunitySpend * lostBudget;
-    var lostConversionsDueToBudget = Math.round((convs / isShare) * lostBudget);
-
-    var isAr = (lang === 'ar');
-    return {
-      metrics: [
-        { label: isAr ? 'التحويلات المفقودة بسبب نقص الميزانية' : 'Lost Conversions (Budget)', val: '+' + lostConversionsDueToBudget + ' convs' },
-        { label: isAr ? 'حصة الظهور المهدرة بسبب الميزانية' : 'Lost Impression Share (Budget)', val: (lostBudget*100).toFixed(1) + '%' },
-        { label: isAr ? 'ميزانية التوسع الآمن المتاحة' : 'Uncapped Demand Budget', val: '$' + Math.round(lostBudgetMoney).toLocaleString() }
-      ],
-      breakdown: [
-        { label: isAr ? 'حصة الظهور الحالية في البحث' : 'Current Search Impression Share', val: (isShare*100).toFixed(1) + '%' },
-        { label: isAr ? 'حصة الظهور الضائعة بسبب نفاد الميزانية' : 'Lost IS (Budget)', val: (lostBudget*100).toFixed(1) + '%' },
-        { label: isAr ? 'حصة الظهور الضائعة بسبب رتبة المزاد والـ Quality Score' : 'Lost IS (Rank)', val: (lostRank*100).toFixed(1) + '%' },
-        { label: isAr ? 'الفرصة التوسعية المضمونة بدون منافسة جديدة' : 'Safe Scaling Headroom', val: '+' + lostConversionsDueToBudget + ' orders ready to capture' }
-      ],
-      alert: {
-        type: lostBudget > 0.25 ? 'warning' : 'success',
-        title: isAr ? ('حصة ضائعة بالميزانية: ' + (lostBudget*100).toFixed(0) + '%') : ('Lost IS Budget: ' + (lostBudget*100).toFixed(0) + '%'),
-        text: isAr ? 'أنت تخسر عملاء يبحثون عنك بالاسم لأن حملتك تنفد ميزانيتها مبكراً كل يوم! زيادة الميزانية هنا ستولد مبيعات فورية بنفس التكلفة.' : 'Campaign is budget-capped; increasing daily caps immediately captures existing high-intent searchers.'
-      }
-    };
+    var num=function(v,d){var n=parseFloat(String(v==null?'':v).replace(/,/g,'').replace(/[^0-9.\-]/g,''));return isFinite(n)?n:d;}; var isAr=(lang==='ar');
+    var impressions=Math.max(0,num(inp.current_impressions,42000));
+    var share=Math.min(95,Math.max(1,num(inp.impression_share_pct,42)));
+    var lostB=Math.min(95,Math.max(0,num(inp.lost_is_budget_pct,38))), lostR=Math.min(95,Math.max(0,num(inp.lost_is_rank_pct,20)));
+    var cpc=Math.max(0,num(inp.average_cpc,4)), totalMarket=impressions/(share/100);
+    var lostBImpr=totalMarket*lostB/100, lostRImpr=totalMarket*lostR/100, ctr=0.05;
+    var extraClicks=lostBImpr*ctr, extraBudget=extraClicks*cpc;
+    var to80=Math.max(0,totalMarket*0.8-impressions)*ctr*cpc;
+    var priority=lostB>=lostR?(isAr?'زيادة الميزانية أولاً':'Add budget first'):(isAr?'تحسين الترتيب والجودة أولاً':'Fix rank / Quality Score first');
+    return {metrics:[{label:isAr?'مرات ظهور ضائعة بسبب الميزانية':'Impressions Lost to Budget',val:Math.round(lostBImpr).toLocaleString()},
+      {label:isAr?'إجمالي طلب السوق المتاح':'Total Available Market Impressions',val:Math.round(totalMarket).toLocaleString()},
+      {label:isAr?'ميزانية إضافية لالتقاط الضائع بالميزانية':'Extra Budget to Capture Budget-Lost Demand',val:Math.round(extraBudget).toLocaleString()}],
+    breakdown:[{label:isAr?'حصة الظهور الحالية':'Current Impression Share',val:share.toFixed(1)+'% · '+Math.round(impressions).toLocaleString()+' / '+Math.round(totalMarket).toLocaleString()},
+      {label:isAr?'ضائع بسبب الميزانية':'Lost IS (Budget)',val:lostB.toFixed(1)+'% · '+Math.round(lostBImpr).toLocaleString()+(isAr?' ظهور':' impressions')},
+      {label:isAr?'ضائع بسبب الترتيب':'Lost IS (Rank)',val:lostR.toFixed(1)+'% · '+Math.round(lostRImpr).toLocaleString()+(isAr?' ظهور':' impressions')},
+      {label:isAr?'نقرات إضافية متوقعة (افتراض CTR 5%)':'Extra Clicks at Assumed 5% CTR',val:Math.round(extraClicks).toLocaleString()+' × CPC '+cpc+' = '+Math.round(extraBudget).toLocaleString()},
+      {label:isAr?'ميزانية الوصول إلى 80% حصة ظهور':'Budget to Reach 80% Impression Share',val:Math.round(to80).toLocaleString()+' · '+priority}],
+    alert:{type:lostB>25?'warning':'success',title:priority,
+      text:isAr?'إذا كان الضائع بالميزانية أكبر، فالحملة مقيدة بالإنفاق وزيادة الحد اليومي تلتقط طلبًا موجودًا؛ وإذا كان الضائع بالترتيب أكبر، حسّن الجودة والعروض أولاً. تقدير النقرات يفترض CTR قدره 5%.':'If budget-lost share dominates, the campaign is spend-capped and raising caps captures existing demand; if rank-lost dominates, fix quality and bids first. Click estimates assume 5% CTR.'}};
   }
-
 
   function updateUI() {
     var inputs = getInputs();

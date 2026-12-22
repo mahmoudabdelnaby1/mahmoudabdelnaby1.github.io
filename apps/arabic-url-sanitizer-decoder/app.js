@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-030';
   var outputsList = ["Sanitized Clean URL", "Decoded Readable Arabic URL", "Extracted Query Parameters Table", "URL Component Inspector (Protocol, Host, Path, Hash)"];
-  var defaultValues = {"raw_url": "https://store.sa/%D8%B9%D8%B7%D9%88%D8%B1-%D8%B1%D8%AC%D8%A7%D9%84%D9%8A%D8%A9?utm_source=snap&ref=%D8%B9%D8%B1%D8%B6", "decode_percent_encoding": "yes", "enforce_lowercase": "yes"};
+  var defaultValues = {"raw_url": "https://store.sa/%D8%B9%D8%B7%D9%88%D8%B1-%D8%B1%D8%AC%D8%A7%D9%84%D9%8A%D8%A9?utm_source=snap&ref=%D8%B9%D8%B1%D8%B6", "strip_tracking_params": "yes", "target_action": "decode"};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,45 +36,97 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var raw = inp.raw_url || '';
-    var decode = (inp.decode_percent_encoding === 'yes');
-    var lower = (inp.enforce_lowercase === 'yes');
+    var raw = (inp.raw_url || '').trim();
+    var strip = (inp.strip_tracking_params !== 'no');
+    var action = inp.target_action || 'decode';
+    var isAr = (lang === 'ar');
 
+    var removed = [];
+    var keptParams = [];
     var cleaned = raw;
-    try {
-      if (decode) {
-        cleaned = decodeURIComponent(cleaned);
-      }
-    } catch(e) {}
-
-    if (lower) {
-      // Lowercase protocol and host, preserve path casing
-      try {
-        var u = new URL(cleaned);
-        u.hostname = u.hostname.toLowerCase();
-        u.protocol = u.protocol.toLowerCase();
-        cleaned = u.toString();
-      } catch(e) {}
+    var qIndex = cleaned.indexOf('?');
+    if (qIndex !== -1) {
+      var basePart = cleaned.substring(0, qIndex);
+      var query = cleaned.substring(qIndex + 1);
+      var hash = '';
+      var hIndex = query.indexOf('#');
+      if (hIndex !== -1) { hash = query.substring(hIndex); query = query.substring(0, hIndex); }
+      query.split('&').filter(function(p) { return p.length > 0; }).forEach(function(pair) {
+        var key = pair.split('=')[0].toLowerCase();
+        var isTracking = key.indexOf('utm_') === 0 || ['fbclid','gclid','dclid','msclkid','ttclid','ref','mc_cid','mc_eid'].indexOf(key) !== -1;
+        if (strip && isTracking) { removed.push(key); } else { keptParams.push(pair); }
+      });
+      cleaned = basePart + (keptParams.length ? '?' + keptParams.join('&') : '') + hash;
     }
 
-    var isAr = (lang === 'ar');
+    if (action === 'decode' || action === 'beautify') {
+      try { cleaned = decodeURIComponent(cleaned); } catch (e) {}
+    }
+    if (action === 'beautify') {
+      // Actually normalize the slug: lowercase, hyphens, strip diacritics and unsafe chars.
+      var slugify = function(seg) {
+        var t = seg;
+        try { t = t.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) {}
+        t = t.replace(/[\u064b-\u065f\u0670\u0640]/g, ''); // Arabic tashkeel + tatweel
+        t = t.toLowerCase()
+          .replace(/[\s_]+/g, '-')
+          .replace(/[^\p{L}\p{N}\-.~]+/gu, '-')
+          .replace(/-+/g, '-')
+          .replace(/^-+|-+$/g, '');
+        return t;
+      };
+      var m = cleaned.match(/^(https?:\/\/)([^\/?#]+)([^?#]*)(\?[^#]*)?(#.*)?$/i);
+      if (m) {
+        var path = (m[3] || '').split('/').map(function(seg) { return seg ? slugify(seg) : seg; }).join('/');
+        cleaned = m[1].toLowerCase() + m[2].toLowerCase() + path.replace(/\/+$/, '') + (m[4] || '') + (m[5] || '');
+      } else {
+        cleaned = slugify(cleaned);
+      }
+    }
+    if (action === 'encode') {
+      try { cleaned = encodeURI(decodeURIComponent(cleaned)); } catch (e) { try { cleaned = encodeURI(cleaned); } catch (e2) {} }
+    }
+
+    var isValidUrl = /^https?:\/\/[^\s\/?#]+\.[a-z]{2,}([\/?#][^\s]*)?$/i.test(cleaned);
+    var actionLabel = action === 'encode' ? (isAr ? 'مشفر وآمن للمشاركة' : 'Encoded, share-safe')
+      : action === 'beautify' ? (isAr ? 'مجمّل: أحرف صغيرة وشرطات وبدون رموز غير آمنة' : 'Beautified: lowercase, hyphenated, unsafe chars stripped')
+      : (isAr ? 'مفكوك التشفير ومقروء' : 'Decoded & readable');
+    var verdict, alertTitle, alertText, alertType;
+    if (!raw) {
+      verdict = isAr ? 'لا يوجد رابط بعد — أدخل رابطًا أولًا' : 'No URL yet — enter a URL first';
+      alertType = 'warning';
+      alertTitle = isAr ? 'أدخل رابطًا للبدء' : 'Enter a URL to Start';
+      alertText = isAr ? 'الحقل فارغ، فلا يوجد ما يمكن تنظيفه أو مشاركته بعد.' : 'The field is empty, so there is nothing to clean or share yet.';
+    } else if (!isValidUrl) {
+      verdict = isAr ? 'غير صالح للمشاركة — ليس رابطًا صحيحًا (يحتاج https:// ونطاقًا)' : 'Not shareable — not a valid URL (needs https:// and a domain)';
+      alertType = 'warning';
+      alertTitle = isAr ? 'هذا ليس رابطًا صحيحًا' : 'This Is Not a Valid URL';
+      alertText = isAr ? 'تحقق أن الإدخال يبدأ بـ https:// ويحتوي على نطاق مثل store.sa قبل المشاركة.' : 'Check the input starts with https:// and contains a domain such as store.sa before sharing.';
+    } else if (action === 'encode') {
+      verdict = isAr ? 'صالح وآمن للمشاركة (مشفر)' : 'Valid and share-safe (encoded)';
+      alertType = 'success';
+      alertTitle = isAr ? 'رابط صالح ومشفر للمشاركة' : 'Valid URL, Encoded for Sharing';
+      alertText = isAr ? 'الصيغة المشفرة آمنة للنسخ في الإعلانات والرسائل دون أن تنكسر الأحرف العربية.' : 'The encoded form is safe to paste into ads and messages without Arabic characters breaking.';
+    } else {
+      verdict = isAr ? 'رابط صالح ومقروء — بعض المنصات قد تعيد تشفير العربية عند النشر' : 'Valid, readable URL — some platforms may re-encode Arabic when posting';
+      alertType = 'success';
+      alertTitle = isAr ? 'رابط صالح ومقروء' : 'Valid, Readable URL';
+      alertText = isAr ? 'الرابط مقروء للبشر؛ عند النشر في بعض المنصات قد يتحول تلقائيًا للصيغة المشفرة، وهذا طبيعي ولا يكسر الرابط.' : 'Readable for humans; some platforms automatically convert it to the encoded form when posting, which is normal and does not break the link.';
+    }
+
     return {
       metrics: [
-        { label: isAr ? 'الرابط النظيف المقروء' : 'Sanitized Readable URL', val: cleaned.substring(0, 35) + '...' },
+        { label: isAr ? 'الرابط النظيف المقروء' : 'Sanitized Readable URL', val: cleaned ? cleaned.substring(0, 35) + (cleaned.length > 35 ? '...' : '') : (isAr ? '— فارغ —' : '— empty —') },
         { label: isAr ? 'حجم الرابط بعد التنظيف' : 'Character Count', val: cleaned.length + ' chars' },
-        { label: isAr ? 'التوفير في الطول' : 'Reduction vs Encoded', val: Math.max(0, raw.length - cleaned.length) + ' chars saved' }
+        { label: isAr ? 'بارامترات التتبع المحذوفة' : 'Tracking Params Removed', val: removed.length + (removed.length ? ' (' + removed.join(', ') + ')' : '') }
       ],
       breakdown: [
-        { label: isAr ? 'الرابط المعالج النهائي' : 'Clean Sanitized URL', val: cleaned },
-        { label: isAr ? 'الرابط الأصلي المشفر' : 'Original Raw Encoded URL', val: raw },
-        { label: isAr ? 'عدد الحروف المحذوفة من التشفير' : 'Bytes Saved from Decoding', val: Math.max(0, raw.length - cleaned.length).toString() },
-        { label: isAr ? 'حالة التوافق مع المشاركة الاجتماعية' : 'Shareability Verdict', val: isAr ? 'جاهز للمشاركة المباشرة' : '100% Human & Bot Readable' }
+        { label: isAr ? 'الرابط المعالج النهائي' : 'Clean Sanitized URL', val: cleaned || (isAr ? '(فارغ)' : '(empty)') },
+        { label: isAr ? 'الرابط الأصلي المشفر' : 'Original Raw Encoded URL', val: raw || (isAr ? '(فارغ)' : '(empty)') },
+        { label: isAr ? 'الإجراء المنفذ' : 'Action Applied', val: actionLabel + ' · ' + (strip ? (isAr ? 'حذف التتبع: نعم' : 'strip tracking: yes') : (isAr ? 'حذف التتبع: لا' : 'strip tracking: no')) + ' · ' + keptParams.length + (isAr ? ' بارامتر متبقي' : ' params kept') },
+        { label: isAr ? 'حالة التوافق مع المشاركة الاجتماعية' : 'Shareability Verdict', val: verdict }
       ],
-      alert: {
-        type: 'success',
-        title: isAr ? 'تم تنظيف وفك تشفير الرابط بنجاح' : 'URL Decoded & Sanitized',
-        text: isAr ? 'الرابط الآن مقروء وسهل المشاركة ولا يحتوي على الرموز المشفرة الطويلة التي تنفر المستخدمين.' : 'Eliminated percent-encoded gibberish for clean social sharing.'
-      }
+      alert: { type: alertType, title: alertTitle, text: alertText }
     };
   }
 

@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-080';
   var outputsList = ["Gross Profit Generated from Marketing", "Total Fully-Loaded Marketing Expenses", "Net Profit Added to Business Bottom-Line", "True ROMI Percentage % (e.g. +145% Return)", "Comparison: Platform Reported ROAS vs True Enterprise ROMI"];
-  var defaultValues = {"marketing_investment": 30000, "gross_revenue_generated": 140000, "product_cogs_pct": 38, "operating_overhead_pct": 15, "tax_vat_rate_pct": 15};
+  var defaultValues = {"marketing_attributed_revenue": 140000, "gross_profit_margin_pct": 47, "direct_ad_spend": 20000, "agency_retainers": 7000, "software_and_tools_cost": 3000};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/,/g, '').replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,36 +36,32 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var mkt = Math.max(1, inp.marketing_investment || 10000);
-    var rev = Math.max(1, inp.gross_revenue_generated || 50000);
-    var cogsPct = Math.min(90, Math.max(0, inp.product_cogs_pct || 40)) / 100;
-    var opexPct = Math.min(50, Math.max(0, inp.operating_overhead_pct || 15)) / 100;
-
-    var cogs = rev * cogsPct;
-    var opex = rev * opexPct;
-    var netProfitBeforeMkt = rev - cogs - opex;
-    var finalNetProfit = netProfitBeforeMkt - mkt;
-    var romi = (finalNetProfit / mkt) * 100;
-
+    var rev = Math.max(0, inp.marketing_attributed_revenue || 0);
+    var margin = Math.min(100, Math.max(0, inp.gross_profit_margin_pct || 0)) / 100;
+    var adSpend = Math.max(0, inp.direct_ad_spend || 0);
+    var retainers = Math.max(0, inp.agency_retainers || 0);
+    var tools = Math.max(0, inp.software_and_tools_cost || 0);
+    var grossProfit = rev * margin;
+    var totalMarketing = adSpend + retainers + tools;
+    var netProfit = grossProfit - totalMarketing;
+    var romi = totalMarketing > 0 ? (netProfit / totalMarketing) * 100 : 0;
+    var breakEvenRevenue = margin > 0 ? totalMarketing / margin : 0;
     var isAr = (lang === 'ar');
     return {
       metrics: [
         { label: isAr ? 'العائد الحقيقي على الاستثمار التسويقي (ROMI)' : 'True ROMI %', val: (romi >= 0 ? '+' : '') + romi.toFixed(1) + '%' },
-        { label: isAr ? 'صافي الربح الفعلي بعد كل التكاليف' : 'Final True Net Profit', val: '$' + finalNetProfit.toLocaleString() },
-        { label: isAr ? 'الربح الصافي لكل دولار تسويقي' : 'Net Cash per $ Spent', val: '$' + (finalNetProfit / mkt).toFixed(2) }
-      ],
+        { label: isAr ? 'صافي الربح بعد كل تكاليف التسويق' : 'Final True Net Profit', val: Math.round(netProfit).toLocaleString() },
+        { label: isAr ? 'الربح الصافي لكل وحدة إنفاق تسويقي' : 'Net Cash per Unit of Marketing Spend', val: totalMarketing > 0 ? (netProfit / totalMarketing).toFixed(2) : '0.00' }],
       breakdown: [
-        { label: isAr ? 'إجمالي المبيعات المحققة' : 'Gross Generated Revenue', val: '$' + rev.toLocaleString() },
-        { label: isAr ? 'تكلفة البضاعة المباعة (COGS)' : 'Product Costs (COGS)', val: '$' + cogs.toLocaleString() },
-        { label: isAr ? 'المصاريف التشغيلية والإدارية' : 'Operating Overheads', val: '$' + opex.toLocaleString() },
-        { label: isAr ? 'الميزانية التسويقية المنفقة' : 'Total Marketing Outlay', val: '$' + mkt.toLocaleString() },
-        { label: isAr ? 'صافي الربح الحقيقي المتبقي في الشركة' : 'Final Bottom-Line Net Profit', val: '$' + finalNetProfit.toLocaleString() }
-      ],
-      alert: {
-        type: romi > 0 ? 'success' : 'danger',
-        title: isAr ? ('مؤشر ROMI: ' + romi.toFixed(1) + '%') : ('True ROMI: ' + romi.toFixed(1) + '%'),
-        text: isAr ? (romi > 0 ? 'التسويق يولد ربحاً صافياً حقيقياً بعد احتساب البضاعة والمصاريف والضرائب.' : 'التسويق يحقق مبيعات شكلية ولكن بعد خصم البضاعة والمصاريف تتكبد الشركة خسائر.') : 'True ROMI accounts for full COGS and operations.'
-      }
+        { label: isAr ? 'الإيرادات المنسوبة للتسويق' : 'Marketing Attributed Revenue', val: rev.toLocaleString() },
+        { label: isAr ? 'إجمالي الربح قبل التسويق' : 'Gross Profit Before Marketing', val: Math.round(grossProfit).toLocaleString() + ' (' + (margin * 100).toFixed(0) + '%)' },
+        { label: isAr ? 'الإنفاق الإعلاني المباشر' : 'Direct Media Ad Spend', val: adSpend.toLocaleString() },
+        { label: isAr ? 'رسوم الوكالة والمستقلين' : 'Agency / Freelancer Retainers', val: retainers.toLocaleString() },
+        { label: isAr ? 'تكلفة الأدوات والبرامج' : 'Marketing Tools & Software Cost', val: tools.toLocaleString() },
+        { label: isAr ? 'إجمالي تكلفة التسويق' : 'Total Marketing Cost', val: totalMarketing.toLocaleString() },
+        { label: isAr ? 'إيرادات نقطة التعادل' : 'Break-Even Revenue Needed', val: Math.round(breakEvenRevenue).toLocaleString() }],
+      alert: { type: romi > 0 ? 'success' : 'danger', title: isAr ? ('مؤشر ROMI: ' + romi.toFixed(1) + '%') : ('True ROMI: ' + romi.toFixed(1) + '%'),
+        text: isAr ? (romi > 0 ? 'التسويق يولد ربحاً صافياً بعد هامش الربح وكل تكاليف التسويق.' : 'بعد هامش الربح وكل تكاليف التسويق لا يتبقى ربح صافي.') : (romi > 0 ? 'Marketing returns true net profit after gross margin and all marketing costs.' : 'After gross margin and all marketing costs, no net profit remains.') }
     };
   }
 

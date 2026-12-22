@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-090';
   var outputsList = ["Executive Case Study One-Pager (Bilingual Arabic/English)", "Prominent Metric Callout Cards (+X% Uplift, $ Saved, Time Cut)", "LinkedIn Carousel Storyboard Ready to Post", "Copyable Client Quote Pull-Out Snippet"];
-  var defaultValues = {"client_name_or_industry": "متجر أزياء فاخرة في الرياض", "starting_challenge": "ارتفاع تكلفة الـ CAC بنسبة 60% وانخفاض نسبة استلام طلبات الدفع عند الاستلام RTO إلى 65%", "solution_implemented": "تفعيل مسار تأكيد تلقائي عبر واتساب وإعادة هيكلة الإعلانات لتطبيق عروض الشحن المجاني الذكي", "quantified_metrics_achieved": "رفع نسبة الاستلام إلى 88% وخفض تكلفة الشحن المرتجع بنسبة 45% ومضاعفة الـ ROAS إلى 4.2x"};
+  var defaultValues = {"client_industry": "متجر أزياء فاخرة في الرياض", "core_challenge": "ارتفاع تكلفة الـ CAC بنسبة 60% وانخفاض نسبة استلام طلبات الدفع عند الاستلام RTO إلى 65%", "solution_implemented": "تفعيل مسار تأكيد تلقائي عبر واتساب وإعادة هيكلة الإعلانات لتطبيق عروض الشحن المجاني الذكي", "quantifiable_results": "رفع نسبة الاستلام إلى 88% وخفض تكلفة الشحن المرتجع بنسبة 45% ومضاعفة الـ ROAS إلى 4.2x"};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : 0; })(el.value);
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,10 +36,10 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var client = inp.client_name_or_industry || 'العميل';
-    var chal = inp.starting_challenge || 'التحدي الأولي';
+    var client = inp.client_industry || 'العميل';
+    var chal = inp.core_challenge || 'التحدي الأولي';
     var sol = inp.solution_implemented || 'الحل المنفذ';
-    var res = inp.quantified_metrics_achieved || 'النتائج المحققة';
+    var res = inp.quantifiable_results || 'النتائج المحققة';
 
     var storyboard = [
       { step: '1. التحدي والوضع السابق (Situation & Obstacle)', content: 'كان ' + client + ' يواجه: ' + chal },

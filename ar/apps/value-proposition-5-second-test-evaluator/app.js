@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-067';
   var outputsList = ["5-Second Clarity Score (0 - 100)", "Three Golden Questions Audit (1. What is this? 2. What's in it for me? 3. What do I do next?)", "Jargon & Vagueness Detector (Flags empty corporate buzzwords)", "Rewritten High-Clarity Headline Alternatives"];
-  var defaultValues = {"headline_text": "عطور فاخرة تمنحك حضوراً لا يُنسى بثبات يدوم 48 ساعة وبضمان استرجاع ذهبي", "subheadline_text": "نوصلك لأفخم النوتات الشرقية والفرنسية في الرياض والخليج مع خيارات التقسيط بدون فوائد.", "target_audience": "الرجال والنساء الباحثين عن التميز في السعودية"};
+  var defaultValues = {"headline_text": "عطور فاخرة تمنحك حضوراً لا يُنسى بثبات يدوم 48 ساعة وبضمان استرجاع ذهبي", "subheadline_text": "نوصلك لأفخم النوتات الشرقية والفرنسية في الرياض والخليج مع خيارات التقسيط بدون فوائد.", "product_type": "physical_goods"};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,37 +36,45 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
+    var cats = {
+      physical_goods: { ar: 'منتجات ملموسة', en: 'Physical Goods', signals: ['شحن', 'توصيل', 'ضمان', 'استرجاع', 'سعر', 'خصم', 'shipping', 'delivery', 'warranty', 'returns'], adviceAr: 'أبرز الشحن والضمان وسياسة الاسترجاع في أول شاشة', adviceEn: 'Surface shipping, warranty and returns above the fold' },
+      b2b_software: { ar: 'برمجيات أعمال B2B', en: 'B2B Software', signals: ['فريق', 'تقارير', 'أتمتة', 'تجربة', 'اشتراك', 'لوحة', 'team', 'reports', 'automation', 'trial', 'dashboard'], adviceAr: 'اذكر النتيجة لفريق العمل واعرض تجربة مجانية واضحة', adviceEn: 'Name the team outcome and offer a clear free trial' },
+      local_service: { ar: 'خدمة محلية', en: 'Local Service', signals: ['حجز', 'موعد', 'زيارة', 'الرياض', 'جدة', 'دبي', 'القاهرة', 'booking', 'appointment', 'visit'], adviceAr: 'اذكر المدينة وطريقة الحجز وموعد التوفر الأقرب', adviceEn: 'Name the city, booking method and earliest availability' },
+      info_course: { ar: 'دورة معرفية', en: 'Info Course', signals: ['تعلم', 'دورة', 'شهادة', 'دروس', 'تدريب', 'مهارة', 'learn', 'course', 'certificate', 'lessons'], adviceAr: 'اذكر المهارة المكتسبة وعدد الدروس والشهادة', adviceEn: 'Name the skill gained, lesson count and certificate' }
+    };
+    var cat = cats[inp.product_type] || cats.physical_goods;
     var h = inp.headline_text || '';
     var sub = inp.subheadline_text || '';
-
-    // Score heuristics: specificity, length, benefit
-    var words = (h + ' ' + sub).split(/\s+/).length;
+    var combined = (h + ' ' + sub).toLowerCase();
+    var words = (h + ' ' + sub).trim() ? (h + ' ' + sub).trim().split(/\s+/).length : 0;
     var hasSpecificNumber = /\d+/.test(h);
-    var hasGuarantee = /ضمان|استرجاع|مجاني|فوري/.test(h + sub);
-
-    var score = 60;
-    if (words >= 10 && words <= 35) score += 15;
+    var hasGuarantee = /ضمان|استرجاع|مجاني|فوري|guarantee|free|refund/.test(combined);
+    var matched = cat.signals.filter(function(s) { return combined.indexOf(s.toLowerCase()) !== -1; });
+    var score = 45;
+    if (words >= 10 && words <= 35) score += 15; else if (words > 0 && words < 10) score += 5;
     if (hasSpecificNumber) score += 15;
     if (hasGuarantee) score += 10;
-    score = Math.min(100, score);
-
+    score += Math.min(15, matched.length * 5);
+    score = Math.max(0, Math.min(100, score));
     var isAr = (lang === 'ar');
     return {
       metrics: [
         { label: isAr ? 'مؤشر الوضوح السريع (0-100)' : '5-Second Clarity Score', val: score + ' / 100' },
-        { label: isAr ? 'سرعة استيعاب العميل' : 'Comprehension Speed', val: '< 4 seconds' },
-        { label: isAr ? 'وضوح الفائدة المباشرة' : 'Benefit Specificity', val: hasSpecificNumber ? (isAr ? 'محددة بالأرقام' : 'Specific Data') : (isAr ? 'عامة' : 'Generic') }
+        { label: isAr ? 'سرعة استيعاب العميل' : 'Comprehension Speed', val: score >= 80 ? '< 4 seconds' : (score >= 60 ? '4-5 seconds' : '> 5 seconds') },
+        { label: isAr ? 'ملاءمة الرسالة لنوع المنتج' : 'Category Message Fit', val: (isAr ? cat.ar : cat.en) + ' · ' + matched.length + (isAr ? ' إشارة مطابقة' : ' matching signals') }
       ],
       breakdown: [
         { label: isAr ? 'العنوان الرئيسي المقيم' : 'Analyzed Value Proposition Headline', val: h },
         { label: isAr ? 'العنوان الفرعي المكمل' : 'Supporting Subheadline', val: sub },
+        { label: isAr ? 'إشارات نوع المنتج الموجودة' : 'Category Signals Found', val: matched.length ? matched.join('، ') : (isAr ? 'لا توجد إشارة مطابقة لنوع المنتج' : 'No category signal found') },
         { label: isAr ? 'وجود أرقام وأدلة ملموسة' : 'Specific Evidence Embedded', val: hasSpecificNumber ? (isAr ? 'نعم (يحتوي على أرقام محددة)' : 'Yes') : (isAr ? 'لا' : 'No') },
-        { label: isAr ? 'عناصر الضمان وتخفيف المخاطر' : 'Risk Reversal Guarantee', val: hasGuarantee ? (isAr ? 'متوفر بوضوح' : 'Active') : (isAr ? 'مفقود' : 'Missing') }
+        { label: isAr ? 'عناصر الضمان وتخفيف المخاطر' : 'Risk Reversal Guarantee', val: hasGuarantee ? (isAr ? 'متوفر بوضوح' : 'Active') : (isAr ? 'مفقود' : 'Missing') },
+        { label: isAr ? 'أهم تحسين مقترح' : 'Top Improvement', val: isAr ? cat.adviceAr : cat.adviceEn }
       ],
       alert: {
         type: score >= 80 ? 'success' : 'warning',
         title: isAr ? ('تقييم القيمة المقترحة: ' + score + '/100') : ('Clarity Score: ' + score + '/100'),
-        text: isAr ? 'الزائر يفهم ما تقدمه وميزتك التنافسية وضمانك في أقل من 5 ثوانٍ، وهو مفتاح تقليل معدل الارتداد فوراً.' : 'Clear, concise proposition passes the 5-second landing page test.'
+        text: isAr ? ('لمنتج من نوع ' + cat.ar + ': ' + cat.adviceAr + '. وجدنا ' + matched.length + ' إشارة مطابقة في النص الحالي.') : ('For ' + cat.en + ': ' + cat.adviceEn + '. We found ' + matched.length + ' matching signals in the current copy.')
       }
     };
   }

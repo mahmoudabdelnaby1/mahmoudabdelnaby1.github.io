@@ -55,7 +55,8 @@
               <span data-en="Strip Tracking Tokens (fbclid, gclid, etc.)" data-ar="حذف بارامترات الإعلانات التلقائية">حذف بارامترات الإعلانات التلقائية</span><span class="required">*</span>
             </label>
             <select id="strip_tracking_params" class="form-control">
-
+              <option value="yes" data-en="Yes — strip fbclid, gclid, utm_* and ref" data-ar="نعم — حذف fbclid وgclid وutm وref" selected>نعم — حذف fbclid وgclid وutm وref</option>
+              <option value="no" data-en="No — keep all parameters" data-ar="لا — إبقاء كل البارامترات">لا — إبقاء كل البارامترات</option>
             </select>
           </div>
           <div class="form-group">
@@ -63,7 +64,9 @@
               <span data-en="Action (Decode Arabic / Encode URL / Beautify)" data-ar="الإجراء المطلوب">الإجراء المطلوب</span><span class="required">*</span>
             </label>
             <select id="target_action" class="form-control">
-
+              <option value="decode" data-en="Decode Arabic (readable URL)" data-ar="فك تشفير العربية (رابط مقروء)" selected>فك تشفير العربية (رابط مقروء)</option>
+              <option value="encode" data-en="Encode URL (share-safe)" data-ar="تشفير الرابط (آمن للمشاركة)">تشفير الرابط (آمن للمشاركة)</option>
+              <option value="beautify" data-en="Beautify (decode + clean slug)" data-ar="تجميل الرابط (فك تشفير وتنظيف)">تجميل الرابط (فك تشفير وتنظيف)</option>
             </select>
           </div>
           <div style="display:flex;gap:0.75rem;margin-top:1.5rem;flex-wrap:wrap;">

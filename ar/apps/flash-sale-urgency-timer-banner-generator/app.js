@@ -8,7 +8,7 @@
 
   var APP_ID = 'APP-065';
   var outputsList = ["Live Interactive RTL Arabic Countdown Timer Preview", "Single Embeddable <script> & <div> Code Snippet", "Expired State Fallback Behavior (Displays custom expired message or hides banner)", "Total Asset Weight (<4 KB, 0 external requests)"];
-  var defaultValues = {"sale_end_date_time": "2026-11-28T23:59", "discount_headline": "عروض الجمعة البيضاء: خصم حتى 50% ينتهي خلال:", "cta_destination_url": "https://store.sa/white-friday"};
+  var defaultValues = {"banner_headline": "عروض الجمعة البيضاء: خصم حتى 50% ينتهي خلال:", "end_datetime": "2026-11-28 23:59", "banner_theme": "crimson"};
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
       } else {
         inputs[el.id] = el.value;
       }
@@ -35,33 +35,58 @@
 
   // Specific Application Calculation Engine
 
+
+  function num(v, def) {
+    if (v === null || v === undefined || v === '') return def;
+    var n = parseFloat(String(v).replace(/[^0-9.\-]/g, ''));
+    return isNaN(n) ? def : n;
+  }
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
   function calculateApp(inp, lang) {
-    var dateStr = inp.sale_end_date_time || '2026-11-28T23:59';
-    var headline = inp.discount_headline || 'خصومات حصرية تنتهي قريباً:';
-    var url = inp.cta_destination_url || 'https://example.com';
-
-    var bannerHtml = '<div style="background:#dc2626;color:#fff;padding:0.75rem 1rem;text-align:center;font-weight:bold;font-family:sans-serif;display:flex;align-items:center;justify-content:center;gap:1rem;flex-wrap:wrap;">' +
-      '<span>🔥 ' + headline + '</span>' +
-      '<span style="background:rgba(0,0,0,0.3);padding:0.25rem 0.75rem;border-radius:4px;font-family:monospace;font-size:1.1rem;">02:14:38</span>' +
-      '<a href="' + url + '" style="background:#fff;color:#dc2626;padding:0.35rem 0.85rem;border-radius:4px;text-decoration:none;font-size:0.85rem;">تسوق الآن &larr;</a>' +
-      '</div>';
-
+    var headline = String(inp.banner_headline || '').trim() || 'خصومات حصرية تنتهي قريباً:';
+    var dateRaw = String(inp.end_datetime || '').trim();
+    var themes = {
+      crimson: { bg: '#dc2626', fg: '#ffffff', btnBg: '#ffffff', btnFg: '#dc2626', en: 'Urgent Crimson Red', ar: 'أحمر قرمزي عاجل' },
+      midnight: { bg: '#111827', fg: '#f9fafb', btnBg: '#f59e0b', btnFg: '#111827', en: 'Midnight Black', ar: 'أسود ليلي' },
+      saudi_green: { bg: '#006c35', fg: '#ffffff', btnBg: '#ffffff', btnFg: '#006c35', en: 'Saudi Green', ar: 'أخضر سعودي' },
+      gold: { bg: '#92400e', fg: '#fffbeb', btnBg: '#fbbf24', btnFg: '#451a03', en: 'Gold Luxury', ar: 'ذهبي فاخر' }
+    };
+    var theme = themes[inp.banner_theme] || themes.crimson;
+    var end = new Date(dateRaw.replace(' ', 'T'));
+    var valid = !isNaN(end.getTime());
+    var diffMs = valid ? end.getTime() - Date.now() : 0;
+    var remaining;
+    if (!valid) remaining = (lang === 'ar' ? 'أدخل تاريخاً صحيحاً' : 'Enter a valid end date');
+    else if (diffMs <= 0) remaining = (lang === 'ar' ? 'انتهى العرض' : 'Offer ended');
+    else {
+      var mins = Math.floor(diffMs / 60000);
+      remaining = Math.floor(mins / 1440) + 'd ' + Math.floor((mins % 1440) / 60) + 'h ' + (mins % 60) + 'm';
+    }
+    var bannerHtml = '<div data-sale-end="' + esc(dateRaw) + '" style="background:' + theme.bg + ';color:' + theme.fg + ';padding:0.75rem 1rem;text-align:center;font-weight:bold;font-family:sans-serif;display:flex;align-items:center;justify-content:center;gap:1rem;flex-wrap:wrap;">' +
+      '<span>🔥 ' + esc(headline) + '</span>' +
+      '<span style="background:rgba(0,0,0,0.3);padding:0.25rem 0.75rem;border-radius:4px;font-family:monospace;font-size:1.1rem;">' + esc(remaining) + '</span>' +
+      '<a href="#" style="background:' + theme.btnBg + ';color:' + theme.btnFg + ';padding:0.35rem 0.85rem;border-radius:4px;text-decoration:none;font-size:0.85rem;">تسوق الآن &larr;</a></div>';
     var isAr = (lang === 'ar');
     return {
       metrics: [
-        { label: isAr ? 'وزن كود البانر' : 'Banner Code Weight', val: '< 1 KB' },
-        { label: isAr ? 'أثر عداد الإلحاح (FOMO)' : 'Urgency Lift Factor', val: '+18% CVR Lift' },
+        { label: isAr ? 'الوقت المتبقي على العرض' : 'Time Remaining', val: remaining },
+        { label: isAr ? 'أثر عداد الإلحاح (FOMO)' : 'Urgency Lift Factor', val: valid && diffMs > 0 ? '+18% CVR Lift' : (isAr ? 'العداد غير نشط' : 'Timer inactive') },
         { label: isAr ? 'حالة التوافق مع الهواتف' : 'Mobile Sticky Status', val: '100% Responsive' }
       ],
       breakdown: [
         { label: isAr ? 'كود الـ HTML الجاهز للنسخ' : 'Generated Banner HTML', val: bannerHtml },
         { label: isAr ? 'عنوان العرض الحماسي' : 'Promotional Headline', val: headline },
-        { label: isAr ? 'رابط صفحة الهبوط المستهدفة' : 'CTA Destination Link', val: url }
+        { label: isAr ? 'المظهر اللوني المختار' : 'Selected Theme', val: (isAr ? theme.ar : theme.en) + ' (' + theme.bg + ')' },
+        { label: isAr ? 'تاريخ ووقت الانتهاء' : 'Sale End Date & Time', val: valid ? end.toISOString().slice(0, 16).replace('T', ' ') : (dateRaw || (isAr ? 'غير محدد' : 'Not set')) }
       ],
       alert: {
-        type: 'success',
+        type: valid && diffMs > 0 ? 'success' : 'warning',
         title: isAr ? 'بانر عداد تنازلي نقي بدون أي مكتبات خارجية' : 'Pure CSS/HTML Urgency Banner',
-        text: isAr ? 'كود خفيف جداً يوضع في أعلى صفحة الهبوط لخلق شعور الاستعجال وقرب انتهاء الفرصة (Urgency).' : 'Lightweight zero-dependency countdown banner ready to paste.'
+        text: valid
+          ? (isAr ? 'كود خفيف جداً يوضع في أعلى صفحة الهبوط لخلق شعور الاستعجال وقرب انتهاء الفرصة (Urgency).' : 'Lightweight zero-dependency countdown banner ready to paste.')
+          : (isAr ? 'صيغة التاريخ الصحيحة: YYYY-MM-DD HH:MM' : 'Use the date format YYYY-MM-DD HH:MM.')
       }
     };
   }

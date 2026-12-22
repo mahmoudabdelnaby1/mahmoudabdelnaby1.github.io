@@ -8,7 +8,17 @@
 
   var APP_ID = 'APP-060';
   var outputsList = ["Influencer Effective CPM vs Paid Ad Auction CPM", "Influencer Effective CPC vs Paid Ad Auction CPC", "Impressions Gained or Lost Compared to Direct Ad Spend", "Arbitrage Efficiency Verdict (Influencer Arbitrage Win / Paid Ads Cheaper)", "Hybrid Recommendation (e.g. Sponsor for Content Asset, Scale via Ads)"];
-  var defaultValues = {"influencer_fee": 4500, "guaranteed_or_average_views": 65000, "platform_paid_ad_cpm": 95, "organic_trust_multiplier": 1.4};
+  var defaultValues = {"influencer_cost": "", "influencer_expected_views": "", "influencer_expected_clicks": "", "benchmark_paid_cpm": ""};
+
+
+  function parseNum(v, def) {
+    if (typeof v === 'number' && isFinite(v)) return v;
+    var m = String(v === null || v === undefined ? '' : v).replace(/,/g, '').match(/-?\d+(?:\.\d+)?/);
+    var n = m ? parseFloat(m[0]) : NaN;
+    return isFinite(n) ? n : def;
+  }
+  function pos(v, def) { var n = parseNum(v, 0); return n > 0 ? n : def; }
+  function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
 
   function getInputs() {
     var inputs = {};
@@ -16,7 +26,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = parseNum(el.value, 0);
       } else {
         inputs[el.id] = el.value;
       }
@@ -34,36 +44,35 @@
   }
 
   // Specific Application Calculation Engine
-
   function calculateApp(inp, lang) {
-    var fee = Math.max(1, inp.influencer_fee || 1000);
-    var views = Math.max(100, inp.guaranteed_or_average_views || 10000);
-    var paidCpm = Math.max(1, inp.platform_paid_ad_cpm || 50);
-    var trust = Math.max(1, inp.organic_trust_multiplier || 1.2);
-
-    var creatorCpm = (fee / views) * 1000;
-    var paidAdEquivalentCost = (views / 1000) * paidCpm;
-    var arbitrageSavings = paidAdEquivalentCost - fee;
-
     var isAr = (lang === 'ar');
-    var isProfitableArbitrage = (creatorCpm < paidCpm);
-
+    var fee = pos(inp.influencer_cost, 4500);
+    var views = Math.max(100, pos(inp.influencer_expected_views, 65000));
+    var clicks = Math.max(1, pos(inp.influencer_expected_clicks, 2600));
+    var paidCpm = pos(inp.benchmark_paid_cpm, 95);
+    var creatorCpm = fee / views * 1000;
+    var creatorCpc = fee / clicks;
+    var ctr = clicks / views * 100;
+    var paidEquivalent = views / 1000 * paidCpm;
+    var savings = paidEquivalent - fee;
+    var trust = ctr >= 5 ? 1.6 : (ctr >= 3 ? 1.4 : (ctr >= 1.5 ? 1.2 : 1.05));
+    var adjustedCpm = creatorCpm / trust;
     return {
       metrics: [
         { label: isAr ? 'الـ CPM الفعلي للمؤثر' : 'Effective Creator CPM', val: creatorCpm.toFixed(2) + ' SAR' },
-        { label: isAr ? 'تكلفة شراء نفس الظهور بالإعلانات' : 'Paid Ad Equivalent Cost', val: paidAdEquivalentCost.toFixed(2) + ' SAR' },
-        { label: isAr ? 'فارق وفر التحكيم المالي (Arbitrage)' : 'Net Arbitrage Savings', val: (arbitrageSavings >= 0 ? '+' : '') + arbitrageSavings.toFixed(2) + ' SAR' }
+        { label: isAr ? 'تكلفة النقرة عبر المؤثر' : 'Creator Cost per Click', val: creatorCpc.toFixed(2) + ' SAR' },
+        { label: isAr ? 'فارق وفر التحكيم المالي' : 'Net Arbitrage Savings', val: (savings >= 0 ? '+' : '') + fmt(savings) + ' SAR' }
       ],
       breakdown: [
-        { label: isAr ? 'تكلفة الألف ظهور عبر المؤثر' : 'Creator CPM per 1k Views', val: creatorCpm.toFixed(2) + ' SAR' },
-        { label: isAr ? 'تكلفة الألف ظهور عبر مزاد الإعلانات' : 'Platform Auction CPM Benchmark', val: paidCpm.toFixed(2) + ' SAR' },
-        { label: isAr ? 'تكلفة الوصول لنفس عدد المشاهدين بالإعلانات' : 'Paid Ads Equivalent Spend', val: paidAdEquivalentCost.toFixed(2) + ' SAR' },
-        { label: isAr ? 'معامل الثقة والمصداقية العضوية' : 'Organic Trust Multiplier', val: trust.toFixed(1) + 'x higher engagement' }
+        { label: isAr ? 'معدل النقر المتوقع من المشاهدات' : 'Expected Click-Through Rate', val: ctr.toFixed(2) + '% (' + fmt(clicks) + ' clicks / ' + fmt(views) + ' views)' },
+        { label: isAr ? 'تكلفة شراء نفس الظهور بالإعلانات' : 'Paid Ad Equivalent Cost', val: fmt(paidEquivalent) + ' SAR at ' + paidCpm.toFixed(2) + ' SAR CPM' },
+        { label: isAr ? 'أجر المؤثر مقابل تكلفة الإعلانات' : 'Creator Fee vs Paid Equivalent', val: fmt(fee) + ' SAR vs ' + fmt(paidEquivalent) + ' SAR' },
+        { label: isAr ? 'الـ CPM المعدل بمعامل الثقة العضوية' : 'Trust-Adjusted Creator CPM', val: adjustedCpm.toFixed(2) + ' SAR (' + trust.toFixed(2) + 'x trust from CTR)' }
       ],
       alert: {
-        type: isProfitableArbitrage ? 'success' : 'warning',
-        title: isAr ? (isProfitableArbitrage ? 'فرصة تحكيم مالي ممتازة (Arbitrage Winner)!' : 'إعلانات المزاد أرخص من المؤثر') : 'Arbitrage Verdict',
-        text: isAr ? ('التعاقد مع هذا المؤثر يمنحك ظهوراً أرخص من شراء إعلانات ممولة بنفس القيمة، مع ميزة الثقة العضوية الإضافية.') : ('Creator delivers reach cheaper than platform ad auction.')
+        type: savings >= 0 ? 'success' : 'warning',
+        title: isAr ? (savings >= 0 ? 'فرصة تحكيم مالي ممتازة' : 'إعلانات المزاد أرخص من المؤثر') : (savings >= 0 ? 'Arbitrage Winner' : 'Paid Ads Are Cheaper'),
+        text: isAr ? ('المؤثر يوفر الظهور بـ ' + creatorCpm.toFixed(2) + ' ريال لكل ألف مقابل ' + paidCpm.toFixed(2) + ' في المزاد، مع ' + fmt(clicks) + ' نقرة متوقعة.') : ('The creator delivers reach at ' + creatorCpm.toFixed(2) + ' SAR CPM versus ' + paidCpm.toFixed(2) + ' SAR in the auction, with ' + fmt(clicks) + ' expected clicks.')
       }
     };
   }

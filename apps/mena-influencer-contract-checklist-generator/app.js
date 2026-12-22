@@ -36,36 +36,35 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
+    function num(v,d){var n=parseFloat(String(v==null?'':v).replace(/,/g,'').replace(/[^0-9.\-]/g,''));return isFinite(n)?n:d;}
+    var isAr = (lang === 'ar');
     var jur = inp.jurisdiction || 'ksa_gcam';
     var whitelist = (inp.paid_ad_whitelisting_rights === 'yes');
-    var retention = inp.content_retention_days || 30;
-    var exclusivity = inp.competitor_exclusivity_days || 60;
-
+    var retention = Math.max(1, Math.round(num(inp.content_retention_days, 30)));
+    var exclusivity = Math.max(0, Math.round(num(inp.competitor_exclusivity_days, 60)));
+    var jurisdictions = {
+      ksa_gcam: {name:{en:'Saudi Arabia (GCAM / Mawthoq)',ar:'السعودية (موثوق)'}, clause:{en:'Creator must hold a Mawthoq license and show the license number in the ad post; VAT TRN on the invoice.', ar:'إلزام المؤثر بترخيص موثوق وإظهار رقم الترخيص في المنشور الإعلاني، مع الرقم الضريبي في الفاتورة.'}},
+      uae_nmc: {name:{en:'UAE (National Media Council)',ar:'الإمارات (المجلس الوطني للإعلام)'}, clause:{en:'Creator must hold the UAE media/advertising license and mark every paid post with a clear #ad disclosure.', ar:'إلزام المؤثر برخصة الإعلان الإماراتية ووضع وسم #إعلان واضحاً في كل منشور مدفوع.'}},
+      egypt_cpa: {name:{en:'Egypt (Consumer Protection)',ar:'مصر (حماية المستهلك)'}, clause:{en:'Prices, return policy and seller identity must be disclosed per Egyptian consumer protection rules, with an official invoice.', ar:'الإفصاح عن الأسعار وسياسة الاسترجاع وهوية البائع وفق قواعد حماية المستهلك المصرية مع فاتورة رسمية.'}}
+    };
+    var j = jurisdictions[jur] || jurisdictions.ksa_gcam;
     var clauses = [
-      { clause: 'ترخيص موثوق / الرخص الإعلامية', desc: 'إلزام المؤثر بتسجيل رقم الترخيص الرسمي داخل المنشور الإعلاني.' },
-      { clause: 'حقوق الإعلانات الممولة (Spark Ads / Partnership)', desc: whitelist ? 'الموافقة على تزويد المتجر بكود Spark Ads لتشغيل إعلانات لمدة ' + retention + ' يوماً.' : 'مقتصر على النشر الطبيعي دون إعلانات مدفوعة.' },
-      { clause: 'شرط عدم الترويج للمنافسين (Exclusivity)', desc: 'حظر الإعلان لأي علامة تجارية منافسة في نفس القطاع لمدة ' + exclusivity + ' يوماً.' },
-      { clause: 'معايير تسليم الإحصائيات الموثقة', desc: 'إلزام المؤثر بإرسال لقطة شاشة لإحصائيات المشاهدات بعد 24 ساعة من النشر.' }
+      { label: isAr ? 'الترخيص والامتثال المحلي' : 'Local Licensing & Compliance', val: isAr ? j.clause.ar : j.clause.en },
+      { label: isAr ? 'حقوق الإعلانات الممولة وبقاء المنشور' : 'Whitelisting Rights & Feed Retention', val: whitelist ? (isAr ? 'الموافقة على تزويد المتجر بكود Spark Ads / Partnership لتشغيل إعلانات، مع بقاء المنشور على الحساب ' + retention + ' يوماً على الأقل.' : 'Creator provides Spark Ads / Partnership code for paid ads; post stays on feed at least ' + retention + ' days.') : (isAr ? 'مقتصر على النشر الطبيعي دون إعلانات ممولة، مع بقاء المنشور على الحساب ' + retention + ' يوماً على الأقل.' : 'Organic post only, no paid ads; post stays on feed at least ' + retention + ' days.') },
+      { label: isAr ? 'شرط عدم الترويج للمنافسين (Exclusivity)' : 'Competitor Exclusivity', val: isAr ? 'حظر الإعلان لأي علامة تجارية منافسة في نفس القطاع لمدة ' + exclusivity + ' يوماً من تاريخ النشر.' : 'No advertising for competing brands in the same category for ' + exclusivity + ' days from posting.' },
+      { label: isAr ? 'معايير تسليم الإحصائيات الموثقة' : 'Verified Analytics Delivery', val: isAr ? 'إلزام المؤثر بإرسال لقطة شاشة لإحصائيات المشاهدات والتفاعل بعد 24 ساعة و7 أيام من النشر.' : 'Creator sends screenshot analytics at 24 hours and 7 days after posting.' }
     ];
-
-    var isAr = (lang === 'ar');
     return {
       metrics: [
-        { label: isAr ? 'عدد بنود العقد الإلزامية' : 'Mandatory Contract Clauses', val: clauses.length + ' clauses' },
+        { label: isAr ? 'الاختصاص القضائي' : 'Governing Jurisdiction', val: isAr ? j.name.ar : j.name.en },
         { label: isAr ? 'حق تشغيل الإعلانات الممولة' : 'Ad Whitelisting Rights', val: whitelist ? (isAr ? 'مشمول ومفعل' : 'Included') : (isAr ? 'غير مشمول' : 'Excluded') },
-        { label: isAr ? 'فترة الحصرية ضد المنافسين' : 'Competitor Exclusivity Window', val: exclusivity + ' ' + (isAr?'يوماً':'days') }
+        { label: isAr ? 'فترة الحصرية ضد المنافسين' : 'Competitor Exclusivity Window', val: exclusivity + ' ' + (isAr ? 'يوماً' : 'days') }
       ],
-      breakdown: clauses.map(function(c) {
-        return { label: c.clause, val: c.desc };
-      }),
-      alert: {
-        type: 'success',
-        title: isAr ? 'عقد تعاون نظامي يحمي حقوق الطرفين' : 'Legally Binding Creator Agreement',
-        text: isAr ? 'تحديد شروط الإحصائيات وحقوق الإعلانات الممولة (Whitelisting) يضاعف العائد على استثمارك مع المؤثرين.' : 'Securing whitelisting codes allows scaling winning creator assets in Meta/TikTok.'
-      }
+      breakdown: clauses,
+      alert: { type: 'success', title: isAr ? 'عقد تعاون نظامي يحمي حقوق الطرفين' : 'Legally Binding Creator Agreement',
+        text: isAr ? 'تحديد الترخيص المحلي وحقوق الإعلانات الممولة وفترة بقاء المنشور (' + retention + ' يوماً) يضاعف العائد على استثمارك مع المؤثرين.' : 'Locking local licensing, whitelisting rights and the ' + retention + '-day feed retention protects your creator investment.' }
     };
   }
-
 
   function updateUI() {
     var inputs = getInputs();

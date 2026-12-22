@@ -49,14 +49,16 @@
               <span data-en="Profile Field (Business Description 512, Status 139, Catalog Item 256)" data-ar="حقل الحساب المراد تجهيزه">Profile Field (Business Description 512, Status 139, Catalog Item 256)</span><span class="required">*</span>
             </label>
             <select id="field_type" class="form-control">
-
+              <option value="business_description_512" data-en="Business Description (512 chars)" data-ar="وصف النشاط التجاري (512 حرفاً)" selected>Business Description (512 chars)</option>
+              <option value="status_139" data-en="Status (139 chars)" data-ar="الحالة (139 حرفاً)">Status (139 chars)</option>
+              <option value="catalog_item_256" data-en="Catalog Item (256 chars)" data-ar="وصف منتج في الكتالوج (256 حرفاً)">Catalog Item (256 chars)</option>
             </select>
           </div>
           <div class="form-group">
             <label class="form-label" for="content">
               <span data-en="Description Text" data-ar="النص المراد تنسيقه">Description Text</span><span class="required">*</span>
             </label>
-            <input type="text" id="content" class="form-control" value="">
+            <input type="text" id="content" class="form-control" value="متجر عبايات خليجية فاخرة — شحن سريع ودفع آمن">
           </div>
           <div style="display:flex;gap:0.75rem;margin-top:1.5rem;flex-wrap:wrap;">
             <button id="btn-calculate" type="button" class="btn btn-primary" style="flex:1;" data-en="Calculate Now" data-ar="حساب النتائج">Calculate Now</button>
