@@ -12,7 +12,7 @@ const ALLOWED_ORIGINS = new Set([
   'http://127.0.0.1:8000',
   'http://127.0.0.1:8787',
 ]);
-const PRIMARY_MODEL = '@cf/meta/llama-3.1-8b-instruct-fast';
+const PRIMARY_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const FALLBACK_MODEL = '@cf/qwen/qwen3.8-27b';
 const MAX_MESSAGE_CHARS = 500;
 const MAX_HISTORY_TURNS = 6;
