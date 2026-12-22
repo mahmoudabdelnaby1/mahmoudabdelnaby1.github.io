@@ -451,8 +451,9 @@
   hoverBtn.className = 'ma-selbtn'; hoverBtn.type = 'button';
   hoverBtn.innerHTML = '<img src="/assets/assistant-avatar.png" alt="">' + (pageLang === 'ar' ? 'اسأل محمود عن دي' : 'Ask Mahmoud about this');
   document.body.appendChild(hoverBtn);
-  var hoverTitle = '', hoverTimer = null;
+  var hoverTitle = '', hoverTimer = null, hoverSuppress = 0;
   document.addEventListener('mouseover', function (e) {
+    if (Date.now() < hoverSuppress) return;
     var a = e.target.closest ? e.target.closest('a[href],article,section,[class*="card"],h1,h2,h3,li') : null;
     if (!a || panel.contains(a) || a === hoverBtn || a.closest('#ma-panel,#ma-fab')) return;
     var title = (a.querySelector && a.querySelector('h1,h2,h3,h4') ? a.querySelector('h1,h2,h3,h4') : a).textContent.trim().replace(/\s+/g, ' ').slice(0, 140);
@@ -464,7 +465,7 @@
       var r = a.getBoundingClientRect();
       hoverBtn.style.display = 'inline-flex';
       hoverBtn.style.left = Math.max(8, Math.min(innerWidth - 220, r.right - 200)) + 'px';
-      hoverBtn.style.top = Math.max(8, r.top + 10) + 'px';
+      hoverBtn.style.top = Math.max(8, r.top - 44) + 'px';
     }, 450);
   });
   document.addEventListener('mouseout', function (e) {
@@ -473,7 +474,7 @@
     setTimeout(function () { if (!hoverBtn.matches(':hover')) hoverBtn.style.display = 'none'; }, 250);
   });
   hoverBtn.addEventListener('click', function () {
-    hoverBtn.style.display = 'none'; setOpen(true);
+    hoverBtn.style.display = 'none'; hoverSuppress = Date.now() + 4000; setOpen(true);
     send(pageLang === 'ar' ? ('اشرح لي «' + hoverTitle + '» دي بتعمل إيه؟') : ('Explain "' + hoverTitle + '" — what does it do?'));
   });
 
