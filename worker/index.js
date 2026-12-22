@@ -127,7 +127,7 @@ function tokenize(s) {
 }
 
 function retrieve(items, message, lang) {
-  const SYN = { clinic:'عيادات مرضي healthcare dental', bookings:'حجوزات حجز appointments', booking:'حجوزات حجز', store:'متجر ecommerce', sales:'مبيعات', cart:'سلات متروكه abandoned', ads:'اعلانات advertising' };
+  const SYN = { clinic:'عيادات مرضي healthcare dental', bookings:'حجوزات حجز appointments', booking:'حجوزات حجز', store:'متجر ecommerce', sales:'مبيعات', cart:'سلات متروكه abandoned', ads:'اعلانات advertising', متجر:'store ecommerce shopify', مبيعات:'sales revenue conversion', سلات:'cart abandoned متروكه checkout', متروكه:'abandoned cart recovery', عياده:'clinic healthcare مرضي', حجوزات:'booking appointments', اعلانات:'ads advertising campaigns', السعوديه:'saudi ksa gulf', ابي:'عايز اريد', وش:'ايه ما' };
   let tokens = [...new Set(tokenize(message))];
   tokens.slice().forEach((t) => { if (SYN[t]) tokens = tokens.concat(tokenize(SYN[t])); });
   tokens = [...new Set(tokens)];
@@ -191,7 +191,7 @@ function contextBlock(items) {
 }
 
 async function runModel(env, model, messages) {
-  const out = await env.AI.run(model, { messages, max_tokens: 400, temperature: 0.4 });
+  const out = await env.AI.run(model, { messages, max_tokens: 1600, temperature: 0.4, reasoning_effort: 'low' });
   const text =
     (out && (out.response || out.result?.response)) ||
     out?.choices?.[0]?.message?.content ||
@@ -255,8 +255,11 @@ export default {
     }
     const pageUrl = typeof body.page?.url === 'string' ? body.page.url.slice(0, 300) : '';
     const current = items.find((it) => it.url === pageUrl || it.urlAr === pageUrl) || null;
-    let top = retrieve(items, message, lang);
-    if (current && !top.includes(current)) top = [current, ...top].slice(0, 6);
+    const deictic = /(الصفحة دي|الصفحه دي|اشرح دي|this page|explain this)/i.test(message);
+    let pool = items;
+    if (!/(محمود|خبرة|خبره|تواصل|واتساب|about|experience|hire|contact)/i.test(message)) pool = items.filter((it) => it.type !== 'profile');
+    let top = retrieve(pool, message, lang);
+    if (current && deictic && !top.includes(current)) top = [current, ...top].slice(0, 6);
     const cards = toCards(top, lang);
     const pageNote = current
       ? `\nCURRENT PAGE the visitor is viewing: [${current.type}] ${current.title} / ${current.titleAr} — ${current.desc} | ${current.descAr} (${pageUrl}). If they ask about 'this page/الصفحة دي/دي' or refer to it indirectly, answer about this item specifically: what it is, who it helps, how to use it, and the next step.`
