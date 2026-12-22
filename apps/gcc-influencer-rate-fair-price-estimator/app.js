@@ -45,7 +45,7 @@
     return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
   function calculateApp(inp, lang) {
-    var views = Math.max(100, num(inp.average_story_views, 35000));
+    var views = Math.max(0, num(inp.average_story_views, 35000));
     var cpmRates = { 'snapchat': 110, 'instagram': 135, 'tiktok': 75 };
     var nicheMult = { 'beauty_fashion': 1.15, 'tech_gaming': 1.05, 'fnb_lifestyle': 0.90 };
     var scopeMult = { 'story_set': 1.0, 'dedicated_reel': 1.6, 'store_visit': 2.2 };
@@ -78,7 +78,7 @@
       alert: {
         type: 'info',
         title: isAr ? 'دليل التسعير العادل للمؤثرين بالخليج' : 'GCC Fair Pricing Benchmark',
-        text: isAr ? 'لا تدفع بناءً على عدد المتابعين؛ التسعير الصحيح يعتمد حصرياً على متوسط مشاهدات السناب الأخيرة المثبتة بلقطة شاشة موثقة.' : 'Base pricing on verified recent story view screenshots, never vanity follower counts.'
+        text: isAr ? 'أسعار CPM والمعاملات افتراضات تخطيطية وليست أسعار سوق مؤكدة. ادفع بناءً على مشاهدات موثقة لا عدد المتابعين.' : 'CPM rates and multipliers are planning assumptions, not confirmed market prices. Pay on verified views, not follower counts.'
       }
     };
   }
@@ -115,6 +115,17 @@
           tVal.textContent = res.breakdown[b].val;
         }
       }
+    }
+
+    // stale rows: hide table rows beyond current breakdown
+    for (var r = (res.breakdown ? res.breakdown.length : 0); r < 12; r++) {
+      var rl = document.getElementById('table-lbl-' + r);
+      if (rl && rl.parentNode) rl.parentNode.style.display = 'none';
+      else if (!rl) break;
+    }
+    if (res.breakdown) for (var r2 = 0; r2 < res.breakdown.length; r2++) {
+      var rl2 = document.getElementById('table-lbl-' + r2);
+      if (rl2 && rl2.parentNode) rl2.parentNode.style.display = '';
     }
 
     // Update alert recommendation banner

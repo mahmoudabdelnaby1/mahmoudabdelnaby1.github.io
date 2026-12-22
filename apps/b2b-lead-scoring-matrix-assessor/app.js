@@ -16,7 +16,8 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
+        var raw = String(el.value === null || el.value === undefined ? '' : el.value).trim().replace(/,/g, '');
+        inputs[el.id] = /^-?\d+(\.\d+)?$/.test(raw) ? parseFloat(raw) : NaN;
       } else {
         inputs[el.id] = el.value;
       }
@@ -34,41 +35,55 @@
   }
 
   // Specific Application Calculation Engine
-
   function calculateApp(inp, lang) {
+    var isAr = (lang === 'ar');
+    var NA = isAr ? 'غير متاح' : 'N/A';
     var budgetScores = { 'adequate': 25, 'undetermined': 12, 'zero_budget': 0 };
     var authScores = { 'c_level_owner': 30, 'manager': 18, 'individual_contributor': 5 };
     var timeScores = { 'immediate_30d': 25, 'one_to_three_months': 15, 'exploring_6m': 5 };
     var fitScores = { 'exact_match': 20, 'moderate': 12, 'marginal': 4 };
-    var pick = function(map, key, fallback) { return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : fallback; };
-    var budgetScore = pick(budgetScores, inp.has_verified_budget, 12);
-    var authScore = pick(authScores, inp.decision_maker_authority, 18);
-    var timeScore = pick(timeScores, inp.urgency_timeline, 15);
-    var fitScore = pick(fitScores, inp.need_fit, 12);
-
-    var score = budgetScore + authScore + timeScore + fitScore;
-
-    var isAr = (lang === 'ar');
-    var tier = score >= 80 ? (isAr ? 'عميل ساخن مؤهل للشراء فوراً (Hot Lead)' : 'Hot Lead - Immediate Sales Call') : (score >= 55 ? (isAr ? 'عميل دافئ يحتاج متابعة وتغذية (Warm Lead)' : 'Warm Lead - Nurturing Sequence') : (isAr ? 'عميل بارد غير مؤهل حالياً (Cold Lead)' : 'Cold Lead - Unqualified'));
-    var alertType = score >= 80 ? 'success' : (score >= 55 ? 'warning' : 'danger');
-
+    // Unknown/empty selection scores N/A, never a mid-range fallback. zero_budget is a true 0.
+    var pick = function(map, key) { return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : NaN; };
+    var budgetScore = pick(budgetScores, inp.has_verified_budget);
+    var authScore = pick(authScores, inp.decision_maker_authority);
+    var timeScore = pick(timeScores, inp.urgency_timeline);
+    var fitScore = pick(fitScores, inp.need_fit);
+    var complete = [budgetScore, authScore, timeScore, fitScore].every(isFinite);
+    var score = complete ? budgetScore + authScore + timeScore + fitScore : NaN;
+    var tier, sla, alertType, alertText;
+    if (!complete) {
+      tier = NA; sla = NA; alertType = 'warning';
+      alertText = isAr ? 'اختر قيمة صالحة لكل عامل؛ الاختيار الفارغ أو غير المعروف لا يُستبدل بنقاط متوسطة.' : 'Choose a valid value for every factor; an empty or unknown selection is not replaced with mid-range points.';
+    } else if (score >= 80) {
+      tier = isAr ? 'Tier 1: عميل ساخن مؤهل للشراء فوراً (SQL)' : 'Tier 1: Hot Lead — Sales Ready (SQL)';
+      sla = isAr ? 'اتصال هاتفي خلال 15 دقيقة' : 'Phone call within 15 minutes';
+      alertType = 'success';
+      alertText = isAr ? 'النقاط 80 فأكثر: سلّم العميل للمبيعات فوراً واتصل خلال 15 دقيقة.' : 'Score 80+: hand off to sales now and call within 15 minutes.';
+    } else if (score >= 55) {
+      tier = isAr ? 'Tier 2: عميل دافئ يحتاج متابعة وتغذية (MQL)' : 'Tier 2: Warm Lead — Marketing Nurture (MQL)';
+      sla = isAr ? 'واتساب/بريد تغذية خلال 24 ساعة' : 'WhatsApp/email nurture within 24 hours';
+      alertType = 'warning';
+      alertText = isAr ? 'النقاط 55–79: تابع عبر واتساب أو البريد خلال 24 ساعة وغذِّ العميل حتى يكتمل تأهيله.' : 'Score 55-79: follow up by WhatsApp or email within 24 hours and nurture until qualified.';
+    } else {
+      tier = isAr ? 'Tier 3: عميل بارد غير مؤهل حالياً' : 'Tier 3: Cold Lead — Disqualified for now';
+      sla = isAr ? 'بريد تغذية آلي فقط' : 'Automated email nurture only';
+      alertType = 'danger';
+      alertText = isAr ? 'النقاط أقل من 55: لا تُضِع وقت المبيعات؛ بريد تغذية آلي فقط حتى تتغير العوامل.' : 'Score under 55: do not spend sales time; automated email nurture only until factors change.';
+    }
+    var fmtScore = function(v, max) { return isFinite(v) ? v + ' / ' + max : NA; };
     return {
       metrics: [
-        { label: isAr ? 'درجة تقييم العميل BANT (0-100)' : 'BANT Lead Score', val: score + ' / 100' },
+        { label: isAr ? 'درجة تقييم العميل BANT (0-100)' : 'BANT Lead Score', val: complete ? score + ' / 100' : NA },
         { label: isAr ? 'تصنيف أولوية المبيعات' : 'Sales Priority Tier', val: tier },
-        { label: isAr ? 'سرعة المتابعة المطلوبة' : 'Action SLA', val: score >= 80 ? '< 2 Hours' : 'Automated Email' }
+        { label: isAr ? 'سرعة المتابعة المطلوبة' : 'Recommended Sales Action', val: sla }
       ],
       breakdown: [
-        { label: isAr ? 'توفر الميزانية (Budget)' : 'Verified Budget Score', val: budgetScore + ' / 25' },
-        { label: isAr ? 'صلاحية اتخاذ القرار (Authority)' : 'Decision Authority Score', val: authScore + ' / 30' },
-        { label: isAr ? 'الإطار الزمني لقرار الشراء (Timeline)' : 'Purchasing Timeline Fit', val: timeScore + ' / 25' },
-        { label: isAr ? 'تطابق الاحتياج الفعلي (Need Fit)' : 'Need Fit Score', val: fitScore + ' / 20' }
+        { label: isAr ? 'توفر الميزانية (Budget)' : 'Verified Budget Score', val: fmtScore(budgetScore, 25) },
+        { label: isAr ? 'صلاحية اتخاذ القرار (Authority)' : 'Decision Authority Score', val: fmtScore(authScore, 30) },
+        { label: isAr ? 'الإطار الزمني لقرار الشراء (Timeline)' : 'Purchasing Timeline Fit', val: fmtScore(timeScore, 25) },
+        { label: isAr ? 'تطابق الاحتياج الفعلي (Need Fit)' : 'Need Fit Score', val: fmtScore(fitScore, 20) }
       ],
-      alert: {
-        type: alertType,
-        title: isAr ? ('تصنيف العميل: ' + tier) : ('Lead Verdict: ' + tier),
-        text: isAr ? (score >= 80 ? 'العميل يملك الصلاحية والميزانية والحاجة الملحة. رتب اجتماعاً فورياً مع فريق المبيعات.' : 'العميل لا يملك القرار المباشر حالياً، ضعه في مسار التغذية بالبريد الإلكتروني بدلاً من إضاعة وقت مدراء المبيعات.') : 'Routing recommendation based on deterministic BANT assessment.'
-      }
+      alert: { type: alertType, title: complete ? (isAr ? 'تصنيف العميل: ' + tier : 'Lead Verdict: ' + tier) : (isAr ? 'تقييم غير مكتمل' : 'Incomplete assessment'), text: alertText }
     };
   }
 
@@ -92,6 +107,10 @@
       }
     }
 
+    for (var mx = (res.metrics ? res.metrics.length : 0); mx < 8; mx++) {
+      var xv = document.getElementById('val-metric-' + mx), xl = document.getElementById('lbl-metric-' + mx);
+      if (xv) xv.textContent = ''; if (xl) xl.textContent = '';
+    }
     // Update table breakdown rows
     if (res.breakdown) {
       for (var b = 0; b < res.breakdown.length; b++) {
@@ -106,6 +125,10 @@
       }
     }
 
+    for (var bx = (res.breakdown ? res.breakdown.length : 0); bx < 8; bx++) {
+      var bl = document.getElementById('table-lbl-' + bx), bv = document.getElementById('table-val-' + bx);
+      if (bl) bl.textContent = ''; if (bv) bv.textContent = '';
+    }
     // Update alert recommendation banner
     var alertBox = document.getElementById('alert-banner');
     var alertTitle = document.getElementById('alert-banner-title');
@@ -130,6 +153,11 @@
       text += '  • ' + k + ': ' + inputs[k] + '\n';
     }
     text += '\n' + (isAr ? '[النتائج الرئيسية]:\n' : '[Key Results]:\n');
+    if (res.metrics) {
+      for (var j = 0; j < res.metrics.length; j++) {
+        text += '  • ' + res.metrics[j].label + ': ' + res.metrics[j].val + '\n';
+      }
+    }
     if (res.breakdown) {
       for (var i = 0; i < res.breakdown.length; i++) {
         text += '  • ' + res.breakdown[i].label + ': ' + res.breakdown[i].val + '\n';

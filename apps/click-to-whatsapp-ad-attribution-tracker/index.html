@@ -48,25 +48,25 @@
             <label class="form-label" for="campaign_ad_spend">
               <span data-en="Total Campaign Spend ($/SAR/EGP)" data-ar="إجمالي الإنفاق الإعلاني">Total Campaign Spend ($/SAR/EGP)</span><span class="required">*</span>
             </label>
-            <input type="number" id="campaign_ad_spend" class="form-control" value="" step="1">
+            <input type="number" id="campaign_ad_spend" class="form-control" value="" step="0.01" min="0">
           </div>
           <div class="form-group">
             <label class="form-label" for="conversations_started">
               <span data-en="Reported WhatsApp Chats Started" data-ar="عدد المحادثات المسجلة في ميتا">Reported WhatsApp Chats Started</span><span class="required">*</span>
             </label>
-            <input type="number" id="conversations_started" class="form-control" value="" step="1">
+            <input type="number" id="conversations_started" class="form-control" value="" step="1" min="0">
           </div>
           <div class="form-group">
             <label class="form-label" for="closed_orders_count">
               <span data-en="Actual Paid / Delivered Orders Closed" data-ar="عدد الطلبات الفعلية المغلقة والمدفوعة">Actual Paid / Delivered Orders Closed</span><span class="required">*</span>
             </label>
-            <input type="number" id="closed_orders_count" class="form-control" value="" step="1">
+            <input type="number" id="closed_orders_count" class="form-control" value="" step="1" min="0">
           </div>
           <div class="form-group">
             <label class="form-label" for="total_sales_revenue">
               <span data-en="Total Revenue Collected from Closed Chats" data-ar="إجمالي الإيرادات المحصلة من المحادثات">Total Revenue Collected from Closed Chats</span><span class="required">*</span>
             </label>
-            <input type="number" id="total_sales_revenue" class="form-control" value="" step="1">
+            <input type="number" id="total_sales_revenue" class="form-control" value="" step="0.01" min="0">
           </div>
           <div style="display:flex;gap:0.75rem;margin-top:1.5rem;flex-wrap:wrap;">
             <button id="btn-calculate" type="button" class="btn btn-primary" style="flex:1;" data-en="Calculate Now" data-ar="حساب النتائج">Calculate Now</button>
@@ -137,6 +137,14 @@
               <tr>
                 <td style="font-weight:600;" id="table-lbl-4">Sales Agent Performance Benchmark (Healthy >15% closing vs Low <8%)</td>
                 <td style="text-align:end;font-weight:700;" id="table-val-4">--</td>
+              </tr>
+              <tr>
+                <td style="font-weight:600;" id="table-lbl-5">Average Closed Order Value (AOV)</td>
+                <td style="text-align:end;font-weight:700;" id="table-val-5">--</td>
+              </tr>
+              <tr>
+                <td style="font-weight:600;" id="table-lbl-6">Revenue Minus Ad Spend (before product &amp; other costs — not net profit)</td>
+                <td style="text-align:end;font-weight:700;" id="table-val-6">--</td>
               </tr>
             </tbody>
           </table>

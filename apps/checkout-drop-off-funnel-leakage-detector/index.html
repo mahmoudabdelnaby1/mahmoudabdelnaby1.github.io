@@ -8,7 +8,7 @@
   <link rel="alternate" hreflang="en" href="https://mahmoudabdelnaby1.github.io/apps/checkout-drop-off-funnel-leakage-detector/">
   <link rel="alternate" hreflang="ar" href="https://mahmoudabdelnaby1.github.io/ar/apps/checkout-drop-off-funnel-leakage-detector/">
   <link rel="alternate" hreflang="x-default" href="https://mahmoudabdelnaby1.github.io/apps/checkout-drop-off-funnel-leakage-detector/">
-  <meta name="description" content="Pinpoint the exact bottleneck where you lose the most revenue across your 4 checkout steps and calculate revenue gained by fixing it." data-en="Pinpoint the exact bottleneck where you lose the most revenue across your 4 checkout steps and calculate revenue gained by fixing it." data-ar="حدّد خطوة الدفع التي تفقد أكبر عدد من العملاء، وقدّر أثر تحسينها على الإيراد وفق البيانات المدخلة.">
+  <meta name="description" content="Pinpoint the checkout step with the biggest recoverable-revenue leak across your 4 steps and estimate a 25%-recovery scenario." data-en="Pinpoint the checkout step with the biggest recoverable-revenue leak across your 4 steps and estimate a 25%-recovery scenario." data-ar="حدّد خطوة الدفع التي تفقد أكبر عدد من العملاء، وقدّر أثر تحسينها على الإيراد وفق البيانات المدخلة.">
   <link rel="stylesheet" href="../shared/shared.css?v=20261030-natural-search-v1">
 </head>
 <body>
@@ -28,7 +28,7 @@
     <div class="app-header">
       <div class="app-meta-badge" data-en="CRO & Funnel Optimization" data-ar="CRO & Funnel Optimization">CRO &amp; Funnel Optimization</div>
       <h1 class="app-title" data-en="E-Commerce Checkout Drop-off Funnel Leakage Detector" data-ar="كاشف تسرب الزوار في خطوات الدفع وتحديد المرحلة الأكثر إهداراً للمبيعات">E-Commerce Checkout Drop-off Funnel Leakage Detector</h1>
-      <p class="app-promise" data-en="Pinpoint the exact bottleneck where you lose the most revenue across your 4 checkout steps and calculate revenue gained by fixing it." data-ar="حدّد خطوة الدفع التي تفقد أكبر عدد من العملاء، وقدّر أثر تحسينها على الإيراد وفق البيانات المدخلة.">Pinpoint the exact bottleneck where you lose the most revenue across your 4 checkout steps and calculate revenue gained by fixing it.</p>
+      <p class="app-promise" data-en="Pinpoint the checkout step with the biggest recoverable-revenue leak across your 4 steps and estimate a 25%-recovery scenario." data-ar="حدّد خطوة الدفع التي تفقد أكبر عدد من العملاء، وقدّر أثر تحسينها على الإيراد وفق البيانات المدخلة.">Pinpoint the checkout step with the biggest recoverable-revenue leak across your 4 steps and estimate a 25%-recovery scenario.</p>
     </div>
 
     <!-- Workspace Grid -->
@@ -48,31 +48,31 @@
             <label class="form-label" for="visitors_to_cart">
               <span data-en="Step 1: Visitors Reaching Cart / Product Page" data-ar="الزوار الواصلين للمنتج / السلة">Step 1: Visitors Reaching Cart / Product Page</span><span class="required">*</span>
             </label>
-            <input type="number" id="visitors_to_cart" class="form-control" value="" step="1">
+            <input type="number" id="visitors_to_cart" class="form-control" value="" step="1" min="0">
           </div>
           <div class="form-group">
             <label class="form-label" for="initiated_checkout">
               <span data-en="Step 2: Initiated Checkout (Address Entry)" data-ar="الشروع في إتمام الطلب (إدخال العنوان)">Step 2: Initiated Checkout (Address Entry)</span><span class="required">*</span>
             </label>
-            <input type="number" id="initiated_checkout" class="form-control" value="" step="1">
+            <input type="number" id="initiated_checkout" class="form-control" value="" step="1" min="0">
           </div>
           <div class="form-group">
             <label class="form-label" for="reached_payment_step">
               <span data-en="Step 3: Reached Payment Gateway Screen" data-ar="الوصول لصفحة اختيار وسيلة الدفع">Step 3: Reached Payment Gateway Screen</span><span class="required">*</span>
             </label>
-            <input type="number" id="reached_payment_step" class="form-control" value="" step="1">
+            <input type="number" id="reached_payment_step" class="form-control" value="" step="1" min="0">
           </div>
           <div class="form-group">
             <label class="form-label" for="completed_orders">
               <span data-en="Step 4: Completed Paid Orders" data-ar="الطلبات المكتملة والمدفوعة">Step 4: Completed Paid Orders</span><span class="required">*</span>
             </label>
-            <input type="number" id="completed_orders" class="form-control" value="" step="1">
+            <input type="number" id="completed_orders" class="form-control" value="" step="1" min="0">
           </div>
           <div class="form-group">
             <label class="form-label" for="average_order_value">
               <span data-en="Average Order Value (AOV)" data-ar="متوسط قيمة الطلب">Average Order Value (AOV)</span><span class="required">*</span>
             </label>
-            <input type="number" id="average_order_value" class="form-control" value="" step="1">
+            <input type="number" id="average_order_value" class="form-control" value="" step="any" min="0">
           </div>
           <div style="display:flex;gap:0.75rem;margin-top:1.5rem;flex-wrap:wrap;">
             <button id="btn-calculate" type="button" class="btn btn-primary" style="flex:1;" data-en="Calculate Now" data-ar="حساب النتائج">Calculate Now</button>

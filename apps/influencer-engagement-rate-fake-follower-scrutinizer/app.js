@@ -37,27 +37,27 @@
 
   function calculateApp(inp, lang) {
     function num(v,d){var n=parseFloat(String(v==null?'':v).replace(/,/g,'').replace(/[^0-9.\-]/g,''));return isFinite(n)?n:d;}
-    var followers = Math.max(10, num(inp.total_followers, 10000));
+    var followers = Math.max(0, num(inp.total_followers, 10000));
     var likes = Math.max(0, num(inp.sample_post_likes, 0));
     var comments = Math.max(0, num(inp.sample_post_comments, 0));
     var platform = inp.platform === 'tiktok' ? 'tiktok' : 'instagram';
     var bench = platform === 'tiktok' ? {low:4.0, high:9.0, name:'TikTok'} : {low:1.5, high:3.5, name:'Instagram'};
-    var er = ((likes + comments * 2) / followers) * 100;
+    var er = followers > 0 ? ((likes + comments * 2) / followers) * 100 : null;
     var commentToLikeRatio = likes > 0 ? ((comments / likes) * 100) : 0;
     var isAr = (lang === 'ar');
-    var belowBench = er < bench.low;
-    var danger = er < bench.low * 0.6 || commentToLikeRatio < 0.5;
+    var belowBench = er !== null && er < bench.low;
+    var danger = followers === 0 || (er !== null && er < bench.low * 0.6) || (likes > 0 && commentToLikeRatio < 0.5);
     var suspicion = danger ? (isAr ? 'شبهة متابعين وهميين عالية' : 'High Fake Follower Suspicion') : (belowBench ? (isAr ? 'تفاعل أقل من معيار المنصة' : 'Below Platform Benchmark') : (isAr ? 'تفاعل طبيعي وصحي' : 'Healthy Engagement'));
     var alertType = danger ? 'danger' : (belowBench ? 'warning' : 'success');
     return {
       metrics: [
-        { label: isAr ? 'معدل التفاعل الحقيقي (ER)' : 'True Engagement Rate', val: er.toFixed(2) + '%' },
-        { label: isAr ? 'نسبة التعليقات إلى الإعجابات' : 'Comment-to-Like Ratio', val: commentToLikeRatio.toFixed(2) + '%' },
+        { label: isAr ? 'معدل التفاعل الحقيقي (ER)' : 'True Engagement Rate', val: er === null ? 'N/A' : er.toFixed(2) + '%' },
+        { label: isAr ? 'نسبة التعليقات إلى الإعجابات' : 'Comment-to-Like Ratio', val: likes > 0 ? commentToLikeRatio.toFixed(2) + '%' : 'N/A' },
         { label: isAr ? 'تقييم مصداقية الحساب' : 'Audience Authenticity', val: suspicion }
       ],
       breakdown: [
-        { label: isAr ? 'معدل التفاعل الإجمالي' : 'True Engagement Rate (ER %)', val: er.toFixed(2) + '% on ' + bench.name },
-        { label: isAr ? 'نسبة التعليقات الطبيعية' : 'Comment Ratio vs Likes', val: commentToLikeRatio.toFixed(2) + '% (Benchmark: 1% - 5%)' },
+        { label: isAr ? 'معدل التفاعل الإجمالي' : 'True Engagement Rate (ER %)', val: er === null ? 'N/A (no followers)' : er.toFixed(2) + '% on ' + bench.name },
+        { label: isAr ? 'نسبة التعليقات الطبيعية' : 'Comment Ratio vs Likes', val: (likes > 0 ? commentToLikeRatio.toFixed(2) + '%' : 'N/A') + ' (Benchmark: 1% - 5%)' },
         { label: isAr ? 'معيار المنصة المختارة' : 'Selected Platform Benchmark', val: bench.name + ': ' + bench.low.toFixed(1) + '% - ' + bench.high.toFixed(1) + '%' },
         { label: isAr ? 'المعيار الطبيعي لحجم الحساب' : 'Industry Benchmark for Tier', val: followers > 100000 ? '1.2% - 2.5%' : '2.5% - 5.0%' },
         { label: isAr ? 'القرار الاستثماري الموصى به' : 'Collaboration Recommendation', val: danger ? (isAr ? 'تجنب التعاقد أو اطلب إحصائيات موثوقة' : 'Avoid or demand verified analytics') : (belowBench ? (isAr ? 'تفاوض على السعر واطلب إحصائيات حديثة قبل التعاقد' : 'Negotiate rate and request recent analytics before signing') : (isAr ? 'حساب متفاعل ومناسب للتعاون' : 'Approved for collaboration')) }

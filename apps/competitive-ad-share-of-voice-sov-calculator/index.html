@@ -48,19 +48,19 @@
             <label class="form-label" for="brand_ad_spend">
               <span data-en="Your Brand's Annual Ad Spend" data-ar="إنفاق علامتك التجارية الإعلاني السنوي">Your Brand&#x27;s Annual Ad Spend</span><span class="required">*</span>
             </label>
-            <input type="number" id="brand_ad_spend" class="form-control" value="40000" step="1">
+            <input type="number" id="brand_ad_spend" class="form-control" value="40000" step="1" min="0">
           </div>
           <div class="form-group">
             <label class="form-label" for="total_category_ad_spend">
               <span data-en="Total Category Ad Spend (All Competitors)" data-ar="إجمالي الإنفاق الإعلاني في مجالك بالكامل">Total Category Ad Spend (All Competitors)</span><span class="required">*</span>
             </label>
-            <input type="number" id="total_category_ad_spend" class="form-control" value="250000" step="1">
+            <input type="number" id="total_category_ad_spend" class="form-control" value="250000" step="1" min="0">
           </div>
           <div class="form-group">
             <label class="form-label" for="current_market_share_pct">
               <span data-en="Current Brand Market Share % (SOM)" data-ar="حصتك السوقية الحالية من المبيعات %">Current Brand Market Share % (SOM)</span><span class="required">*</span>
             </label>
-            <input type="number" id="current_market_share_pct" class="form-control" value="12" step="1">
+            <input type="number" id="current_market_share_pct" class="form-control" value="12" step="0.1" min="0" max="100">
           </div>
           <div style="display:flex;gap:0.75rem;margin-top:1.5rem;flex-wrap:wrap;">
             <button id="btn-calculate" type="button" class="btn btn-primary" style="flex:1;" data-en="Calculate Now" data-ar="حساب النتائج">Calculate Now</button>
@@ -86,11 +86,11 @@
             <span class="metric-value highlight" id="val-metric-0">--</span>
           </div>
           <div class="metric-card">
-            <span class="metric-label" id="lbl-metric-1">Excess Share of Voice % (ESOV = SOV - SOM)</span>
+            <span class="metric-label" id="lbl-metric-1">Excess Share of Voice (ESOV = SOV - SOM, pp)</span>
             <span class="metric-value" id="val-metric-1">--</span>
           </div>
           <div class="metric-card">
-            <span class="metric-label" id="lbl-metric-2">Projected Annual Market Share Growth (+% / -%)</span>
+            <span class="metric-label" id="lbl-metric-2">Projected Annual Market Share Growth (+/- pp)</span>
             <span class="metric-value" id="val-metric-2">--</span>
           </div>
         </div>
@@ -117,11 +117,11 @@
                 <td style="text-align:end;font-weight:700;" id="table-val-0">--</td>
               </tr>
               <tr>
-                <td style="font-weight:600;" id="table-lbl-1">Excess Share of Voice % (ESOV = SOV - SOM)</td>
+                <td style="font-weight:600;" id="table-lbl-1">Excess Share of Voice (ESOV = SOV - SOM, pp)</td>
                 <td style="text-align:end;font-weight:700;" id="table-val-1">--</td>
               </tr>
               <tr>
-                <td style="font-weight:600;" id="table-lbl-2">Projected Annual Market Share Growth (+% / -%)</td>
+                <td style="font-weight:600;" id="table-lbl-2">Projected Annual Market Share Growth (+/- pp)</td>
                 <td style="text-align:end;font-weight:700;" id="table-val-2">--</td>
               </tr>
               <tr>
@@ -129,7 +129,7 @@
                 <td style="text-align:end;font-weight:700;" id="table-val-3">--</td>
               </tr>
               <tr>
-                <td style="font-weight:600;" id="table-lbl-4">Recommended Budget Adjustment to Gain +1% Market Share</td>
+                <td style="font-weight:600;" id="table-lbl-4">Recommended Budget Adjustment to Gain +1 pp Market Share</td>
                 <td style="text-align:end;font-weight:700;" id="table-val-4">--</td>
               </tr>
             </tbody>

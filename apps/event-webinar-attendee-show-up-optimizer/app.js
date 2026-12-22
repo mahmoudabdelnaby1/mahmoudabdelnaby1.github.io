@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : 0; })(el.value);
+        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return String(v).trim()==='' ? '' : (m ? parseFloat(m[0]) : NaN); })(el.value);
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,7 +36,7 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var reg = Math.max(1, inp.total_registered_leads || 600);
+    var reg = Math.max(0, inp.total_registered_leads === '' || isNaN(inp.total_registered_leads) ? 600 : inp.total_registered_leads);
     var eventRates = { free_public_webinar: 0.24, paid_virtual_workshop: 0.55, in_person_conference: 0.70 };
     var reminderLift = { email_only: 0, email_whatsapp: 0.18, email_whatsapp_sms: 0.24 };
     var eventType = inp.event_type || 'free_public_webinar';
@@ -61,7 +61,7 @@
       alert: {
         type: lift > 0 ? 'success' : 'warning',
         title: isAr ? (lift > 0 ? 'معدل حضور أقوى بفضل التذكيرات' : 'تحذير: الإيميل وحده يفقدك أغلب المسجلين!') : (lift > 0 ? 'Stronger Show-Up With Reminders' : 'Email-Only Loses Most Registrants'),
-        text: isAr ? 'تذكيرات واتساب قبل الفعالية بساعة وبـ 10 دقائق ترفع الحضور بشكل ملحوظ في المنطقة.' : 'WhatsApp reminders before the event materially lift MENA show-up rates.'
+        text: isAr ? 'النسب ورفع التذكيرات افتراضات تخطيطية، ليست قياسات مؤكدة؛ قارنها بحضور فعالياتك السابقة.' : 'Base rates and reminder lift are planning assumptions, not measured guarantees; calibrate against your past events.'
       }
     };
   }
@@ -98,6 +98,17 @@
           tVal.textContent = res.breakdown[b].val;
         }
       }
+    }
+
+    // stale rows: hide table rows beyond current breakdown
+    for (var r = (res.breakdown ? res.breakdown.length : 0); r < 12; r++) {
+      var rl = document.getElementById('table-lbl-' + r);
+      if (rl && rl.parentNode) rl.parentNode.style.display = 'none';
+      else if (!rl) break;
+    }
+    if (res.breakdown) for (var r2 = 0; r2 < res.breakdown.length; r2++) {
+      var rl2 = document.getElementById('table-lbl-' + r2);
+      if (rl2 && rl2.parentNode) rl2.parentNode.style.display = '';
     }
 
     // Update alert recommendation banner

@@ -26,7 +26,8 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseNum(el.value, 0);
+        var raw = String(el.value === null || el.value === undefined ? '' : el.value).trim().replace(/,/g, '');
+        inputs[el.id] = /^-?\d+(\.\d+)?$/.test(raw) ? parseFloat(raw) : NaN;
       } else {
         inputs[el.id] = el.value;
       }
@@ -45,10 +46,11 @@
 
   // Specific Application Calculation Engine
   function calculateApp(inp, lang) {
-    var category = inp.category || 'shipping_delay';
-    var dialect = inp.dialect || 'egyptian';
+    var category = inp.category;
+    var dialect = inp.dialect;
     var isAr = (lang === 'ar');
-    var name = String(inp.customer_name || '').trim() || (isAr ? 'عميلنا العزيز' : 'valued customer');
+    var enteredName = String(inp.customer_name || '').trim();
+    var name = enteredName || (dialect === 'english' ? 'valued customer' : 'عميلنا العزيز');
     var templates = {
       shipping_delay: {
         egyptian: 'أهلاً بحضرتك يا ' + name + '! بنعتذر جداً عن تأخير الشحنة، تواصلنا حالاً مع شركة الشحن وطلبنا تسليمها لحضرتك في أسرع وقت اليوم.',
@@ -84,23 +86,28 @@
     var scenarioNames = { shipping_delay: ['Shipping Delay', 'تأخير الشحن'], refund_request: ['Refund Request', 'طلب استرجاع مبلغ'], greeting: ['Greeting', 'ترحيب'], order_confirmation: ['Order Confirmation', 'تأكيد الطلب'], out_of_stock: ['Out of Stock', 'نفاد المنتج'] };
     var dialectNames = { egyptian: ['Egyptian Arabic', 'اللهجة المصرية'], gulf: ['Gulf Arabic', 'اللهجة الخليجية'], msa: ['Modern Standard Arabic', 'العربية الفصحى'], english: ['English', 'الإنجليزية'] };
     var followUp = { shipping_delay: ['Follow up within 24 hours', 'متابعة خلال 24 ساعة'], refund_request: ['Confirm again in 3 business days', 'تأكيد جديد بعد 3 أيام عمل'], greeting: ['Reply within 15 minutes', 'الرد خلال 15 دقيقة'], order_confirmation: ['Send tracking when shipped', 'إرسال التتبع عند الشحن'], out_of_stock: ['Offer alternative in same chat', 'عرض البديل في نفس المحادثة'] };
-    var res = (templates[category] && templates[category][dialect]) || templates.shipping_delay.egyptian;
+    var res = (templates[category] && templates[category][dialect]) || null;
+    var NA = isAr ? 'غير متاح' : 'N/A';
     return {
       metrics: [
-        { label: isAr ? 'حالة القالب' : 'Template Status', val: isAr ? 'معتمد ومختبر' : 'Tested & Approved' },
-        { label: isAr ? 'اللهجة المعتمدة' : 'Selected Dialect', val: dialectNames[dialect] ? dialectNames[dialect][isAr ? 1 : 0] : dialect },
-        { label: isAr ? 'طول الرد' : 'Word Count', val: res.split(/\s+/).length + ' words' }
+        { label: isAr ? 'حالة القالب' : 'Template Status', val: res ? (isAr ? 'جاهز للنسخ' : 'Ready to copy') : NA },
+        { label: isAr ? 'اللهجة المعتمدة' : 'Selected Dialect', val: dialectNames[dialect] ? dialectNames[dialect][isAr ? 1 : 0] : NA },
+        { label: isAr ? 'طول الرد' : 'Word Count', val: res ? res.trim().split(/\s+/).length + ' ' + (isAr ? 'كلمة' : 'words') : NA }
       ],
       breakdown: [
-        { label: isAr ? 'الرد الجاهز المخصص' : 'Ready Support Macro', val: res },
-        { label: isAr ? 'حالة الموقف' : 'Customer Scenario', val: scenarioNames[category] ? scenarioNames[category][isAr ? 1 : 0] : category },
-        { label: isAr ? 'اسم العميل المدمج' : 'Merged Customer Name', val: name },
-        { label: isAr ? 'توقيت المتابعة الموصى به' : 'Recommended Follow-up Timing', val: followUp[category] ? followUp[category][isAr ? 1 : 0] : '' }
+        { label: isAr ? 'الرد الجاهز المخصص' : 'Ready Support Macro', val: res || (NA + (isAr ? ' — اختر حالة ولهجة صالحتين' : ' — choose a valid scenario and dialect')) },
+        { label: isAr ? 'حالة الموقف' : 'Customer Scenario', val: scenarioNames[category] ? scenarioNames[category][isAr ? 1 : 0] : NA },
+        { label: isAr ? 'اسم العميل المدمج' : 'Merged Customer Name', val: enteredName || (name + (isAr ? ' (تحية عامة — لم يُدخل اسم)' : ' (generic greeting — no name entered)')) },
+        { label: isAr ? 'توقيت المتابعة الموصى به' : 'Recommended Follow-up Timing', val: (res && followUp[category]) ? followUp[category][isAr ? 1 : 0] : NA }
       ],
-      alert: {
+      alert: res ? {
         type: 'success',
         title: isAr ? 'قالب خدمة عملاء عالي التعاطف' : 'High Empathy Customer Response',
         text: isAr ? 'استخدام اللهجة الصحيحة واسم العميل يمتص غضب العميل ويحول المشكلة لتجربة إيجابية.' : 'Using the right dialect and the customer name mitigates friction and prevents chargebacks.'
+      } : {
+        type: 'warning',
+        title: isAr ? 'اختيار غير صالح' : 'Invalid selection',
+        text: isAr ? 'اختر حالة ولهجة من القوائم؛ لا يُستبدل الاختيار غير المعروف بقالب آخر.' : 'Choose a scenario and dialect from the lists; an unknown selection is not replaced with another template.'
       }
     };
   }
@@ -125,6 +132,10 @@
       }
     }
 
+    for (var mx = (res.metrics ? res.metrics.length : 0); mx < 8; mx++) {
+      var xv = document.getElementById('val-metric-' + mx), xl = document.getElementById('lbl-metric-' + mx);
+      if (xv) xv.textContent = ''; if (xl) xl.textContent = '';
+    }
     // Update table breakdown rows
     if (res.breakdown) {
       for (var b = 0; b < res.breakdown.length; b++) {
@@ -139,6 +150,10 @@
       }
     }
 
+    for (var bx = (res.breakdown ? res.breakdown.length : 0); bx < 8; bx++) {
+      var bl = document.getElementById('table-lbl-' + bx), bv = document.getElementById('table-val-' + bx);
+      if (bl) bl.textContent = ''; if (bv) bv.textContent = '';
+    }
     // Update alert recommendation banner
     var alertBox = document.getElementById('alert-banner');
     var alertTitle = document.getElementById('alert-banner-title');
@@ -163,6 +178,11 @@
       text += '  • ' + k + ': ' + inputs[k] + '\n';
     }
     text += '\n' + (isAr ? '[النتائج الرئيسية]:\n' : '[Key Results]:\n');
+    if (res.metrics) {
+      for (var j = 0; j < res.metrics.length; j++) {
+        text += '  • ' + res.metrics[j].label + ': ' + res.metrics[j].val + '\n';
+      }
+    }
     if (res.breakdown) {
       for (var i = 0; i < res.breakdown.length; i++) {
         text += '  • ' + res.breakdown[i].label + ': ' + res.breakdown[i].val + '\n';

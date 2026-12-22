@@ -38,34 +38,34 @@
   function calculateApp(inp, lang) {
     function num(v,d){var n=parseFloat(String(v==null?'':v).replace(/,/g,'').replace(/[^0-9.\-]/g,''));return isFinite(n)?n:d;}
     var isAr = (lang === 'ar');
-    var n1 = Math.max(1, Math.round(num(inp.visitors_a, 100)));
-    var n2 = Math.max(1, Math.round(num(inp.visitors_b, 100)));
+    var n1 = Math.max(0, Math.round(num(inp.visitors_a, 100)));
+    var n2 = Math.max(0, Math.round(num(inp.visitors_b, 100)));
     var c1 = Math.min(n1, Math.max(0, Math.round(num(inp.conversions_a, 0))));
     var c2 = Math.min(n2, Math.max(0, Math.round(num(inp.conversions_b, 0))));
     var conf = String(inp.confidence_level || '95');
-    var p1 = c1 / n1, p2 = c2 / n2;
-    var pPool = (c1 + c2) / (n1 + n2);
-    var se = Math.sqrt(Math.max(0, pPool * (1 - pPool) * ((1 / n1) + (1 / n2))));
-    var z = se > 0 ? ((p2 - p1) / se) : 0;
+    var p1 = n1 > 0 ? c1 / n1 : null, p2 = n2 > 0 ? c2 / n2 : null;
+    var pPool = (n1 + n2) > 0 ? (c1 + c2) / (n1 + n2) : 0;
+    var se = (n1 > 0 && n2 > 0) ? Math.sqrt(Math.max(0, pPool * (1 - pPool) * ((1 / n1) + (1 / n2)))) : 0;
+    var z = (se > 0 && p1 !== null && p2 !== null) ? ((p2 - p1) / se) : null;
     var zThreshold = conf === '99' ? 2.576 : (conf === '90' ? 1.645 : 1.96);
-    var isSignificant = Math.abs(z) >= zThreshold;
-    var lift = p1 > 0 ? (((p2 - p1) / p1) * 100) : 0;
+    var isSignificant = z !== null && Math.abs(z) >= zThreshold;
+    var lift = (p1 !== null && p1 > 0 && p2 !== null) ? (((p2 - p1) / p1) * 100) : null;
     var winner = isSignificant ? (p2 > p1 ? (isAr ? 'النسخة B فائزة مؤكدة' : 'Variant B Winner') : (isAr ? 'النسخة A فائزة' : 'Variant A Winner')) : (isAr ? 'النتيجة غير حاسمة إحصائياً بعد' : 'Not Statistically Significant Yet');
     return {
       metrics: [
         { label: isAr ? 'القرار الإحصائي النهائي' : 'Test Significance Verdict', val: winner },
-        { label: isAr ? 'نسبة التحسن (Lift %)' : 'Relative Conversion Lift', val: (lift >= 0 ? '+' : '') + lift.toFixed(2) + '%' },
-        { label: isAr ? 'قيمة Z-Score المحسوبة' : 'Calculated Z-Score', val: z.toFixed(2) + ' (Req: ' + zThreshold + ')' }
+        { label: isAr ? 'نسبة التحسن (Lift %)' : 'Relative Conversion Lift', val: lift === null ? 'N/A' : (lift >= 0 ? '+' : '') + lift.toFixed(2) + '%' },
+        { label: isAr ? 'قيمة Z-Score المحسوبة' : 'Calculated Z-Score', val: z === null ? 'N/A' : z.toFixed(2) + ' (Req: ' + zThreshold + ')' }
       ],
       breakdown: [
-        { label: isAr ? 'معدل تحويل النسخة A الأصلية' : 'Variant A Conversion Rate', val: (p1 * 100).toFixed(2) + '% (' + c1 + '/' + n1 + ')' },
-        { label: isAr ? 'معدل تحويل النسخة B التجريبية' : 'Variant B Conversion Rate', val: (p2 * 100).toFixed(2) + '% (' + c2 + '/' + n2 + ')' },
+        { label: isAr ? 'معدل تحويل النسخة A الأصلية' : 'Variant A Conversion Rate', val: (p1 === null ? 'N/A' : (p1 * 100).toFixed(2) + '%') + ' (' + c1 + '/' + n1 + ')' },
+        { label: isAr ? 'معدل تحويل النسخة B التجريبية' : 'Variant B Conversion Rate', val: (p2 === null ? 'N/A' : (p2 * 100).toFixed(2) + '%') + ' (' + c2 + '/' + n2 + ')' },
         { label: isAr ? 'حجم العينة الكلي' : 'Total Sample Size', val: (n1 + n2).toLocaleString('en-US') + ' visitors' },
         { label: isAr ? 'مستوى الثقة المطلوب والمحقق' : 'Confidence Required vs Met', val: conf + '% required · ' + (isSignificant ? (isAr ? 'تم تحقيقه' : 'met') : (isAr ? 'لم يتحقق بعد' : 'not met yet')) },
         { label: isAr ? 'التوصية المعتمدة' : 'Execution Guidance', val: isSignificant ? (isAr ? 'اعتماد النسخة الفائزة فوراً وتطبيقها على 100% من الزوار' : 'Roll out winning variant to 100% traffic') : (isAr ? 'الاستمرار في جمع عينات إضافية' : 'Continue test to collect more samples') }
       ],
       alert: { type: isSignificant ? 'success' : 'warning', title: isAr ? ('نتيجة الاختبار: ' + winner) : ('A/B Test Verdict: ' + winner),
-        text: isAr ? (isSignificant ? ('الفارق بين النسختين حقيقي بثقة إحصائية ' + conf + '% (تحسن ' + lift.toFixed(1) + '%). يمكنك إيقاف الاختبار بأمان.') : 'الفارق الحالي قد يكون ناتجاً عن الصدفة فقط. استمر في الاختبار حتى تصل إلى حجم عينة كافٍ.') : (isSignificant ? 'Statistically significant at ' + conf + '% confidence; safe to stop the test.' : 'Inconclusive; continue the test.') }
+        text: isAr ? (isSignificant ? ('الفارق بين النسختين حقيقي بثقة إحصائية ' + conf + '% (تحسن ' + (lift===null?'N/A':lift.toFixed(1)) + '%). يمكنك إيقاف الاختبار بأمان.') : 'الفارق الحالي قد يكون ناتجاً عن الصدفة فقط. استمر في الاختبار حتى تصل إلى حجم عينة كافٍ.') : (isSignificant ? 'Statistically significant at ' + conf + '% confidence; safe to stop the test.' : 'Inconclusive; continue the test.') }
     };
   }
 

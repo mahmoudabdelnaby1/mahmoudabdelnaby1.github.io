@@ -81,7 +81,7 @@
       alert: {
         type: isExempt ? 'success' : 'warning',
         title: isAr ? (isExempt ? 'شحنة معفاة من الجمارك' : 'تنبيه رسوم جمركية ومصاريف تخليص') : (isExempt ? 'Duty-Free Exemption Active' : 'Customs & Handling Fees Apply'),
-        text: isAr ? (isExempt ? 'قيمة الشحنة أقل من حد الإعفاء، مما يجنبك دفع الرسوم الجمركية ورسوم التخليص الإداري.' : 'الشحنة تتجاوز حد الإعفاء. ستفرض الجمارك ضريبة ورسوم تخليص يتحملها العميل أو المتجر.') : (isExempt ? 'Package is below national de minimis threshold.' : 'Package exceeds exemption limit; expect duty and courier admin fees.')
+        text: isAr ? 'حدود الإعفاء ورسوم التخليص افتراضات تخطيطية وقد تختلف حسب الدولة والناقل والفئة؛ تحقق قبل الشحن. ضريبة القيمة المضافة قد تستحق حتى تحت حد الإعفاء الجمركي.' : 'De-minimis thresholds and clearance fees are planning assumptions that vary by country, courier and category; verify before shipping. VAT may still apply below the duty threshold.'
       }
     };
   }
@@ -118,6 +118,17 @@
           tVal.textContent = res.breakdown[b].val;
         }
       }
+    }
+
+    // stale rows: hide table rows beyond current breakdown
+    for (var r = (res.breakdown ? res.breakdown.length : 0); r < 12; r++) {
+      var rl = document.getElementById('table-lbl-' + r);
+      if (rl && rl.parentNode) rl.parentNode.style.display = 'none';
+      else if (!rl) break;
+    }
+    if (res.breakdown) for (var r2 = 0; r2 < res.breakdown.length; r2++) {
+      var rl2 = document.getElementById('table-lbl-' + r2);
+      if (rl2 && rl2.parentNode) rl2.parentNode.style.display = '';
     }
 
     // Update alert recommendation banner

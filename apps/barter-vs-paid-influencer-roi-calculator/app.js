@@ -26,7 +26,8 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseNum(el.value, 0);
+        var raw = String(el.value === null || el.value === undefined ? '' : el.value).trim().replace(/,/g, '');
+        inputs[el.id] = /^-?\d+(\.\d+)?$/.test(raw) ? parseFloat(raw) : NaN;
       } else {
         inputs[el.id] = el.value;
       }
@@ -45,35 +46,56 @@
 
   // Specific Application Calculation Engine
   function calculateApp(inp, lang) {
-    var retail = pos(inp.gifted_product_retail_val, 450);
-    var cogs = pos(inp.gifted_product_cogs, 130);
-    var prob = Math.min(100, Math.max(1, pos(inp.expected_posting_probability_pct, 45))) / 100;
-    var paidFee = pos(inp.paid_sponsorship_fee, 3500);
-    var giftCost = cogs + 30;
-    var barterCostPerPost = giftCost / prob;
-    var paidCostPerPost = paidFee + giftCost;
-    var savingsPct = paidCostPerPost > 0 ? ((paidCostPerPost - barterCostPerPost) / paidCostPerPost) * 100 : 0;
-    var perceivedValuePerGift = retail * prob;
-    var retailMultiple = giftCost > 0 ? retail / giftCost : 0;
-    var giftsForTenPosts = Math.ceil(10 / prob);
     var isAr = (lang === 'ar');
+    var NA = isAr ? 'غير متاح' : 'N/A';
+    var retail = inp.gifted_product_retail_val;   // 0 is true zero, NaN empty/invalid
+    var giftCost = inp.gifted_product_cogs;      // label already includes packaging + delivery: no extra fee added
+    var probPct = inp.expected_posting_probability_pct;
+    var paidFee = inp.paid_sponsorship_fee;
+    var retailOk = isFinite(retail) && retail >= 0;
+    var costOk = isFinite(giftCost) && giftCost >= 0;
+    var probOk = isFinite(probPct) && probPct >= 0 && probPct <= 100;
+    var paidOk = isFinite(paidFee) && paidFee >= 0;
+    var ok = retailOk && costOk && probOk && paidOk;
+    var prob = probOk ? probPct / 100 : NaN;
+    var barterCostPerPost = (ok && prob > 0) ? giftCost / prob : NaN; // prob 0 => impossible, never a fake cost
+    var paidCostPerPost = ok ? paidFee + giftCost : NaN;
+    var savingsPct = (isFinite(barterCostPerPost) && paidCostPerPost > 0) ? ((paidCostPerPost - barterCostPerPost) / paidCostPerPost) * 100 : NaN;
+    var perceived = ok ? retail * prob : NaN;
+    var retailMultiple = (ok && giftCost > 0) ? retail / giftCost : NaN;
+    var giftsForTen = (ok && prob > 0) ? Math.ceil(10 / prob) : NaN;
+    var sar = function(v) { return isFinite(v) ? v.toFixed(2) + ' SAR' : NA; };
+    var reason = !retailOk ? (isAr ? 'أدخل سعر بيع صفراً أو أكثر.' : 'Enter a retail value of 0 or more.')
+      : !costOk ? (isAr ? 'أدخل تكلفة حقيقية صفراً أو أكثر.' : 'Enter a true cost of 0 or more.')
+      : !probOk ? (isAr ? 'أدخل احتمال نشر بين 0% و100%.' : 'Enter a posting probability between 0% and 100%.')
+      : !paidOk ? (isAr ? 'أدخل أتعاباً مدفوعة صفراً أو أكثر.' : 'Enter a paid fee of 0 or more.') : '';
+    var alertType, alertTitle, alertText, comparison;
+    if (!ok) { alertType = 'warning'; alertTitle = isAr ? 'مدخلات غير مكتملة' : 'Incomplete inputs'; alertText = reason; comparison = NA; }
+    else if (prob === 0) { alertType = 'danger'; alertTitle = isAr ? 'الإهداء لن ينتج منشورات عند احتمال 0%' : 'Barter cannot produce posts at 0% probability';
+      alertText = isAr ? 'عند احتمال نشر 0% تكون تكلفة المنشور عبر الإهداء مستحيلة؛ اختر التعاقد المدفوع أو لا تتعاون.' : 'At 0% posting probability the barter cost per post is impossible; choose the paid deal or skip.';
+      comparison = isAr ? 'مستحيل عبر الإهداء' : 'Impossible via barter'; }
+    else if (barterCostPerPost < paidCostPerPost) { alertType = 'success'; alertTitle = isAr ? 'استراتيجية الإهداء (Barter) أرخص لكل منشور متوقع' : 'Gifting (Barter) Is Cheaper per Expected Post';
+      alertText = isAr ? 'منتج قيمته ' + fmt(retail) + ' ريال يكلفك فعلياً ' + fmt(giftCost) + ' ريال، وإرساله إلى ' + giftsForTen + ' مؤثراً يستهدف 10 منشورات متوقعة.' : 'A ' + fmt(retail) + ' SAR retail product costs you ' + fmt(giftCost) + ' SAR; gifting ' + giftsForTen + ' creators targets 10 expected posts.';
+      comparison = barterCostPerPost > 0 ? (paidCostPerPost / barterCostPerPost).toFixed(1) + 'x ' + (isAr ? 'أرخص عبر الإهداء' : 'cheaper via barter') : (isAr ? 'الإهداء بلا تكلفة' : 'Barter is cost-free'); }
+    else if (barterCostPerPost > paidCostPerPost) { alertType = 'warning'; alertTitle = isAr ? 'التعاقد المدفوع أرخص لكل منشور' : 'Paid Deal Is Cheaper per Post';
+      alertText = isAr ? 'تكلفة المنشور المتوقع عبر الإهداء أعلى من التعاقد المدفوع عند احتمال النشر هذا؛ اختر المدفوع.' : 'Expected barter cost per post exceeds the paid deal at this posting rate; choose paid.';
+      comparison = paidCostPerPost > 0 ? (barterCostPerPost / paidCostPerPost).toFixed(1) + 'x ' + (isAr ? 'أغلى عبر الإهداء' : 'more expensive via barter') : (isAr ? 'المدفوع بلا تكلفة إضافية' : 'Paid deal adds no cost'); }
+    else { alertType = 'info'; alertTitle = isAr ? 'تعادل التكلفتين لكل منشور' : 'Equal Cost per Post';
+      alertText = isAr ? 'تكلفة الإهداء المتوقعة تساوي التعاقد المدفوع؛ قرر بناءً على ضمان النشر.' : 'Expected barter cost equals the paid deal; decide on posting certainty.';
+      comparison = isAr ? 'متساويتان' : 'Equal'; }
     return {
       metrics: [
-        { label: isAr ? 'تكلفة المنشور عبر الإهداء (Barter)' : 'Effective Barter Cost/Post', val: barterCostPerPost.toFixed(2) + ' SAR' },
-        { label: isAr ? 'تكلفة المنشور المدفوع المضمون' : 'Guaranteed Paid Deal Cost', val: paidCostPerPost.toFixed(2) + ' SAR' },
-        { label: isAr ? 'نسبة التوفير عبر استراتيجية الإهداء' : 'Savings via Gifting Strategy', val: savingsPct.toFixed(1) + '%' }
+        { label: isAr ? 'تكلفة المنشور عبر الإهداء (Barter)' : 'Effective Barter Cost/Post', val: (ok && prob === 0) ? (isAr ? 'مستحيل (احتمال 0%)' : 'Impossible (0% probability)') : sar(barterCostPerPost) },
+        { label: isAr ? 'تكلفة المنشور المدفوع المضمون' : 'Guaranteed Paid Deal Cost', val: sar(paidCostPerPost) },
+        { label: isAr ? 'نسبة التوفير عبر استراتيجية الإهداء' : 'Savings via Gifting Strategy', val: isFinite(savingsPct) ? savingsPct.toFixed(1) + '%' : NA + (ok && paidCostPerPost === 0 ? (isAr ? ' — تكلفة المدفوع صفر' : ' — paid cost is zero') : '') }
       ],
       breakdown: [
-        { label: isAr ? 'القيمة المدركة للمنتج المهدى مقابل تكلفته' : 'Gift Retail Value vs True Cost', val: fmt(retail) + ' SAR retail · ' + retailMultiple.toFixed(1) + 'x the ' + fmt(giftCost) + ' SAR cost' },
-        { label: isAr ? 'القيمة المتوقعة لكل هدية حسب احتمال النشر' : 'Expected Perceived Value per Gift', val: perceivedValuePerGift.toFixed(2) + ' SAR at ' + (prob * 100).toFixed(0) + '% posting rate' },
-        { label: isAr ? 'عدد الهدايا اللازمة لعشرة منشورات متوقعة' : 'Gifts Needed for 10 Expected Posts', val: giftsForTenPosts + ' gifts · ' + fmt(giftsForTenPosts * giftCost) + ' SAR total cost' },
-        { label: isAr ? 'مقارنة التكلفة مع التعاقد المدفوع' : 'Cost Comparison vs Direct Paid Fee', val: (barterCostPerPost > 0 ? (paidCostPerPost / barterCostPerPost).toFixed(1) : '0') + 'x cheaper via barter' }
+        { label: isAr ? 'القيمة المدركة للمنتج المهدى مقابل تكلفته' : 'Gift Retail Value vs True Cost', val: ok ? fmt(retail) + (isAr ? ' ريال سعر بيع · ' : ' SAR retail · ') + (isFinite(retailMultiple) ? retailMultiple.toFixed(1) + (isAr ? 'x تكلفة ' : 'x the ') + fmt(giftCost) + (isAr ? ' ريال' : ' SAR cost') : NA + (isAr ? ' — التكلفة صفر' : ' — cost is zero')) : NA },
+        { label: isAr ? 'القيمة المتوقعة لكل هدية حسب احتمال النشر' : 'Expected Perceived Value per Gift', val: ok ? perceived.toFixed(2) + (isAr ? ' ريال عند احتمال نشر ' : ' SAR at ') + probPct + (isAr ? '%' : '% posting rate') : NA },
+        { label: isAr ? 'عدد الهدايا اللازمة لعشرة منشورات متوقعة' : 'Gifts Needed for 10 Expected Posts', val: isFinite(giftsForTen) ? giftsForTen + (isAr ? ' هدية · ' : ' gifts · ') + fmt(giftsForTen * giftCost) + (isAr ? ' ريال إجمالي التكلفة' : ' SAR total cost') : (ok && prob === 0 ? (isAr ? 'مستحيل عند احتمال 0%' : 'Impossible at 0% probability') : NA) },
+        { label: isAr ? 'مقارنة التكلفة مع التعاقد المدفوع' : 'Cost Comparison vs Direct Paid Fee', val: comparison }
       ],
-      alert: {
-        type: savingsPct > 50 ? 'success' : 'info',
-        title: isAr ? 'استراتيجية الإهداء (Barter) توفر ميزانية ضخمة' : 'Gifting GTM Highly Recommended',
-        text: isAr ? ('منتج قيمته ' + fmt(retail) + ' ريال يكلفك فعلياً ' + fmt(giftCost) + ' ريال، وإرساله إلى ' + giftsForTenPosts + ' مؤثراً يستهدف 10 منشورات متوقعة.') : ('A ' + fmt(retail) + ' SAR retail product costs you ' + fmt(giftCost) + ' SAR out of pocket; gifting ' + giftsForTenPosts + ' creators targets 10 expected posts.')
-      }
+      alert: { type: alertType, title: alertTitle, text: alertText }
     };
   }
 
@@ -97,6 +119,10 @@
       }
     }
 
+    for (var mx = (res.metrics ? res.metrics.length : 0); mx < 8; mx++) {
+      var xv = document.getElementById('val-metric-' + mx), xl = document.getElementById('lbl-metric-' + mx);
+      if (xv) xv.textContent = ''; if (xl) xl.textContent = '';
+    }
     // Update table breakdown rows
     if (res.breakdown) {
       for (var b = 0; b < res.breakdown.length; b++) {
@@ -111,6 +137,10 @@
       }
     }
 
+    for (var bx = (res.breakdown ? res.breakdown.length : 0); bx < 8; bx++) {
+      var bl = document.getElementById('table-lbl-' + bx), bv = document.getElementById('table-val-' + bx);
+      if (bl) bl.textContent = ''; if (bv) bv.textContent = '';
+    }
     // Update alert recommendation banner
     var alertBox = document.getElementById('alert-banner');
     var alertTitle = document.getElementById('alert-banner-title');
@@ -135,6 +165,11 @@
       text += '  • ' + k + ': ' + inputs[k] + '\n';
     }
     text += '\n' + (isAr ? '[النتائج الرئيسية]:\n' : '[Key Results]:\n');
+    if (res.metrics) {
+      for (var j = 0; j < res.metrics.length; j++) {
+        text += '  • ' + res.metrics[j].label + ': ' + res.metrics[j].val + '\n';
+      }
+    }
     if (res.breakdown) {
       for (var i = 0; i < res.breakdown.length; i++) {
         text += '  • ' + res.breakdown[i].label + ': ' + res.breakdown[i].val + '\n';

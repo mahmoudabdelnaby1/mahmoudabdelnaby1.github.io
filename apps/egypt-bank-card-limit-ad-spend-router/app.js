@@ -10,13 +10,15 @@
   var outputsList = ["Total Available Combined Card Capacity (USD)", "Coverage Status (Fully Funded / Budget Deficit Alert)", "Optimal Daily Spend Pacing per Card", "Threshold Exhaustion Calendar Alert (Date each card maxes out)", "Recommended Secondary Funding Strategies (EGP billing where available, regional subsidiaries)"];
   var defaultValues = {"total_monthly_ad_budget_usd": 3500, "available_cards": "CIB Corporate: $1500, NBE Debit: $250, Banque Misr: $250, QNB: $1000"};
 
+  function num(v, def) { return (typeof v === 'number' && isFinite(v)) ? v : def; }
+  function na(isAr) { return isAr ? 'غير قابل للحساب' : 'N/A'; }
   function getInputs() {
     var inputs = {};
     var formElements = document.querySelectorAll('#app-form input, #app-form select, #app-form textarea');
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : NaN; })(el.value);
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,7 +38,7 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var req = Math.max(1, inp.total_monthly_ad_budget_usd || 1000);
+    var req = Math.max(0, num(inp.total_monthly_ad_budget_usd, 1000));
     var rawCards = inp.available_cards || 'Card: $500';
 
     var totalCap = 0;
@@ -45,12 +47,12 @@
       var num = parseInt(m.replace(/[^0-9]/g, ''));
       if (!isNaN(num)) totalCap += num;
     });
-    if (totalCap === 0) totalCap = 3000;
+    /* zero capacity stays zero */
 
     var deficit = Math.max(0, req - totalCap);
     var isFullyFunded = (totalCap >= req);
     var dailyPacing = totalCap / 30;
-    var daysUntilExhaustion = Math.min(30, Math.round((totalCap / (req / 30))));
+    var daysUntilExhaustion = req > 0 ? Math.min(30, Math.round(totalCap / (req / 30))) : NaN;
 
     var isAr = (lang === 'ar');
     return {
@@ -63,12 +65,12 @@
         { label: isAr ? 'الميزانية الإعلانية الشهرية المطلوبة' : 'Required Monthly Ad Spend', val: '$' + req.toLocaleString() },
         { label: isAr ? 'إجمالي الحدود الائتمانية المتاحة بالبطاقات' : 'Combined Available Card Limits', val: '$' + totalCap.toLocaleString() },
         { label: isAr ? 'معدل الإنفاق اليومي الآمن لتفادي استنزاف البطاقات' : 'Daily Pacing Safe Cap', val: '$' + dailyPacing.toFixed(1) + '/day' },
-        { label: isAr ? 'عدد الأيام قبل نفاد حدود البطاقات' : 'Days Until Limits Exhausted', val: daysUntilExhaustion + ' ' + (isAr?'يوماً':'days') }
+        { label: isAr ? 'عدد الأيام قبل نفاد حدود البطاقات' : 'Days Until Limits Exhausted', val: isFinite(daysUntilExhaustion) ? daysUntilExhaustion + ' ' + (isAr?'يوماً':'days') : na(isAr) }
       ],
       alert: {
         type: isFullyFunded ? 'success' : 'warning',
         title: isAr ? (isFullyFunded ? 'البطاقات المتاحة تغطي الميزانية بالكامل' : 'تنبيه: عجز في حدود تدبير العملة بالدولار!') : 'Card Limit Routing Status',
-        text: isAr ? (isFullyFunded ? 'توزيع الإنفاق بمعدل يومي متوازن يحميك من توقف الحسابات الإعلانية المفاجئ.' : 'البطاقات المتاحة ستنفد حدودها بعد ' + daysUntilExhaustion + ' يوماً. يجب تفعيل الفوترة بالجنيه المصري (EGP) حيث تتيح المنصة، أو إضافة بطاقات شركات إضافية.') : 'Manage multi-card limits to avoid mid-month ad account suspension.'
+        text: isAr ? (isFullyFunded ? 'توزيع الإنفاق بمعدل يومي متوازن يحميك من توقف الحسابات الإعلانية المفاجئ.' : 'البطاقات المتاحة ستنفد حدودها بعد ' + (isFinite(daysUntilExhaustion)?daysUntilExhaustion:'—') + ' يوماً. يجب تفعيل الفوترة بالجنيه المصري (EGP) حيث تتيح المنصة، أو إضافة بطاقات شركات إضافية.') : 'Manage multi-card limits to avoid mid-month ad account suspension.'
       }
     };
   }
@@ -107,6 +109,12 @@
       }
     }
 
+    // hide stale extra rows
+    for (var x = (res.breakdown ? res.breakdown.length : 0); x < 12; x++) {
+      var xl = document.getElementById('table-lbl-' + x), xv = document.getElementById('table-val-' + x);
+      if (xl) xl.textContent = ''; if (xv) xv.textContent = '';
+      var row = xl && xl.parentElement; if (row && row.style) row.style.display = 'none';
+    }
     // Update alert recommendation banner
     var alertBox = document.getElementById('alert-banner');
     var alertTitle = document.getElementById('alert-banner-title');

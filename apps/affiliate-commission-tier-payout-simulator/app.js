@@ -16,7 +16,8 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        var raw = String(el.value).trim();
+        inputs[el.id] = raw === '' ? NaN : parseFloat(raw.replace(/,/g, ''));
       } else {
         inputs[el.id] = el.value;
       }
@@ -28,51 +29,124 @@
     for (var k in values) {
       var el = document.getElementById(k);
       if (el) {
-        el.value = values[k];
+        el.value = (values[k] === null || values[k] === undefined) ? '' : values[k];
       }
     }
   }
 
   // Specific Application Calculation Engine
 
-  function calculateApp(inp, lang) {
-    var aov = Math.max(1, inp.average_order_value || 100);
-    var margin = Math.min(100, Math.max(1, inp.gross_margin_pct || 40)) / 100;
-    var disc = Math.min(50, Math.max(0, inp.customer_discount_code_pct || 0)) / 100;
-    var comm = Math.min(50, Math.max(0, inp.affiliate_commission_pct || 0)) / 100;
 
+  function num(v) { return (typeof v === 'number' && isFinite(v)) ? v : NaN; }
+  // Empty/invalid/negative/out-of-range input is never silently replaced by a
+  // default or a clamped value: every output becomes N/A with the reason.
+  function naResult(lang, metricLabels, rowCount, reasonEn, reasonAr) {
+    var isAr = (lang === 'ar');
+    var reason = isAr ? reasonAr : reasonEn;
+    var breakdown = [];
+    for (var i = 0; i < rowCount; i++) {
+      breakdown.push({ label: isAr ? 'التفاصيل' : 'Breakdown', val: 'N/A — ' + reason });
+    }
+    return {
+      metrics: metricLabels.map(function (l) { return { label: isAr ? l[1] : l[0], val: 'N/A' }; }),
+      breakdown: breakdown,
+      alert: { type: 'warning', title: isAr ? 'مدخلات ناقصة أو غير صالحة' : 'Missing or invalid input', text: reason }
+    };
+  }
+
+  function calculateApp(inp, lang) {
+    var isAr = (lang === 'ar');
+    var labels = [
+      ['Retained Gross Profit per Sale (before other costs)', 'الربح الإجمالي المتبقي لكل عملية بيع (قبل المصاريف الأخرى)'],
+      ['Affiliate Commission Payout', 'عمولة المسوق بالعمولة'],
+      ['Retained Margin % of List AOV', 'الهامش المتبقي من قيمة الطلب قبل الخصم']
+    ];
+    var aov = num(inp.average_order_value);
+    var marginPct = num(inp.gross_margin_pct);
+    var discPct = num(inp.customer_discount_code_pct);
+    var commPct = num(inp.affiliate_commission_pct);
+    if (!isFinite(aov) || !isFinite(marginPct) || !isFinite(discPct) || !isFinite(commPct)) {
+      return naResult(lang, labels, 5,
+        'Enter every numeric field — an empty or invalid field is not treated as 0 or as a default.',
+        'أدخل كل الحقول الرقمية — الحقل الفارغ أو غير الصالح لا يُعامل كصفر ولا كقيمة افتراضية.');
+    }
+    if (aov < 0 || marginPct > 100 || discPct < 0 || discPct > 100 || commPct < 0) {
+      return naResult(lang, labels, 5,
+        'AOV, discount and commission cannot be negative; gross margin and discount cannot exceed 100%. A negative gross margin is allowed and means selling below cost.',
+        'لا يمكن أن تكون قيمة الطلب أو الخصم أو العمولة سالبة؛ والهامش الإجمالي والخصم لا يتجاوزان 100%. الهامش الإجمالي السالب مسموح ويعني البيع بأقل من التكلفة.');
+    }
+    var margin = marginPct / 100, disc = discPct / 100, comm = commPct / 100;
+    // Gross margin is on the list AOV; commission is on the discounted price
+    // actually billed. Retained = gross profit - discount - commission,
+    // before shipping, payment and other operating costs (not net profit).
     var grossProfit = aov * margin;
     var customerDiscountVal = aov * disc;
     var netBilledToCustomer = aov - customerDiscountVal;
     var affiliatePayout = netBilledToCustomer * comm;
     var netRetainedProfit = grossProfit - customerDiscountVal - affiliatePayout;
-    var retainedMarginPct = (netRetainedProfit / aov) * 100;
-
-    var isAr = (lang === 'ar');
+    var retainedMarginPct = aov > 0 ? (netRetainedProfit / aov) * 100 : null;
+    var erosionPct = aov > 0 ? ((customerDiscountVal + affiliatePayout) / aov) * 100 : null;
+    function fmt(n) { return n.toFixed(2); }
+    var scaleVal = (erosionPct === null
+        ? (isAr ? 'N/A — قيمة الطلب صفر' : 'N/A — AOV is 0')
+        : erosionPct.toFixed(1) + (isAr ? '% من قيمة الطلب قبل الخصم' : '% of list AOV'))
+      + (isAr ? ' · بنفس نسبة العمولة: 50 عملية بيع = عمولات ' : ' · at the same commission rate: 50 sales = ')
+      + fmt(affiliatePayout * 50)
+      + (isAr ? ' وربح متبقٍ ' : ' payout, ')
+      + fmt(netRetainedProfit * 50)
+      + (isAr ? '؛ 200 عملية = عمولات ' : ' retained; 200 sales = ')
+      + fmt(affiliatePayout * 200)
+      + (isAr ? ' وربح متبقٍ ' : ' payout, ')
+      + fmt(netRetainedProfit * 200)
+      + (isAr ? ' (قبل المصاريف الأخرى)' : ' retained (before other costs)');
+    var alert;
+    if (aov === 0) {
+      alert = { type: 'info',
+        title: isAr ? 'قيمة الطلب صفر — لا مبيعات' : 'AOV is zero — no sale value',
+        text: isAr ? 'كل المبالغ صفر لأن قيمة الطلب صفر، والهامش المتبقي كنسبة غير متاح (قسمة على صفر). أدخل قيمة طلب حقيقية لتقييم هيكل العمولة.'
+                   : 'All amounts are zero because AOV is zero, and retained margin % is N/A (division by zero). Enter a real order value to judge the commission structure.' };
+    } else if (netRetainedProfit < 0) {
+      alert = { type: 'danger',
+        title: isAr ? 'تحذير: هيكل العمولة يسبب خسارة في كل طلب!' : 'Warning: this commission structure loses money on every order!',
+        text: isAr ? ('مجموع خصم العميل وعمولة المسوق يتجاوز هامش ربحك، فتخسر ' + fmt(-netRetainedProfit) + ' في كل طلب أفلييت قبل المصاريف الأخرى. زيادة حجم المبيعات تزيد إجمالي الخسارة — قلّل العمولة أو الخصم فوراً.')
+                   : ('Customer discount plus affiliate commission exceeds your gross margin, so you lose ' + fmt(-netRetainedProfit) + ' on every affiliate order before other costs. More sales volume increases the total loss — cut the commission or the discount now.') };
+    } else if (netRetainedProfit === 0) {
+      alert = { type: 'warning',
+        title: isAr ? 'تعادل قبل المصاريف الأخرى' : 'Break-even before other costs',
+        text: isAr ? 'الربح المتبقي صفر قبل الشحن ورسوم الدفع والمصاريف الأخرى — أي مصروف إضافي يجعل كل طلب أفلييت خاسراً، وزيادة الحجم تزيد الخسارة.'
+                   : 'Retained profit is zero before shipping, payment fees and other costs — any further cost makes every affiliate order a loss, and more volume increases that loss.' };
+    } else if (retainedMarginPct !== null && retainedMarginPct < 20) {
+      alert = { type: 'warning',
+        title: isAr ? 'هيكل رابح لكن بهامش رفيع' : 'Profitable but thin margin',
+        text: isAr ? ('يتبقى ' + fmt(netRetainedProfit) + ' لكل طلب (' + retainedMarginPct.toFixed(1) + '% من قيمة الطلب) قبل الشحن ورسوم الدفع والمصاريف الأخرى — تأكد أن هذه المصاريف لا تلتهم الهامش.')
+                   : ('You retain ' + fmt(netRetainedProfit) + ' per order (' + retainedMarginPct.toFixed(1) + '% of list AOV) before shipping, payment fees and other costs — check those costs do not eat the margin.') };
+    } else {
+      alert = { type: 'success',
+        title: isAr ? 'هيكل عمولة رابح ومحفز' : 'Profitable, motivating commission structure',
+        text: isAr ? 'برنامج العمولة متوازن ويضمن ربحية جيدة للمتجر ومكافأة عادلة للمسوق، قبل الشحن ورسوم الدفع والمصاريف الأخرى.'
+                   : 'The structure preserves a healthy merchant margin and a fair affiliate reward, before shipping, payment fees and other costs.' };
+    }
     return {
       metrics: [
-        { label: isAr ? 'صافي ربح المتجر بعد العمولة والخصم' : 'Net Retained Profit per Sale', val: netRetainedProfit.toFixed(2) },
-        { label: isAr ? 'عمولة المسوق بالعمولة' : 'Affiliate Commission Payout', val: affiliatePayout.toFixed(2) },
-        { label: isAr ? 'الهامش المتبقي للمتجر' : 'Retained Net Margin %', val: retainedMarginPct.toFixed(1) + '%' }
+        { label: labels[0][isAr ? 1 : 0], val: fmt(netRetainedProfit) },
+        { label: labels[1][isAr ? 1 : 0], val: fmt(affiliatePayout) },
+        { label: labels[2][isAr ? 1 : 0], val: retainedMarginPct === null ? (isAr ? 'N/A — قيمة الطلب صفر (قسمة على صفر)' : 'N/A — AOV is 0 (division by zero)') : retainedMarginPct.toFixed(1) + '%' }
       ],
       breakdown: [
-        { label: isAr ? 'إجمالي الربح قبل الخصومات' : 'Gross Profit per Order', val: grossProfit.toFixed(2) },
-        { label: isAr ? 'قيمة الخصم الممنوح للمشتري' : 'Customer Discount Amount', val: customerDiscountVal.toFixed(2) },
-        { label: isAr ? 'قيمة عمولة المسوق المسددة' : 'Affiliate Payout Amount', val: affiliatePayout.toFixed(2) },
-        { label: isAr ? 'صافي الربح الفعلي المتبقي في خزينة المتجر' : 'Final Retained Profit', val: netRetainedProfit.toFixed(2) }
+        { label: isAr ? 'إجمالي الربح قبل الخصومات (هامش على قيمة الطلب قبل الخصم)' : 'Gross Profit per Order (margin on list AOV)', val: fmt(grossProfit) },
+        { label: isAr ? 'قيمة الخصم الممنوح للمشتري' : 'Customer Discount Amount', val: fmt(customerDiscountVal) },
+        { label: isAr ? 'قيمة عمولة المسوق المسددة (على السعر بعد الخصم)' : 'Affiliate Payout Amount (on discounted price)', val: fmt(affiliatePayout) },
+        { label: isAr ? 'الربح الإجمالي المتبقي قبل المصاريف الأخرى' : 'Retained Gross Profit (before other costs)', val: fmt(netRetainedProfit) },
+        { label: isAr ? 'تآكل الهامش المشترك (خصم + عمولة) وأثر الحجم' : 'Combined Margin Erosion (Discount + Commission) & Volume Effect', val: scaleVal }
       ],
-      alert: {
-        type: netRetainedProfit > 0 ? (retainedMarginPct >= 20 ? 'success' : 'warning') : 'danger',
-        title: isAr ? (netRetainedProfit > 0 ? 'هيكل عمولة رابح ومحفز' : 'تحذير: عمولة الأفلييت تسبب خسائر!') : 'Affiliate Unit Economics Verdict',
-        text: isAr ? (netRetainedProfit <= 0 ? 'مجموع خصم العميل وعمولة المسوق يتجاوز هامش ربحك! قلل نسبة العمولة أو الخصم فوراً.' : 'برنامج العمولة متوازن ويضمن ربحية ممتازة للمتجر ومكافأة عادلة للمسوق.') : 'Structure safely preserves merchant margins.'
-      }
+      alert: alert
     };
   }
 
 
   function updateUI() {
     var inputs = getInputs();
-    var lang = (window.DMApp && window.DMApp.getLanguage) ? window.DMApp.getLanguage() : 'ar';
+    var lang = (window.DMApp && window.DMApp.getLanguage) ? window.DMApp.getLanguage() : (document.documentElement.lang || 'en');
     var res = calculateApp(inputs, lang);
 
     // Update metric cards
@@ -103,6 +177,20 @@
       }
     }
 
+    // Clear any stale rows beyond what the engine returned
+    for (var cm = (res.metrics ? res.metrics.length : 0); cm < 3; cm++) {
+      var cVal = document.getElementById('val-metric-' + cm);
+      var cLbl = document.getElementById('lbl-metric-' + cm);
+      if (cVal) cVal.textContent = '';
+      if (cLbl) cLbl.textContent = '';
+    }
+    for (var cb = (res.breakdown ? res.breakdown.length : 0); cb < 8; cb++) {
+      var ctLbl = document.getElementById('table-lbl-' + cb);
+      var ctVal = document.getElementById('table-val-' + cb);
+      if (ctLbl) ctLbl.textContent = '';
+      if (ctVal) ctVal.textContent = '';
+    }
+
     // Update alert recommendation banner
     var alertBox = document.getElementById('alert-banner');
     var alertTitle = document.getElementById('alert-banner-title');
@@ -117,14 +205,15 @@
   // Bilingual report generator
   function generateReportText() {
     var inputs = getInputs();
-    var lang = (window.DMApp && window.DMApp.getLanguage) ? window.DMApp.getLanguage() : 'ar';
+    var lang = (window.DMApp && window.DMApp.getLanguage) ? window.DMApp.getLanguage() : (document.documentElement.lang || 'en');
     var res = calculateApp(inputs, lang);
     var isAr = (lang === 'ar');
 
-    var text = (isAr ? '=== تقرير ' : '=== Report: ') + 'محاكي شرائح العمولات ونسب الأرباح لبرامج التسويق بالعمولة المحلية' + ' (' + APP_ID + ') ===\n\n';
+    var text = (isAr ? '=== تقرير ' : '=== Report: ') + (isAr ? 'محاكي شرائح العمولات ونسب الأرباح لبرامج التسويق بالعمولة المحلية' : 'Affiliate Commission Tier & Payout Simulator') + ' (' + APP_ID + ') ===\n\n';
     text += (isAr ? '[المدخلات]:\n' : '[Inputs]:\n');
     for (var k in inputs) {
-      text += '  • ' + k + ': ' + inputs[k] + '\n';
+      var iv = inputs[k];
+      text += '  • ' + k + ': ' + ((typeof iv === 'number' && !isFinite(iv)) ? (isAr ? '(فارغ/غير صالح)' : '(empty/invalid)') : iv) + '\n';
     }
     text += '\n' + (isAr ? '[النتائج الرئيسية]:\n' : '[Key Results]:\n');
     if (res.breakdown) {

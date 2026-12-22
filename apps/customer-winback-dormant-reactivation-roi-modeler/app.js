@@ -10,13 +10,15 @@
   var outputsList = ["Projected Reactivated Buying Customers (at channel benchmark response rate)", "Gross Revenue Generated from Dormant Base", "Net Profit Realized After Discount & Messaging Costs", "Effective Reactivation CAC (typically <$3 vs cold ads >$20)", "Recommended 3-Step Win-Back Offer Sequence Timing"];
   var defaultValues = {"dormant_customer_count": 8500, "average_order_value": 290, "gross_margin_pct": 48, "winback_discount_pct": 15, "messaging_channel": "whatsapp"};
 
+  function num(v, def) { return (typeof v === 'number' && isFinite(v)) ? v : def; }
+  function na(isAr) { return isAr ? 'غير قابل للحساب' : 'N/A'; }
   function getInputs() {
     var inputs = {};
     var formElements = document.querySelectorAll('#app-form input, #app-form select, #app-form textarea');
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : NaN; })(el.value);
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,10 +38,10 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var users = Math.max(1, inp.dormant_customer_count || 1000);
-    var aov = Math.max(1, inp.average_order_value || 100);
-    var margin = Math.min(100, Math.max(1, inp.gross_margin_pct || 40)) / 100;
-    var disc = Math.min(50, Math.max(0, inp.winback_discount_pct || 0)) / 100;
+    var users = Math.max(0, num(inp.dormant_customer_count, 1000));
+    var aov = Math.max(0, num(inp.average_order_value, 100));
+    var margin = Math.min(100, Math.max(0, num(inp.gross_margin_pct, 40))) / 100;
+    var disc = Math.min(50, Math.max(0, num(inp.winback_discount_pct, 0))) / 100;
     var ch = inp.messaging_channel || 'whatsapp';
 
     var rates = { 'whatsapp': 0.09, 'sms': 0.05, 'email': 0.025 };
@@ -52,14 +54,14 @@
     var recoveredRevenue = reactivatedUsers * aov * (1 - disc);
     var grossProfit = recoveredRevenue * margin;
     var netProfit = grossProfit - totalCampaignCost;
-    var roi = totalCampaignCost > 0 ? ((netProfit / totalCampaignCost) * 100) : 0;
+    var roi = totalCampaignCost > 0 ? ((netProfit / totalCampaignCost) * 100) : NaN;
 
     var isAr = (lang === 'ar');
     return {
       metrics: [
         { label: isAr ? 'صافي الربح المسترد من العملاء الخاملين' : 'Net Win-Back Profit', val: '$' + Math.round(netProfit).toLocaleString() },
         { label: isAr ? 'عدد العملاء الذين تم استرجاعهم' : 'Reactivated Customers', val: reactivatedUsers.toLocaleString() + ' buyers' },
-        { label: isAr ? 'العائد على استثمار الحملة (ROI)' : 'Campaign ROI %', val: '+' + Math.round(roi) + '%' }
+        { label: isAr ? 'العائد على استثمار الحملة (ROI)' : 'Campaign ROI %', val: isFinite(roi) ? (roi >= 0 ? '+' : '') + Math.round(roi) + '%' : na(isAr) }
       ],
       breakdown: [
         { label: isAr ? 'إجمالي العملاء الخاملين المستهدفين' : 'Dormant Audience Size', val: users.toLocaleString() },
@@ -68,9 +70,9 @@
         { label: isAr ? 'صافي الأرباح المحققة بعد تكلفة البضاعة والرسائل' : 'Bottom-Line Cash Contribution', val: '$' + Math.round(netProfit).toLocaleString() }
       ],
       alert: {
-        type: 'success',
-        title: isAr ? 'أعلى عائد استثماري ممكن في التسويق' : 'Exceptional Winback ROI',
-        text: isAr ? ('إعادة تنشيط ' + reactivatedUsers.toLocaleString() + ' عميل سابق عبر ' + (ch === 'whatsapp' ? 'واتساب' : ch) + ' يحقق عائداً يفوق ' + Math.round(roi) + '% لأن العميل يعرف علامتك ويثق بها مسبقاً.') : ('Reactivating dormant customers delivers significantly higher ROI than cold ad acquisition.')
+        type: netProfit > 0 ? 'success' : 'danger',
+        title: netProfit > 0 ? (isAr ? 'عائد إيجابي من إعادة التنشيط' : 'Positive Winback Return') : (isAr ? 'الحملة تحقق خسارة بهذه المدخلات' : 'Loss-Making at These Inputs'),
+        text: isAr ? ('إعادة تنشيط ' + reactivatedUsers.toLocaleString() + ' عميل سابق عبر ' + (ch === 'whatsapp' ? 'واتساب' : ch) + ' يحقق عائداً يفوق ' + (isFinite(roi)?Math.round(roi):'N/A') + '% لأن العميل يعرف علامتك ويثق بها مسبقاً.') : ('Reactivating dormant customers delivers significantly higher ROI than cold ad acquisition.')
       }
     };
   }
@@ -109,6 +111,12 @@
       }
     }
 
+    // hide stale extra rows
+    for (var x = (res.breakdown ? res.breakdown.length : 0); x < 12; x++) {
+      var xl = document.getElementById('table-lbl-' + x), xv = document.getElementById('table-val-' + x);
+      if (xl) xl.textContent = ''; if (xv) xv.textContent = '';
+      var row = xl && xl.parentElement; if (row && row.style) row.style.display = 'none';
+    }
     // Update alert recommendation banner
     var alertBox = document.getElementById('alert-banner');
     var alertTitle = document.getElementById('alert-banner-title');

@@ -45,8 +45,8 @@
     return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
   function calculateApp(inp, lang) {
-    var aov = Math.max(1, num(inp.current_aov, 180));
-    var margin = Math.min(95, Math.max(1, num(inp.gross_margin_pct, 45)));
+    var aov = Math.max(0, num(inp.current_aov, 180));
+    var margin = Math.min(100, Math.max(0, num(inp.gross_margin_pct, 45)));
     var shipCost = Math.max(0, num(inp.shipping_subsidy_cost, 25));
     var target = Math.min(95, Math.max(0, num(inp.desired_target_margin_pct, 20)));
     var spread = margin - target;
@@ -59,14 +59,14 @@
     return {
       metrics: [
         { label: isAr ? 'الحد الأدنى لحماية الربح' : 'Min Basket to Preserve Target Margin', val: feasible ? minBasket.toLocaleString() + ' SAR/AED' : (isAr ? 'غير قابل للتحقيق' : 'Not achievable') },
-        { label: isAr ? 'العتبة المثلى الموصى بها' : 'Optimal Recommended Threshold', val: optimalThreshold.toLocaleString() + ' SAR/AED' },
+        { label: isAr ? 'العتبة المثلى الموصى بها' : 'Optimal Recommended Threshold', val: feasible ? optimalThreshold.toLocaleString() + ' SAR/AED' : (isAr ? 'غير قابل للتحقيق' : 'Not achievable') },
         { label: isAr ? 'المساهمة الربحية عند العتبة الموصى بها' : 'Net Contribution at Recommended Threshold', val: netContribution.toFixed(2) + ' SAR/AED' }
       ],
       breakdown: [
         { label: isAr ? 'متوسط السلة الحالي' : 'Current Average Order Value (AOV)', val: aov.toFixed(2) },
         { label: isAr ? 'تكلفة الشحن التي يتحملها المتجر' : 'Merchant Absorbed Shipping Cost', val: shipCost.toFixed(2) },
         { label: isAr ? 'هامش الربح الصافي المستهدف' : 'Target Net Margin to Preserve', val: target.toFixed(1) + '%' },
-        { label: isAr ? 'هامش الربح بعد امتصاص تكلفة الشحن' : 'Net Margin After Absorbing Shipping', val: netMarginAfter.toFixed(1) + '%' }
+        { label: isAr ? 'هامش الربح بعد امتصاص تكلفة الشحن' : 'Net Margin After Absorbing Shipping', val: feasible && optimalThreshold > 0 ? netMarginAfter.toFixed(1) + '%' : 'N/A' }
       ],
       alert: {
         type: feasible ? 'success' : 'danger',
@@ -110,6 +110,17 @@
           tVal.textContent = res.breakdown[b].val;
         }
       }
+    }
+
+    // stale rows: hide table rows beyond current breakdown
+    for (var r = (res.breakdown ? res.breakdown.length : 0); r < 12; r++) {
+      var rl = document.getElementById('table-lbl-' + r);
+      if (rl && rl.parentNode) rl.parentNode.style.display = 'none';
+      else if (!rl) break;
+    }
+    if (res.breakdown) for (var r2 = 0; r2 < res.breakdown.length; r2++) {
+      var rl2 = document.getElementById('table-lbl-' + r2);
+      if (rl2 && rl2.parentNode) rl2.parentNode.style.display = '';
     }
 
     // Update alert recommendation banner

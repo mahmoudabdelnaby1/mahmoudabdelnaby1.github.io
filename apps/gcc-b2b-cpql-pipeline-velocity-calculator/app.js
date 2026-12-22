@@ -46,25 +46,25 @@
   }
   function calculateApp(inp, lang) {
     var spend = Math.max(0, num(inp.total_lead_gen_spend, 15000));
-    var leads = Math.max(1, num(inp.raw_leads_generated, 250));
+    var leads = Math.max(0, num(inp.raw_leads_generated, 250));
     var sqls = Math.max(0, num(inp.sales_qualified_leads, 80));
-    var cycle = Math.max(1, num(inp.sales_cycle_days, 45));
+    var cycle = Math.max(0, num(inp.sales_cycle_days, 45));
     var acv = Math.max(0, num(inp.average_deal_size, 28000));
-    var rawCpl = spend / leads;
-    var qualPct = Math.min(100, (sqls / leads) * 100);
-    var cpql = sqls > 0 ? spend / sqls : 0;
-    var pipelineVelocityDaily = (sqls * 0.22 * acv) / cycle;
+    var rawCpl = leads > 0 ? spend / leads : null;
+    var qualPct = leads > 0 ? Math.min(100, (sqls / leads) * 100) : null;
+    var cpql = sqls > 0 ? spend / sqls : null;
+    var pipelineVelocityDaily = cycle > 0 ? (sqls * 0.22 * acv) / cycle : null;
     var isAr = (lang === 'ar');
     return {
       metrics: [
-        { label: isAr ? 'تكلفة العميل المحتمل المؤهل (CPQL)' : 'Cost per Qualified Lead (CPQL)', val: '$' + cpql.toFixed(2) },
-        { label: isAr ? 'سرعة توليد الإيرادات اليومية' : 'Pipeline Velocity / Day', val: '$' + Math.round(pipelineVelocityDaily).toLocaleString() + '/day' },
+        { label: isAr ? 'تكلفة العميل المحتمل المؤهل (CPQL)' : 'Cost per Qualified Lead (CPQL)', val: cpql === null ? 'N/A' : '$' + cpql.toFixed(2) },
+        { label: isAr ? 'سرعة توليد الإيرادات اليومية' : 'Pipeline Velocity / Day', val: pipelineVelocityDaily === null ? 'N/A' : '$' + Math.round(pipelineVelocityDaily).toLocaleString() + '/day' },
         { label: isAr ? 'عدد العملاء المؤهلين (SQLs)' : 'Sales Qualified Leads (SQLs)', val: Math.round(sqls).toLocaleString() + ' leads' }
       ],
       breakdown: [
-        { label: isAr ? 'تكلفة العميل الخام غير المفلتر (Raw CPL)' : 'Raw Cost per Lead', val: '$' + rawCpl.toFixed(2) },
-        { label: isAr ? 'نسبة التأهيل والملاءمة (Qualification Rate)' : 'Qualification Rate %', val: qualPct.toFixed(1) + '%' },
-        { label: isAr ? 'التكلفة الحقيقية للعميل المؤهل للبيع (CPQL)' : 'True Cost per SQL', val: '$' + cpql.toFixed(2) },
+        { label: isAr ? 'تكلفة العميل الخام غير المفلتر (Raw CPL)' : 'Raw Cost per Lead', val: rawCpl === null ? 'N/A' : '$' + rawCpl.toFixed(2) },
+        { label: isAr ? 'نسبة التأهيل والملاءمة (Qualification Rate)' : 'Qualification Rate %', val: qualPct === null ? 'N/A' : qualPct.toFixed(1) + '%' },
+        { label: isAr ? 'التكلفة الحقيقية للعميل المؤهل للبيع (CPQL)' : 'True Cost per SQL', val: cpql === null ? 'N/A' : '$' + cpql.toFixed(2) },
         { label: isAr ? 'متوسط قيمة العقد السنوي (ACV)' : 'Average Contract Value (ACV)', val: '$' + Math.round(acv).toLocaleString() },
         { label: isAr ? 'سرعة دورة المبيعات' : 'Sales Cycle Duration', val: Math.round(cycle) + ' ' + (isAr ? 'يوماً' : 'days') }
       ],
@@ -73,7 +73,7 @@
         title: isAr ? 'المقياس الحقيقي لإعلانات B2B في الخليج' : 'CPQL vs Vanity CPL',
         text: sqls > leads
           ? (isAr ? 'عدد SQL أكبر من إجمالي العملاء الخام — راجع الأرقام المدخلة.' : 'SQL count exceeds raw leads — check the entered numbers.')
-          : (isAr ? 'انخفاض تكلفة الـ CPL قد يضللك إذا كانت البيانات لغير صناع القرار. التركيز على الـ CPQL هو المعيار الفعلي لربحية الحملات المؤسسية.' : 'Focus on Cost Per Qualified Lead (CPQL) rather than cheap irrelevant leads.')
+          : (isAr ? 'انخفاض تكلفة الـ CPL قد يضللك إذا كانت البيانات لغير صناع القرار. التركيز على الـ CPQL هو المعيار الفعلي لربحية الحملات المؤسسية.' : 'Focus on CPQL, not cheap irrelevant leads. Pipeline velocity assumes a 22% SQL close rate — a planning assumption to calibrate.')
       }
     };
   }
@@ -110,6 +110,17 @@
           tVal.textContent = res.breakdown[b].val;
         }
       }
+    }
+
+    // stale rows: hide table rows beyond current breakdown
+    for (var r = (res.breakdown ? res.breakdown.length : 0); r < 12; r++) {
+      var rl = document.getElementById('table-lbl-' + r);
+      if (rl && rl.parentNode) rl.parentNode.style.display = 'none';
+      else if (!rl) break;
+    }
+    if (res.breakdown) for (var r2 = 0; r2 < res.breakdown.length; r2++) {
+      var rl2 = document.getElementById('table-lbl-' + r2);
+      if (rl2 && rl2.parentNode) rl2.parentNode.style.display = '';
     }
 
     // Update alert recommendation banner

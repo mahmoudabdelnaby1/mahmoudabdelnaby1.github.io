@@ -37,30 +37,30 @@
 
   function calculateApp(inp, lang) {
     var stock = Math.max(0, inp.current_stock_units || 0);
-    var vel = Math.max(0.1, inp.daily_sales_velocity || 10);
-    var lead = Math.max(1, inp.supplier_lead_time_days || 14);
+    var vel = Math.max(0, inp.daily_sales_velocity == null || inp.daily_sales_velocity === '' ? 10 : inp.daily_sales_velocity);
+    var lead = Math.max(0, inp.supplier_lead_time_days == null || inp.supplier_lead_time_days === '' ? 14 : inp.supplier_lead_time_days);
     var adBoost = Math.max(0, inp.planned_ad_spend_increase_pct || 0);
 
     var scaledVelocity = vel * (1 + (adBoost / 100));
-    var daysLeft = Math.round(stock / scaledVelocity);
+    var daysLeft = scaledVelocity > 0 ? Math.round(stock / scaledVelocity) : null;
     var safetyStock = Math.round(scaledVelocity * (lead * 0.35));
     var reorderPoint = Math.round((scaledVelocity * lead) + safetyStock);
 
     var isAr = (lang === 'ar');
     return {
       metrics: [
-        { label: isAr ? 'الأيام المتبقية لنفاد المخزون' : 'Days of Inventory Left', val: daysLeft + ' ' + (isAr?'أيام':'days') },
+        { label: isAr ? 'الأيام المتبقية لنفاد المخزون' : 'Days of Inventory Left', val: daysLeft === null ? (isAr?'لا مبيعات':'No sales velocity') : daysLeft + ' ' + (isAr?'أيام':'days') },
         { label: isAr ? 'نقطة إعادة الطلب (Reorder Point)' : 'Reorder Point Threshold', val: reorderPoint.toLocaleString() + ' ' + (isAr?'قطعة':'units') },
         { label: isAr ? 'مخزون الأمان الإلزامي' : 'Recommended Safety Buffer', val: safetyStock.toLocaleString() + ' ' + (isAr?'قطعة':'units') }
       ],
       breakdown: [
         { label: isAr ? 'سرعة البيع اليومية مع زيادة الإعلانات' : 'Scaled Daily Sales Velocity', val: scaledVelocity.toFixed(1) + ' ' + (isAr?'قطعة/يوم':'units/day') },
-        { label: isAr ? 'المدة المتبقية حتى نفاد الرفوف' : 'Days Until Complete Stockout', val: daysLeft.toString() },
+        { label: isAr ? 'المدة المتبقية حتى نفاد الرفوف' : 'Days Until Complete Stockout', val: daysLeft === null ? 'N/A' : daysLeft.toString() },
         { label: isAr ? 'طلب شحنة جديدة فور وصول الرصيد إلى' : 'Trigger New Order at Threshold', val: reorderPoint.toLocaleString() + ' ' + (isAr?'قطعة':'units') },
         { label: isAr ? 'مخزون الأمان لمواجهة تأخير الشحن' : 'Buffer Stock for Carrier Delay', val: safetyStock.toLocaleString() + ' ' + (isAr?'قطعة':'units') }
       ],
       alert: {
-        type: stock <= reorderPoint ? 'danger' : (daysLeft < (lead * 1.5) ? 'warning' : 'success'),
+        type: stock <= reorderPoint ? 'danger' : (daysLeft !== null && daysLeft < (lead * 1.5) ? 'warning' : 'success'),
         title: isAr ? (stock <= reorderPoint ? 'تنبيه عاجل: يجب إعادة الطلب فوراً!' : 'حالة المخزون مستقرة') : (stock <= reorderPoint ? 'URGENT: Reorder Immediately!' : 'Inventory Levels Healthy'),
         text: isAr ? (stock <= reorderPoint ? 'المخزون الحالي وصل إلى نقطة الخطر! أي تأخير من المورد سيؤدي لتوقف الإعلانات وضياع المبيعات.' : 'المخزون كافٍ ومحمي بمخزون أمان يغطي فترة التوريد المقررة.') : (stock <= reorderPoint ? 'Stock has dropped below reorder threshold. Order now to prevent stockouts.' : 'Stock is within safe operating parameters.')
       }

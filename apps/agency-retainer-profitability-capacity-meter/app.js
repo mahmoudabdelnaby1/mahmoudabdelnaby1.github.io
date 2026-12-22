@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
+        var rawNum = String(el.value).trim(); inputs[el.id] = rawNum === '' ? NaN : parseFloat(rawNum.replace(/[^0-9.\-]/g, ''));
       } else {
         inputs[el.id] = el.value;
       }
@@ -35,34 +35,74 @@
 
   // Specific Application Calculation Engine
 
+
   function calculateApp(inp, lang) {
-    var fee = Math.max(1, isFinite(inp.monthly_retainer_fee) && inp.monthly_retainer_fee > 0 ? inp.monthly_retainer_fee : 5000);
-    var hours = Math.max(1, isFinite(inp.actual_team_hours_spent) && inp.actual_team_hours_spent > 0 ? inp.actual_team_hours_spent : 80);
-    var costRate = Math.max(0, isFinite(inp.blended_hourly_cost) && inp.blended_hourly_cost > 0 ? inp.blended_hourly_cost : 65);
-
-    var internalCost = hours * costRate;
-    var netProfit = fee - internalCost;
-    var marginPct = (netProfit / fee) * 100;
-    var realizedHourlyRate = fee / hours;
-
     var isAr = (lang === 'ar');
+    var fee = inp.monthly_retainer_fee, hours = inp.actual_team_hours_spent, costRate = inp.blended_hourly_cost;
+    function money(n) { return (n < 0 ? '-$' : '$') + Math.abs(Math.round(n * 100) / 100).toLocaleString(); }
+    var bad = [];
+    [['monthly_retainer_fee', fee], ['actual_team_hours_spent', hours], ['blended_hourly_cost', costRate]].forEach(function (pair) {
+      if (!isFinite(pair[1])) bad.push(pair[0] + (isAr ? ' (فارغ/غير صالح)' : ' (empty/invalid)'));
+      else if (pair[1] < 0) bad.push(pair[0] + (isAr ? ' (سالب)' : ' (negative)'));
+    });
+    if (bad.length) {
+      var reason = isAr ? 'لا يمكن الحساب: صحّح ' + bad.join('، ') + '. الصفر الحقيقي مقبول، لكن الفراغ أو القيمة السالبة ليست صفراً.' : 'Impossible to calculate: fix ' + bad.join(', ') + '. A true 0 is accepted, but empty/invalid or negative is not 0.';
+      return {
+        metrics: [
+          { label: isAr ? 'الربح الإجمالي بعد تكلفة الفريق' : 'Gross Profit After Team Cost', val: 'N/A' },
+          { label: isAr ? 'هامش الربح الإجمالي' : 'Gross Margin %', val: 'N/A' },
+          { label: isAr ? 'عائد الساعة المحقق فعلياً' : 'Realized Hourly Rate', val: 'N/A' }
+        ],
+        breakdown: [
+          { label: isAr ? 'قيمة الاشتراك الشهري للعميل' : 'Billed Monthly Retainer', val: 'N/A' },
+          { label: isAr ? 'تكلفة ساعات عمل الفريق الداخلية' : 'Internal Team Delivery Cost', val: 'N/A' },
+          { label: isAr ? 'الربح الإجمالي بعد تكلفة الفريق (قبل المصاريف العامة)' : 'Gross Profit After Team Cost (before overhead)', val: 'N/A' },
+          { label: isAr ? 'خطة العمل' : 'Action Plan', val: reason }
+        ],
+        alert: { type: 'danger', title: isAr ? 'مدخلات غير صالحة — لا توجد نتيجة' : 'Invalid inputs — no result', text: reason }
+      };
+    }
+    var internalCost = hours * costRate;
+    var grossProfit = fee - internalCost; // before overhead/tools/tax: gross, not net
+    var marginPct = fee > 0 ? (grossProfit / fee) * 100 : null;
+    var realized = hours > 0 ? fee / hours : null;
+    var feeFor40 = internalCost / 0.6; // fee at which gross margin = 40%
+    var raiseBy = Math.max(0, feeFor40 - fee);
+    var status, alertType, alertText;
+    if (grossProfit < 0) {
+      status = isAr ? 'في خسارة' : 'In Loss'; alertType = 'danger';
+      alertText = isAr
+        ? 'العقد يخسر ' + money(-grossProfit) + ' شهرياً قبل المصاريف العامة. كل ساعة إضافية بنفس التكلفة تزيد الخسارة بمقدار ' + money(costRate) + ' — زيادة حجم العمل بهذا السعر تزيد الخسارة ولا تعالجها. ارفع الاشتراك بمقدار ' + money(raiseBy) + ' على الأقل للوصول إلى هامش إجمالي 40%، أو قلّص النطاق/أنهِ العقد.'
+        : 'This retainer loses ' + money(-grossProfit) + '/month before overhead. Every extra hour at this cost rate adds ' + money(costRate) + ' to the loss — more volume at this price increases the loss, it does not fix it. Raise the retainer by at least ' + money(raiseBy) + ' to reach a 40% gross margin, cut scope, or terminate.';
+    } else if (grossProfit === 0) {
+      status = isAr ? 'نقطة تعادل (قبل المصاريف العامة)' : 'Break-even (before overhead)'; alertType = 'warning';
+      alertText = isAr ? 'الاشتراك يغطي تكلفة الفريق فقط ولا يترك شيئاً للمصاريف العامة أو الربح. ارفعه بمقدار ' + money(raiseBy) + ' للوصول إلى هامش إجمالي 40%.'
+        : 'The retainer covers team cost only, leaving nothing for overhead or profit. Raise it by ' + money(raiseBy) + ' to reach a 40% gross margin.';
+    } else if (marginPct !== null && marginPct >= 40) {
+      status = isAr ? 'صحي ومربح إجمالياً' : 'Healthy Gross Margin'; alertType = 'success';
+      alertText = isAr ? 'الهامش الإجمالي بعد تكلفة الفريق عند 40% أو أكثر. هذا قبل المصاريف العامة والأدوات والضرائب، فليس صافي ربح نهائياً.'
+        : 'Gross margin after team cost is at or above 40%. This is before overhead, tools and tax, so it is not final net profit.';
+    } else {
+      status = isAr ? 'هامش منخفض ومعرض للخسارة' : 'Margin Squeeze'; alertType = 'warning';
+      alertText = isAr ? 'الهامش الإجمالي دون 40% قبل المصاريف العامة. ارفع الاشتراك بمقدار ' + money(raiseBy) + ' أو قلّص الساعات للوصول إلى 40%.'
+        : 'Gross margin is under 40% before overhead. Raise the retainer by ' + money(raiseBy) + ' or cut hours to reach 40%.';
+    }
+    if (fee === 0 && grossProfit >= 0) alertText += isAr ? ' الاشتراك صفر، لذا هامش الربح غير قابل للحساب (قسمة على صفر).' : ' The retainer is 0, so margin % is N/A (division by zero).';
+    if (hours === 0) alertText += isAr ? ' الساعات صفر، لذا عائد الساعة غير قابل للحساب (قسمة على صفر) وتكلفة الفريق صفر.' : ' Hours are 0, so realized hourly rate is N/A (division by zero) and team cost is $0.';
+    if (costRate === 0 && hours > 0) alertText += isAr ? ' تكلفة الساعة صفر كما أُدخلت، لذا لا تُخصم أي تكلفة فريق.' : ' Hourly cost is 0 as entered, so no team cost is deducted.';
     return {
       metrics: [
-        { label: isAr ? 'صافي ربح الريتينر الشهري' : 'Net Retainer Monthly Profit', val: '$' + netProfit.toLocaleString() },
-        { label: isAr ? 'هامش ربح الوكالة' : 'Agency Net Margin %', val: marginPct.toFixed(1) + '%' },
-        { label: isAr ? 'عائد الساعة المحقق فعلياً' : 'Realized Hourly Rate', val: '$' + realizedHourlyRate.toFixed(2) + '/hr' }
+        { label: isAr ? 'الربح الإجمالي بعد تكلفة الفريق' : 'Gross Profit After Team Cost', val: money(grossProfit) },
+        { label: isAr ? 'هامش الربح الإجمالي' : 'Gross Margin %', val: marginPct === null ? 'N/A' : marginPct.toFixed(1) + '%' },
+        { label: isAr ? 'عائد الساعة المحقق فعلياً' : 'Realized Hourly Rate', val: realized === null ? 'N/A' : money(realized) + '/hr' }
       ],
       breakdown: [
-        { label: isAr ? 'قيمة الاشتراك الشهري للعميل' : 'Billed Monthly Retainer', val: '$' + fee.toLocaleString() },
-        { label: isAr ? 'تكلفة ساعات عمل الفريق الداخلية' : 'Internal Team Delivery Cost', val: '$' + internalCost.toLocaleString() },
-        { label: isAr ? 'هامش ربح الوكالة الصافي' : 'Net Retainer Profit Margin', val: marginPct.toFixed(1) + '%' },
-        { label: isAr ? 'مؤشر تآكل الساعات (Scope Creep)' : 'Capacity Health Status', val: marginPct >= 40 ? (isAr ? 'صحي ومربح' : 'Healthy (>40%)') : (isAr ? 'منخفض ومعرض للخسارة' : 'Margin Squeeze (<40%)') }
+        { label: isAr ? 'قيمة الاشتراك الشهري للعميل' : 'Billed Monthly Retainer', val: money(fee) },
+        { label: isAr ? 'تكلفة ساعات عمل الفريق الداخلية (' + hours + ' ساعة × ' + money(costRate) + ')' : 'Internal Team Delivery Cost (' + hours + ' hrs × ' + money(costRate) + ')', val: money(internalCost) },
+        { label: isAr ? 'الربح الإجمالي بعد تكلفة الفريق (قبل المصاريف العامة)' : 'Gross Profit After Team Cost (before overhead)', val: money(grossProfit) + (marginPct === null ? ' · N/A%' : ' · ' + marginPct.toFixed(1) + '%') },
+        { label: isAr ? 'الحالة وخطة العمل' : 'Status & Action Plan', val: status + (raiseBy > 0 ? (isAr ? ' — ارفع الاشتراك بمقدار ' + money(raiseBy) + ' لهامش 40%' : ' — raise retainer by ' + money(raiseBy) + ' for 40% margin') : (isAr ? ' — لا حاجة لرفع السعر لهامش 40%' : ' — no raise needed for 40% margin')) }
       ],
-      alert: {
-        type: marginPct >= 40 ? 'success' : (marginPct > 0 ? 'warning' : 'danger'),
-        title: isAr ? ('ربحية العقد: ' + marginPct.toFixed(1) + '%') : ('Retainer Margin: ' + marginPct.toFixed(1) + '%'),
-        text: isAr ? (marginPct >= 40 ? 'العقد يحقق ربحية ممتازة تتوافق مع معايير أفضل وكالات التسويق.' : 'الساعات المستهلكة تبتلع قيمة الاشتراك! ضع حدوداً واضحة لعدد التعديلات والمهام.') : 'Retainer margins must exceed 40% to sustain agency overhead.'
-      }
+      alert: { type: alertType, title: (isAr ? 'هامش العقد الإجمالي: ' : 'Retainer Gross Margin: ') + (marginPct === null ? 'N/A' : marginPct.toFixed(1) + '%') + ' · ' + status, text: alertText }
     };
   }
 
@@ -86,6 +126,7 @@
       }
     }
 
+    for (var cm = (res.metrics ? res.metrics.length : 0); cm < 8; cm++) { var cv = document.getElementById('val-metric-' + cm); var cl = document.getElementById('lbl-metric-' + cm); if (cv) cv.textContent = ''; if (cl) cl.textContent = ''; }
     // Update table breakdown rows
     if (res.breakdown) {
       for (var b = 0; b < res.breakdown.length; b++) {
@@ -100,6 +141,7 @@
       }
     }
 
+    for (var cb = (res.breakdown ? res.breakdown.length : 0); cb < 12; cb++) { var bl = document.getElementById('table-lbl-' + cb); var bv = document.getElementById('table-val-' + cb); if (bl) bl.textContent = ''; if (bv) bv.textContent = ''; }
     // Update alert recommendation banner
     var alertBox = document.getElementById('alert-banner');
     var alertTitle = document.getElementById('alert-banner-title');
@@ -121,7 +163,7 @@
     var text = (isAr ? '=== تقرير ' : '=== Report: ') + 'مقياس ربحية عقود عملاء وكالات التسويق ونسبة استغلال ساعات الفريق' + ' (' + APP_ID + ') ===\n\n';
     text += (isAr ? '[المدخلات]:\n' : '[Inputs]:\n');
     for (var k in inputs) {
-      text += '  • ' + k + ': ' + inputs[k] + '\n';
+      text += '  • ' + k + ': ' + ((typeof inputs[k] === 'number' && !isFinite(inputs[k])) ? (isAr ? '(فارغ/غير صالح)' : '(empty/invalid)') : inputs[k]) + '\n';
     }
     text += '\n' + (isAr ? '[النتائج الرئيسية]:\n' : '[Key Results]:\n');
     if (res.breakdown) {

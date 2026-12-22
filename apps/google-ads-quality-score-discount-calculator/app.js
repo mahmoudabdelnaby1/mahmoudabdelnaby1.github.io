@@ -36,9 +36,9 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var qs = Math.min(10, Math.max(1, Math.round(inp.quality_score || 7)));
-    var cpc = Math.max(0.01, inp.current_cpc || 1.0);
-    var clicks = Math.max(0, inp.monthly_clicks || 0);
+    var qs = Math.min(10, Math.max(1, Math.round(inp.quality_score === '' || isNaN(inp.quality_score) ? 7 : inp.quality_score)));
+    var cpc = Math.max(0, inp.current_cpc === '' || isNaN(inp.current_cpc) ? 1.0 : inp.current_cpc);
+    var clicks = Math.max(0, inp.monthly_clicks === '' || isNaN(inp.monthly_clicks) ? 0 : inp.monthly_clicks);
 
     // Google QS discount table relative to benchmark QS 7
     var discountTable = { 10: -0.50, 9: -0.444, 8: -0.375, 7: 0.0, 6: 0.167, 5: 0.40, 4: 0.75, 3: 1.333, 2: 2.50, 1: 4.00 };
@@ -62,7 +62,7 @@
       alert: {
         type: qs < 7 ? 'warning' : 'success',
         title: isAr ? ('رتبة الجودة الحالية: ' + qs + '/10') : ('Current Quality Score: ' + qs + '/10'),
-        text: isAr ? (qs < 7 ? 'تدفع غرامة إضافية لجوجل بسبب انخفاض الجودة! تحسين الصفحة سيرفع أرباحك فوراً.' : 'رتبة جيدة تمنحك خصماً حقيقياً وتفوقاً على المنافسين في المزاد.') : (qs < 7 ? 'You are paying a penalty to Google due to low QS. Improve relevance to unlock discounts.' : 'Healthy score earning auction discounts.')
+        text: isAr ? 'جدول الخصم/الغرامة نموذج تخطيطي تقريبي، ليس جدول أسعار رسميًا من Google؛ رتبة الجودة التشخيصية لا تحدد سعر النقرة مباشرة.' : 'The discount/penalty table is an approximate planning model, not an official Google price table; diagnostic Quality Score does not directly set CPC.'
       }
     };
   }
@@ -99,6 +99,17 @@
           tVal.textContent = res.breakdown[b].val;
         }
       }
+    }
+
+    // stale rows: hide table rows beyond current breakdown
+    for (var r = (res.breakdown ? res.breakdown.length : 0); r < 12; r++) {
+      var rl = document.getElementById('table-lbl-' + r);
+      if (rl && rl.parentNode) rl.parentNode.style.display = 'none';
+      else if (!rl) break;
+    }
+    if (res.breakdown) for (var r2 = 0; r2 < res.breakdown.length; r2++) {
+      var rl2 = document.getElementById('table-lbl-' + r2);
+      if (rl2 && rl2.parentNode) rl2.parentNode.style.display = '';
     }
 
     // Update alert recommendation banner

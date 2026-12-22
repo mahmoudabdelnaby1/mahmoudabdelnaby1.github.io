@@ -17,16 +17,18 @@
     var n = m ? parseFloat(m[0]) : NaN;
     return isFinite(n) ? n : def;
   }
-  function pos(v, def) { var n = parseNum(v, 0); return n > 0 ? n : def; }
+  function pos(v, def) { var n = (typeof v==='number'&&isFinite(v)) ? v : def; return n >= 0 ? n : def; }
   function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
 
+  function num(v, def) { return (typeof v === 'number' && isFinite(v)) ? v : def; }
+  function na(isAr) { return isAr ? 'غير قابل للحساب' : 'N/A'; }
   function getInputs() {
     var inputs = {};
     var formElements = document.querySelectorAll('#app-form input, #app-form select, #app-form textarea');
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseNum(el.value, 0);
+        inputs[el.id] = parseNum(el.value, NaN);
       } else {
         inputs[el.id] = el.value;
       }
@@ -47,32 +49,32 @@
   function calculateApp(inp, lang) {
     var isAr = (lang === 'ar');
     var fee = pos(inp.influencer_cost, 4500);
-    var views = Math.max(100, pos(inp.influencer_expected_views, 65000));
-    var clicks = Math.max(1, pos(inp.influencer_expected_clicks, 2600));
+    var views = Math.max(0, pos(inp.influencer_expected_views, 65000));
+    var clicks = Math.max(0, pos(inp.influencer_expected_clicks, 2600));
     var paidCpm = pos(inp.benchmark_paid_cpm, 95);
-    var creatorCpm = fee / views * 1000;
-    var creatorCpc = fee / clicks;
-    var ctr = clicks / views * 100;
+    var creatorCpm = views > 0 ? fee / views * 1000 : NaN;
+    var creatorCpc = clicks > 0 ? fee / clicks : NaN;
+    var ctr = views > 0 ? clicks / views * 100 : NaN;
     var paidEquivalent = views / 1000 * paidCpm;
     var savings = paidEquivalent - fee;
     var trust = ctr >= 5 ? 1.6 : (ctr >= 3 ? 1.4 : (ctr >= 1.5 ? 1.2 : 1.05));
     var adjustedCpm = creatorCpm / trust;
     return {
       metrics: [
-        { label: isAr ? 'الـ CPM الفعلي للمؤثر' : 'Effective Creator CPM', val: creatorCpm.toFixed(2) + ' SAR' },
-        { label: isAr ? 'تكلفة النقرة عبر المؤثر' : 'Creator Cost per Click', val: creatorCpc.toFixed(2) + ' SAR' },
+        { label: isAr ? 'الـ CPM الفعلي للمؤثر' : 'Effective Creator CPM', val: isFinite(creatorCpm) ? creatorCpm.toFixed(2) + ' SAR' : na(isAr) },
+        { label: isAr ? 'تكلفة النقرة عبر المؤثر' : 'Creator Cost per Click', val: isFinite(creatorCpc) ? creatorCpc.toFixed(2) + ' SAR' : na(isAr) },
         { label: isAr ? 'فارق وفر التحكيم المالي' : 'Net Arbitrage Savings', val: (savings >= 0 ? '+' : '') + fmt(savings) + ' SAR' }
       ],
       breakdown: [
-        { label: isAr ? 'معدل النقر المتوقع من المشاهدات' : 'Expected Click-Through Rate', val: ctr.toFixed(2) + '% (' + fmt(clicks) + ' clicks / ' + fmt(views) + ' views)' },
+        { label: isAr ? 'معدل النقر المتوقع من المشاهدات' : 'Expected Click-Through Rate', val: (isFinite(ctr) ? ctr.toFixed(2) + '%' : na(isAr)) + ' (' + fmt(clicks) + ' clicks / ' + fmt(views) + ' views)' },
         { label: isAr ? 'تكلفة شراء نفس الظهور بالإعلانات' : 'Paid Ad Equivalent Cost', val: fmt(paidEquivalent) + ' SAR at ' + paidCpm.toFixed(2) + ' SAR CPM' },
         { label: isAr ? 'أجر المؤثر مقابل تكلفة الإعلانات' : 'Creator Fee vs Paid Equivalent', val: fmt(fee) + ' SAR vs ' + fmt(paidEquivalent) + ' SAR' },
-        { label: isAr ? 'الـ CPM المعدل بمعامل الثقة العضوية' : 'Trust-Adjusted Creator CPM', val: adjustedCpm.toFixed(2) + ' SAR (' + trust.toFixed(2) + 'x trust from CTR)' }
+        { label: isAr ? 'الـ CPM المعدل بمعامل الثقة العضوية' : 'Trust-Adjusted Creator CPM', val: (isFinite(adjustedCpm) ? adjustedCpm.toFixed(2) : na(isAr)) + ' SAR (' + trust.toFixed(2) + 'x trust from CTR)' }
       ],
       alert: {
         type: savings >= 0 ? 'success' : 'warning',
         title: isAr ? (savings >= 0 ? 'فرصة تحكيم مالي ممتازة' : 'إعلانات المزاد أرخص من المؤثر') : (savings >= 0 ? 'Arbitrage Winner' : 'Paid Ads Are Cheaper'),
-        text: isAr ? ('المؤثر يوفر الظهور بـ ' + creatorCpm.toFixed(2) + ' ريال لكل ألف مقابل ' + paidCpm.toFixed(2) + ' في المزاد، مع ' + fmt(clicks) + ' نقرة متوقعة.') : ('The creator delivers reach at ' + creatorCpm.toFixed(2) + ' SAR CPM versus ' + paidCpm.toFixed(2) + ' SAR in the auction, with ' + fmt(clicks) + ' expected clicks.')
+        text: isAr ? ('المؤثر يوفر الظهور بـ ' + (isFinite(creatorCpm)?creatorCpm.toFixed(2):na(true)) + ' ريال لكل ألف مقابل ' + paidCpm.toFixed(2) + ' في المزاد، مع ' + fmt(clicks) + ' نقرة متوقعة.') : ('The creator delivers reach at ' + (isFinite(creatorCpm)?creatorCpm.toFixed(2):'N/A') + ' SAR CPM versus ' + paidCpm.toFixed(2) + ' SAR in the auction, with ' + fmt(clicks) + ' expected clicks.')
       }
     };
   }
@@ -111,6 +113,12 @@
       }
     }
 
+    // hide stale extra rows
+    for (var x = (res.breakdown ? res.breakdown.length : 0); x < 12; x++) {
+      var xl = document.getElementById('table-lbl-' + x), xv = document.getElementById('table-val-' + x);
+      if (xl) xl.textContent = ''; if (xv) xv.textContent = '';
+      var row = xl && xl.parentElement; if (row && row.style) row.style.display = 'none';
+    }
     // Update alert recommendation banner
     var alertBox = document.getElementById('alert-banner');
     var alertTitle = document.getElementById('alert-banner-title');

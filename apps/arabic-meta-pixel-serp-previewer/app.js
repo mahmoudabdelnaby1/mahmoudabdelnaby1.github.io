@@ -38,12 +38,14 @@
   function calculateApp(inp, lang) {
     var title = inp.meta_title || '';
     var desc = inp.meta_description || '';
-    var url = (inp.target_url || '').trim() || 'https://example.com';
+    var url = (inp.target_url || '').trim();
     var urlClean = url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
     var urlParts = urlClean.split('/');
     var breadcrumb = urlParts[0] + (urlParts.length > 1 ? ' › ' + urlParts.slice(1).join(' › ') : '');
     var urlPx = Math.round(urlClean.length * 7.5);
     var isMobile = (inp.view_mode === 'mobile');
+    var missingTitle = !title.trim(), missingDesc = !desc.trim(), missingUrl = !url;
+    var esc = function (t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
 
     // Approximate Google pixel width metrics for Arabic typography (Arial 20px / 14px)
     var titlePx = 0;
@@ -66,23 +68,31 @@
     var descTruncated = descPx > maxDesc;
 
     var isAr = (lang === 'ar');
+    var urlValid = /^https?:\/\/[^\s\/?#:]+(?::\d+)?(?:[\/?#][^\s]*)?$/i.test(url) && url.replace(/^https?:\/\//i,'').split(/[\/?#:]/)[0].indexOf('.') !== -1;
+    var missing = missingTitle || missingDesc || missingUrl || !urlValid;
+    var advice;
+    if (missing) advice = (!missingTitle && !missingDesc && !missingUrl && !urlValid) ? (isAr ? 'الرابط المستهدف ليس رابطًا صحيحًا — أدخله بصيغة https:// ونطاق' : 'Target URL is not a valid URL — enter it with https:// and a domain') : (isAr ? 'أكمل الحقول الفارغة أولًا: العنوان والوصف والرابط كلها مطلوبة للمعاينة' : 'Fill the empty field(s) first: title, description and URL are all required for a preview');
+    else if (titleTruncated && descTruncated) advice = isAr ? 'احذف نحو ' + Math.ceil((titlePx - maxTitle) / 11) + ' حرفًا من العنوان و' + Math.ceil((descPx - maxDesc) / 7.6) + ' حرفًا من الوصف لتفادي القص (...)' : 'Trim about ' + Math.ceil((titlePx - maxTitle) / 11) + ' chars from the title and ' + Math.ceil((descPx - maxDesc) / 7.6) + ' chars from the description to avoid truncation (...)';
+    else if (titleTruncated) advice = isAr ? 'احذف نحو ' + Math.ceil((titlePx - maxTitle) / 11) + ' حرفًا من العنوان لتفادي ظهور علامة (...)' : 'Trim about ' + Math.ceil((titlePx - maxTitle) / 11) + ' chars from the title to avoid truncation (...)';
+    else if (descTruncated) advice = isAr ? 'احذف نحو ' + Math.ceil((descPx - maxDesc) / 7.6) + ' حرفًا من الوصف لتفادي قصه (...)' : 'Trim about ' + Math.ceil((descPx - maxDesc) / 7.6) + ' chars from the description to avoid truncation (...)';
+    else advice = isAr ? 'الطول ضمن الحدود التقديرية ويُتوقع ظهوره كاملًا في نتائج البحث' : 'Within the estimated limits; expected to display in full';
     return {
       metrics: [
-        { label: isAr ? 'عرض العنوان بالبكسل' : 'Title Pixel Width', val: titlePx + 'px / ' + maxTitle + 'px' },
-        { label: isAr ? 'عرض الوصف بالبكسل' : 'Description Pixel Width', val: descPx + 'px / ' + maxDesc + 'px' },
-        { label: isAr ? 'حالة القص في جوجل' : 'SERP Truncation Status', val: (titleTruncated || descTruncated) ? (isAr ? 'يتم قصه (...)' : 'Truncated (...)') : (isAr ? 'كامل ومثالي' : 'Fully Visible') }
+        { label: isAr ? 'عرض العنوان التقديري بالبكسل' : 'Estimated Title Pixel Width', val: '~' + titlePx + 'px / ' + maxTitle + 'px' },
+        { label: isAr ? 'عرض الوصف التقديري بالبكسل' : 'Estimated Description Pixel Width', val: '~' + descPx + 'px / ' + maxDesc + 'px' },
+        { label: isAr ? 'حالة القص في جوجل' : 'SERP Truncation Status', val: missing ? ((!missingTitle && !missingDesc && !missingUrl && !urlValid) ? (isAr ? 'رابط غير صحيح' : 'Invalid URL') : (isAr ? 'حقول ناقصة' : 'Missing fields')) : (titleTruncated || descTruncated) ? (isAr ? 'يتم قصه (...)' : 'Truncated (...)') : (isAr ? 'ضمن الحد' : 'Within Limit') }
       ],
       breakdown: [
-        { label: isAr ? 'طول العنوان بالبكسل' : 'Exact Title Pixel Width', val: titlePx + 'px (' + (titleTruncated ? (isAr?'يتجاوز الحد':'Over limit') : (isAr?'مطابق':'Safe')) + ')' },
-        { label: isAr ? 'طول الوصف بالبكسل' : 'Exact Snippet Pixel Width', val: descPx + 'px (' + (descTruncated ? (isAr?'يتجاوز الحد':'Over limit') : (isAr?'مطابق':'Safe')) + ')' },
-        { label: isAr ? 'معاينة وسم Title' : 'Title HTML Tag', val: '<title>' + title + '</title>' },
-        { label: isAr ? 'معاينة رابط النتيجة في جوجل' : 'SERP URL Breadcrumb Preview', val: breadcrumb + ' (' + urlClean.length + ' chars · ~' + urlPx + 'px' + (urlPx > 400 ? (isAr ? ' — طويل، اختصره' : ' — long, shorten it') : (isAr ? ' — طول مناسب' : ' — good length')) + ')' },
-        { label: isAr ? 'نصيحة التحسين الفورية' : 'Optimization Advice', val: titleTruncated ? (isAr ? 'احذف ' + Math.round((titlePx - maxTitle)/11) + ' حروف من العنوان لتفادي ظهور علامة (...)' : 'Trim title to prevent truncation') : (isAr ? 'الطول مثالي ويظهر بالكامل في نتائج البحث' : 'Optimal length, no truncation') }
+        { label: isAr ? 'طول العنوان التقديري بالبكسل' : 'Estimated Title Pixel Width', val: '~' + titlePx + 'px (' + (missingTitle ? (isAr?'فارغ':'Empty') : titleTruncated ? (isAr?'يتجاوز الحد':'Over limit') : (isAr?'ضمن الحد':'Within limit')) + ')' },
+        { label: isAr ? 'طول الوصف التقديري بالبكسل' : 'Estimated Snippet Pixel Width', val: '~' + descPx + 'px (' + (missingDesc ? (isAr?'فارغ':'Empty') : descTruncated ? (isAr?'يتجاوز الحد':'Over limit') : (isAr?'ضمن الحد':'Within limit')) + ')' },
+        { label: isAr ? 'وسما Title وDescription' : 'Title & Description HTML Tags', val: '<title>' + esc(title) + '</title> <meta name="description" content="' + esc(desc) + '">' },
+        { label: isAr ? 'معاينة رابط النتيجة في جوجل' : 'SERP URL Breadcrumb Preview', val: missingUrl ? (isAr ? '(لا يوجد رابط — أدخل الرابط المستهدف)' : '(no URL — enter the target URL)') : !urlValid ? (isAr ? '(رابط غير صحيح — يحتاج https:// ونطاقًا)' : '(invalid URL — needs https:// and a domain)') : breadcrumb + ' (' + urlClean.length + ' chars · ~' + urlPx + 'px' + (urlPx > 400 ? (isAr ? ' — طويل، اختصره' : ' — long, shorten it') : (isAr ? ' — طول مناسب' : ' — good length')) + ')' },
+        { label: isAr ? 'نصيحة التحسين الفورية' : 'Optimization Advice', val: advice }
       ],
       alert: {
-        type: (titleTruncated || descTruncated) ? 'warning' : 'success',
-        title: isAr ? ((titleTruncated || descTruncated) ? 'تنبيه: سيتم قص النص في نتائج جوجل!' : 'طول مثالي يضمن أعلى نسبة نقر CTR') : ((titleTruncated || descTruncated) ? 'SERP Snippet Truncation Alert' : 'Perfect Display Width'),
-        text: isAr ? 'محرك بحث جوجل يقيس العناوين بالبكسل وليس بعدد الحروف فقط. حافظ على العنوان دون 600 بكسل لضمان ظهوره كاملاً.' : 'Google measures SERP titles by pixel width, not character count.'
+        type: (missing || titleTruncated || descTruncated) ? 'warning' : 'success',
+        title: missing ? (isAr ? 'حقول ناقصة — لا توجد معاينة كاملة بعد' : 'Missing Fields — No Complete Preview Yet') : (titleTruncated || descTruncated) ? (isAr ? 'تنبيه: سيتم قص النص في نتائج جوجل!' : 'SERP Snippet Truncation Alert') : (isAr ? 'الطول ضمن حدود العرض التقديرية' : 'Within Estimated Display Limits'),
+        text: isAr ? 'العرض تقديري بمتوسطات عرض الحروف العربية، وجوجل يقيس بالبكسل لا بعدد الحروف. حافظ على العنوان دون ' + maxTitle + ' بكسل والوصف دون ' + maxDesc + ' بكسل.' : 'Widths are estimates from average Arabic glyph widths; Google measures pixels, not characters. Keep the title under ' + maxTitle + 'px and the description under ' + maxDesc + 'px.'
       }
     };
   }

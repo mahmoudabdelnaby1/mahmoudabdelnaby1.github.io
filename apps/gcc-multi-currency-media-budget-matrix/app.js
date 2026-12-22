@@ -69,10 +69,10 @@
       if (nums.length) ['ksa', 'uae', 'kuwait'].forEach(function (k, i) { if (nums[i] !== undefined) weights[k] = nums[i]; });
     }
     if (!Object.keys(weights).length) weights = { ksa: 50, uae: 30, kuwait: 20 };
-    var weightSum = Object.keys(weights).reduce(function (s, k) { return s + weights[k]; }, 0) || 1;
+    var weightSum = Object.keys(weights).reduce(function (s, k) { return s + weights[k]; }, 0);
     var isAr = (lang === 'ar');
     var allocations = countries.filter(function (c) { return weights[c.key] !== undefined; }).map(function (c) {
-      var pct = (weights[c.key] / weightSum) * 100;
+      var pct = weightSum > 0 ? (weights[c.key] / weightSum) * 100 : 0;
       var usd = budgetInUsd * pct / 100;
       return { c: c, pct: pct, local: usd * ratesToUsd[c.cur] };
     });
@@ -131,6 +131,17 @@
           tVal.textContent = res.breakdown[b].val;
         }
       }
+    }
+
+    // stale rows: hide table rows beyond current breakdown
+    for (var r = (res.breakdown ? res.breakdown.length : 0); r < 12; r++) {
+      var rl = document.getElementById('table-lbl-' + r);
+      if (rl && rl.parentNode) rl.parentNode.style.display = 'none';
+      else if (!rl) break;
+    }
+    if (res.breakdown) for (var r2 = 0; r2 < res.breakdown.length; r2++) {
+      var rl2 = document.getElementById('table-lbl-' + r2);
+      if (rl2 && rl2.parentNode) rl2.parentNode.style.display = '';
     }
 
     // Update alert recommendation banner

@@ -10,13 +10,15 @@
   var outputsList = ["Delivered vs Returned Package Count", "Total Unrecoverable Shipping Loss from RTO", "Total Wasted Ad Spend on Refused Orders", "True Realized Net Profit (vs Phantom Gross Profit)", "Maximum Permissible RTO Rate before Negative Cashflow"];
   var defaultValues = {"total_orders": 1000, "average_order_value": 450, "cogs_pct": 33.3, "rto_refusal_rate_pct": 28, "forward_shipping_cost": 55, "reverse_shipping_cost": 35, "blended_cpa": 85};
 
+  function num(v, def) { return (typeof v === 'number' && isFinite(v)) ? v : def; }
+  function na(isAr) { return isAr ? 'غير قابل للحساب' : 'N/A'; }
   function getInputs() {
     var inputs = {};
     var formElements = document.querySelectorAll('#app-form input, #app-form select, #app-form textarea');
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : 0; })(el.value);
+        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : NaN; })(el.value);
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,13 +38,13 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var orders = Math.max(1, inp.total_orders || 1000);
-    var aov = Math.max(1, inp.average_order_value || 450);
-    var cogsPct = Math.min(100, Math.max(0, inp.cogs_pct || 0)) / 100;
-    var rtoRate = Math.min(100, Math.max(0, inp.rto_refusal_rate_pct || 0)) / 100;
-    var fShip = Math.max(0, inp.forward_shipping_cost || 0);
-    var rShip = Math.max(0, inp.reverse_shipping_cost || 0);
-    var cpa = Math.max(0, inp.blended_cpa || 0);
+    var orders = Math.max(0, num(inp.total_orders, 1000));
+    var aov = Math.max(0, num(inp.average_order_value, 450));
+    var cogsPct = Math.min(100, Math.max(0, num(inp.cogs_pct, 0))) / 100;
+    var rtoRate = Math.min(100, Math.max(0, num(inp.rto_refusal_rate_pct, 0))) / 100;
+    var fShip = Math.max(0, num(inp.forward_shipping_cost, 0));
+    var rShip = Math.max(0, num(inp.reverse_shipping_cost, 0));
+    var cpa = Math.max(0, num(inp.blended_cpa, 0));
     var rto = Math.round(orders * rtoRate);
     var delivered = Math.max(0, orders - rto);
     var rev = delivered * aov;
@@ -50,13 +52,13 @@
     var totalCogs = delivered * aov * cogsPct;
     var ads = orders * cpa;
     var netProfit = rev - totalCogs - totalShip - ads;
-    var marginPct = rev > 0 ? ((netProfit / rev) * 100) : 0;
+    var marginPct = rev > 0 ? ((netProfit / rev) * 100) : NaN;
     var rtoBleed = rto * (fShip + rShip);
     var isAr = (lang === 'ar');
     return {
       metrics: [
         { label: isAr ? 'صافي الربح الفعلي' : 'True Net Profit', val: Math.round(netProfit).toLocaleString() + ' EGP/SAR' },
-        { label: isAr ? 'هامش الربح الصافي' : 'Net Margin %', val: marginPct.toFixed(1) + '%' },
+        { label: isAr ? 'هامش الربح الصافي' : 'Net Margin %', val: isFinite(marginPct) ? marginPct.toFixed(1) + '%' : na(isAr) },
         { label: isAr ? 'نزيف خسائر الـ RTO' : 'Total RTO Loss Bleed', val: Math.round(rtoBleed).toLocaleString() + ' EGP/SAR' }
       ],
       breakdown: [
@@ -66,8 +68,8 @@
         { label: isAr ? 'تكاليف البضاعة والشحن والإعلانات' : 'COGS + Logistics + Ads', val: Math.round(totalCogs).toLocaleString() + ' + ' + Math.round(totalShip).toLocaleString() + ' + ' + Math.round(ads).toLocaleString() }
       ],
       alert: {
-        type: netProfit > 0 ? (marginPct > 15 ? 'success' : 'warning') : 'danger',
-        title: isAr ? (netProfit > 0 ? 'مشروع رابح' : 'تنبيه: العمليات تحقق خسارة!') : (netProfit > 0 ? 'Profitable COD Operation' : 'Loss-Making Alert!'),
+        type: netProfit > 0 ? (marginPct > 15 ? 'success' : 'warning') : (netProfit === 0 ? 'warning' : 'danger'),
+        title: isAr ? (netProfit > 0 ? 'مشروع رابح' : (netProfit === 0 ? 'نقطة تعادل — لا ربح ولا خسارة' : 'تنبيه: العمليات تحقق خسارة!')) : (netProfit > 0 ? 'Profitable COD Operation' : (netProfit === 0 ? 'Break-even — no profit or loss' : 'Loss-Making Alert!')),
         text: isAr ? (netProfit <= 0 ? 'نسبة المرتجع وتكلفة الإعلانات تبتلع كامل الأرباح. مطلوب تأكيد الطلبات عبر واتساب فوراً.' : 'نسبة الاستلام الحالية تحقق أرباحاً جيدة، استمر في مراقبة تكلفة الشحن المرتجع.') : (netProfit <= 0 ? 'High RTO and ad spend are eroding all profits. Implement WhatsApp order confirmation.' : 'Healthy operations with positive margins.')
       }
     };
@@ -107,6 +109,12 @@
       }
     }
 
+    // hide stale extra rows
+    for (var x = (res.breakdown ? res.breakdown.length : 0); x < 12; x++) {
+      var xl = document.getElementById('table-lbl-' + x), xv = document.getElementById('table-val-' + x);
+      if (xl) xl.textContent = ''; if (xv) xv.textContent = '';
+      var row = xl && xl.parentElement; if (row && row.style) row.style.display = 'none';
+    }
     // Update alert recommendation banner
     var alertBox = document.getElementById('alert-banner');
     var alertTitle = document.getElementById('alert-banner-title');

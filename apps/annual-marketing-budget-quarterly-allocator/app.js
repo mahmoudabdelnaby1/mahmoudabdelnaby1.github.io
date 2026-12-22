@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        var rawNum = String(el.value).trim(); inputs[el.id] = rawNum === '' ? NaN : parseFloat(rawNum.replace(/[^0-9.\-]/g, ''));
       } else {
         inputs[el.id] = el.value;
       }
@@ -35,41 +35,58 @@
 
   // Specific Application Calculation Engine
 
+
   function calculateApp(inp, lang) {
-    var total = Math.max(1000, inp.total_annual_budget || 100000);
-    var vert = inp.business_vertical || 'ecommerce_mena';
-
-    var q1 = 0, q2 = 0, q3 = 0, q4 = 0;
-    if (vert === 'ecommerce_mena') {
-      q1 = total * 0.15; // Slow start post-new year
-      q2 = total * 0.35; // Ramadan & Eid mega peak
-      q3 = total * 0.15; // Summer travel lull
-      q4 = total * 0.35; // White Friday / National Day mega peak
-    } else {
-      q1 = total * 0.30;
-      q2 = total * 0.25;
-      q3 = total * 0.15;
-      q4 = total * 0.30;
-    }
-
     var isAr = (lang === 'ar');
+    var total = inp.total_annual_budget, vert = inp.business_vertical;
+    var weights = { ecommerce_mena: [0.15, 0.35, 0.15, 0.35], b2b_saas: [0.30, 0.25, 0.15, 0.30] };
+    if (!isFinite(total) || total < 0 || !weights[vert]) {
+      var reason = !weights[vert]
+        ? (isAr ? 'لا يمكن الحساب: قطاع غير معروف "' + vert + '". اختر قطاعاً من القائمة.' : 'Impossible to calculate: unknown vertical "' + vert + '". Pick a vertical from the list.')
+        : (isAr ? 'لا يمكن الحساب: الميزانية السنوية فارغة/غير صالحة أو سالبة. الصفر الحقيقي مقبول ويعطي توزيعاً صفرياً.' : 'Impossible to calculate: annual budget is empty/invalid or negative. A true 0 is accepted and allocates $0.');
+      return {
+        metrics: [
+          { label: isAr ? 'ميزانية الربع الثاني' : 'Q2 Budget', val: 'N/A' },
+          { label: isAr ? 'ميزانية الربع الرابع' : 'Q4 Budget', val: 'N/A' },
+          { label: isAr ? 'ميزانية الربعين الأول والثالث' : 'Q1 + Q3 Budget', val: 'N/A' }
+        ],
+        breakdown: [0,1,2,3].map(function (i) { return { label: (isAr ? 'الربع ' : 'Q') + (i + 1) + (isAr ? ' — التوزيع' : ' Allocation'), val: 'N/A' }; }),
+        alert: { type: 'danger', title: isAr ? 'مدخلات غير صالحة — لا توجد نتيجة' : 'Invalid inputs — no result', text: reason }
+      };
+    }
+    var w = weights[vert];
+    // Largest-remainder rounding so the four quarters sum exactly to the rounded total.
+    var roundedTotal = Math.round(total);
+    var exact = w.map(function (x) { return total * x; });
+    var q = exact.map(function (x) { return Math.floor(x); });
+    var remainder = roundedTotal - q.reduce(function (a, b) { return a + b; }, 0);
+    var order = exact.map(function (x, i) { return { i: i, frac: x - Math.floor(x) }; }).sort(function (a, b) { return b.frac - a.frac; });
+    for (var r = 0; r < remainder; r++) q[order[r % 4].i]++;
+    var pct = w.map(function (x) { return Math.round(x * 100) + '%'; });
+    var season = vert === 'ecommerce_mena'
+      ? (isAr ? ['إعادة التهيئة والتأسيس', 'ذروة رمضان وموسم الأعياد', 'عطلات الصيف والترويج الخفيف', 'الجمعة البيضاء ونهاية العام'] : ['Reset & foundation', 'Ramadan & Eid peak', 'Summer lull', 'White Friday & year-end peak'])
+      : (isAr ? ['ميزانيات الشركات بداية العام', 'استمرارية خط المبيعات', 'تباطؤ الصيف', 'ميزانيات الشركات نهاية العام'] : ['Corporate budget season', 'Pipeline continuation', 'Summer slowdown', 'Year-end corporate budgets']);
+    var alertText, alertTitle;
+    if (total === 0) {
+      alertTitle = isAr ? 'ميزانية صفر — لا شيء لتوزيعه' : 'Zero budget — nothing to allocate';
+      alertText = isAr ? 'الميزانية السنوية صفر كما أُدخلت، لذا كل ربع صفر. أدخل ميزانية أكبر من صفر للحصول على توزيع.' : 'Annual budget is 0 as entered, so every quarter is $0. Enter a budget above 0 for an allocation.';
+    } else if (vert === 'ecommerce_mena') {
+      alertTitle = isAr ? 'توزيع مالي يواكب السلوك الشرائي الإقليمي' : 'MENA Seasonal Distribution';
+      alertText = isAr ? 'تركيز 70% من الميزانية السنوية في الربعين الثاني والرابع (35% + 35%) يعظم المبيعات تزامناً مع أضخم مواسم التسوق في الخليج ومصر.' : 'Allocates 70% of total spend (35% + 35%) into the two dominant regional buying windows, Q2 and Q4.';
+    } else {
+      alertTitle = isAr ? 'توزيع B2B على ميزانيات الشركات' : 'B2B Corporate Budget Distribution';
+      alertText = isAr ? 'تركيز 60% من الميزانية في الربعين الأول والرابع (30% + 30%) مواكبة لدورات ميزانيات الشركات، مع 25% للربع الثاني و15% لتباطؤ الصيف في الربع الثالث.' : 'Allocates 60% to Q1 + Q4 (30% + 30%) for corporate budget cycles, with 25% in Q2 and 15% for the Q3 summer slowdown.';
+    }
     return {
       metrics: [
-        { label: isAr ? 'ميزانية الربع الثاني (موسم رمضان والعيد)' : 'Q2 Budget (Ramadan Peak)', val: '$' + Math.round(q2).toLocaleString() },
-        { label: isAr ? 'ميزانية الربع الرابع (الجمعة البيضاء)' : 'Q4 Budget (White Friday)', val: '$' + Math.round(q4).toLocaleString() },
-        { label: isAr ? 'ميزانية أرباع الصيف والهدوء (Q1 & Q3)' : 'Off-Peak Quarters (Q1 & Q3)', val: '$' + Math.round(q1 + q3).toLocaleString() }
+        { label: (isAr ? 'ميزانية الربع الثاني (' : 'Q2 Budget (') + pct[1] + ' — ' + season[1] + ')', val: '$' + q[1].toLocaleString() },
+        { label: (isAr ? 'ميزانية الربع الرابع (' : 'Q4 Budget (') + pct[3] + ' — ' + season[3] + ')', val: '$' + q[3].toLocaleString() },
+        { label: isAr ? 'ميزانية الربعين الأول والثالث (' + pct[0] + ' + ' + pct[2] + ')' : 'Q1 + Q3 Budget (' + pct[0] + ' + ' + pct[2] + ')', val: '$' + (q[0] + q[2]).toLocaleString() }
       ],
-      breakdown: [
-        { label: isAr ? 'الربع الأول (Q1): إعادة التهيئة والتأسيس' : 'Q1 Allocation (15%)', val: '$' + Math.round(q1).toLocaleString() },
-        { label: isAr ? 'الربع الثاني (Q2): ذروة رمضان وموسم الأعياد' : 'Q2 Allocation (35%)', val: '$' + Math.round(q2).toLocaleString() },
-        { label: isAr ? 'الربع الثالث (Q3): عطلات الصيف والترويج الخفيف' : 'Q3 Allocation (15%)', val: '$' + Math.round(q3).toLocaleString() },
-        { label: isAr ? 'الربع الرابع (Q4): الجمعة البيضاء ونهاية العام' : 'Q4 Allocation (35%)', val: '$' + Math.round(q4).toLocaleString() }
-      ],
-      alert: {
-        type: 'info',
-        title: isAr ? 'توزيع مالي يواكب السلوك الشرائي الإقليمي' : 'MENA Seasonal Seasonality Distribution',
-        text: isAr ? 'تركيز 70% من الميزانية السنوية في الربعين الثاني والرابع يعظم المبيعات تزامناً مع أضخم مواسم التسوق في الخليج ومصر.' : 'Allocates 70% of total spend into the two dominant regional buying windows.'
-      }
+      breakdown: q.map(function (amount, i) {
+        return { label: (isAr ? 'الربع ' + (i + 1) + ' (Q' + (i + 1) + ' — ' + pct[i] + '): ' : 'Q' + (i + 1) + ' Allocation (' + pct[i] + '): ') + season[i], val: '$' + amount.toLocaleString() };
+      }),
+      alert: { type: total === 0 ? 'warning' : 'info', title: alertTitle, text: alertText }
     };
   }
 
@@ -93,6 +110,7 @@
       }
     }
 
+    for (var cm = (res.metrics ? res.metrics.length : 0); cm < 8; cm++) { var cv = document.getElementById('val-metric-' + cm); var cl = document.getElementById('lbl-metric-' + cm); if (cv) cv.textContent = ''; if (cl) cl.textContent = ''; }
     // Update table breakdown rows
     if (res.breakdown) {
       for (var b = 0; b < res.breakdown.length; b++) {
@@ -107,6 +125,7 @@
       }
     }
 
+    for (var cb = (res.breakdown ? res.breakdown.length : 0); cb < 12; cb++) { var bl = document.getElementById('table-lbl-' + cb); var bv = document.getElementById('table-val-' + cb); if (bl) bl.textContent = ''; if (bv) bv.textContent = ''; }
     // Update alert recommendation banner
     var alertBox = document.getElementById('alert-banner');
     var alertTitle = document.getElementById('alert-banner-title');
@@ -128,7 +147,7 @@
     var text = (isAr ? '=== تقرير ' : '=== Report: ') + 'مخطط توزيع الميزانية التسويقية السنوية حسب المواسم وأرباع السنة' + ' (' + APP_ID + ') ===\n\n';
     text += (isAr ? '[المدخلات]:\n' : '[Inputs]:\n');
     for (var k in inputs) {
-      text += '  • ' + k + ': ' + inputs[k] + '\n';
+      text += '  • ' + k + ': ' + ((typeof inputs[k] === 'number' && !isFinite(inputs[k])) ? (isAr ? '(فارغ/غير صالح)' : '(empty/invalid)') : inputs[k]) + '\n';
     }
     text += '\n' + (isAr ? '[النتائج الرئيسية]:\n' : '[Key Results]:\n');
     if (res.breakdown) {

@@ -40,7 +40,7 @@
     var isAr = (lang === 'ar');
     var jur = inp.jurisdiction || 'ksa_gcam';
     var whitelist = (inp.paid_ad_whitelisting_rights === 'yes');
-    var retention = Math.max(1, Math.round(num(inp.content_retention_days, 30)));
+    var retention = Math.max(0, Math.round(num(inp.content_retention_days, 30)));
     var exclusivity = Math.max(0, Math.round(num(inp.competitor_exclusivity_days, 60)));
     var jurisdictions = {
       ksa_gcam: {name:{en:'Saudi Arabia (GCAM / Mawthoq)',ar:'السعودية (موثوق)'}, clause:{en:'Creator must hold a Mawthoq license and show the license number in the ad post; VAT TRN on the invoice.', ar:'إلزام المؤثر بترخيص موثوق وإظهار رقم الترخيص في المنشور الإعلاني، مع الرقم الضريبي في الفاتورة.'}},
@@ -62,7 +62,7 @@
       ],
       breakdown: clauses,
       alert: { type: 'success', title: isAr ? 'عقد تعاون نظامي يحمي حقوق الطرفين' : 'Legally Binding Creator Agreement',
-        text: isAr ? 'تحديد الترخيص المحلي وحقوق الإعلانات الممولة وفترة بقاء المنشور (' + retention + ' يوماً) يضاعف العائد على استثمارك مع المؤثرين.' : 'Locking local licensing, whitelisting rights and the ' + retention + '-day feed retention protects your creator investment.' }
+        text: isAr ? 'تحديد الترخيص المحلي وحقوق الإعلانات الممولة وفترة بقاء المنشور (' + retention + ' يوماً) يحمي حقوقك التعاقدية دون ضمان عائد.' : 'Locking local licensing, whitelisting rights and the ' + retention + '-day feed retention protects contractual rights without guaranteeing return.' }
     };
   }
 

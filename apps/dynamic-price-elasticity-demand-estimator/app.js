@@ -10,13 +10,15 @@
   var outputsList = ["Price Elasticity of Demand Coefficient (PED)", "Demand Classification (Inelastic |PED| < 1, Unit Elastic = 1, Elastic |PED| > 1)", "Total Revenue Impact (Initial Total Revenue vs New Total Revenue)", "Optimal Pricing Action Recommendation"];
   var defaultValues = {"initial_price": 200, "new_price": 240, "initial_sales_volume": 800, "new_sales_volume": 608};
 
+  function num(v, def) { return (typeof v === 'number' && isFinite(v)) ? v : def; }
+  function na(isAr) { return isAr ? 'غير قابل للحساب' : 'N/A'; }
   function getInputs() {
     var inputs = {};
     var formElements = document.querySelectorAll('#app-form input, #app-form select, #app-form textarea');
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : 0; })(el.value);
+        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : NaN; })(el.value);
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,21 +38,21 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var p0 = Math.max(1, inp.initial_price || 200);
-    var p1 = Math.max(1, inp.new_price || 240);
-    var q0 = Math.max(1, inp.initial_sales_volume || 800);
-    var q1 = Math.max(0, inp.new_sales_volume || 0);
-    var priceChangePct = (p1 - p0) / p0;
-    var quantityChangePct = (q1 - q0) / q0;
-    var ped = priceChangePct !== 0 ? quantityChangePct / priceChangePct : 0;
+    var p0 = Math.max(0, num(inp.initial_price, 200));
+    var p1 = Math.max(0, num(inp.new_price, 240));
+    var q0 = Math.max(0, num(inp.initial_sales_volume, 800));
+    var q1 = Math.max(0, num(inp.new_sales_volume, 0));
+    var priceChangePct = p0 > 0 ? (p1 - p0) / p0 : NaN;
+    var quantityChangePct = q0 > 0 ? (q1 - q0) / q0 : NaN;
+    var ped = (isFinite(priceChangePct) && priceChangePct !== 0 && isFinite(quantityChangePct)) ? quantityChangePct / priceChangePct : NaN;
     var rev0 = p0 * q0;
     var rev1 = p1 * q1;
     var revDiff = rev1 - rev0;
     var isAr = (lang === 'ar');
-    var classification = Math.abs(ped) > 1 ? (isAr ? 'طلب مرن (Elastic)' : 'Elastic Demand') : (Math.abs(ped) === 1 ? (isAr ? 'مرونة وحدوية' : 'Unit Elastic') : (isAr ? 'طلب غير مرن (Inelastic)' : 'Inelastic Demand'));
+    var classification = !isFinite(ped) ? na(isAr) : (Math.abs(ped) > 1 ? (isAr ? 'طلب مرن (Elastic)' : 'Elastic Demand') : (Math.abs(ped) === 1 ? (isAr ? 'مرونة وحدوية' : 'Unit Elastic') : (isAr ? 'طلب غير مرن (Inelastic)' : 'Inelastic Demand')));
     return {
       metrics: [
-        { label: isAr ? 'معامل مرونة الطلب السعرية (PED)' : 'Price Elasticity of Demand (PED)', val: ped.toFixed(2) },
+        { label: isAr ? 'معامل مرونة الطلب السعرية (PED)' : 'Price Elasticity of Demand (PED)', val: isFinite(ped) ? ped.toFixed(2) : na(isAr) },
         { label: isAr ? 'تصنيف الطلب' : 'Demand Classification', val: classification },
         { label: isAr ? 'فارق الإيرادات الشهرية' : 'Monthly Revenue Variance', val: (revDiff >= 0 ? '+' : '') + '$' + Math.round(revDiff).toLocaleString() }
       ],
@@ -102,6 +104,12 @@
       }
     }
 
+    // hide stale extra rows
+    for (var x = (res.breakdown ? res.breakdown.length : 0); x < 12; x++) {
+      var xl = document.getElementById('table-lbl-' + x), xv = document.getElementById('table-val-' + x);
+      if (xl) xl.textContent = ''; if (xv) xv.textContent = '';
+      var row = xl && xl.parentElement; if (row && row.style) row.style.display = 'none';
+    }
     // Update alert recommendation banner
     var alertBox = document.getElementById('alert-banner');
     var alertTitle = document.getElementById('alert-banner-title');

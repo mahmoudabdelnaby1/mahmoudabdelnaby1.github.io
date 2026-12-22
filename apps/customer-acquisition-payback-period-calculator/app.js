@@ -10,13 +10,15 @@
   var outputsList = ["CAC Payback Period (Months to Break Even on Ad Cost)", "Capital Efficiency Rating (Elite <6 mos / Healthy 6-12 mos / Danger >18 mos)", "Total Working Capital Required per 1,000 Customers Acquired", "Sensitivity Chart: Payback Time vs Churn Reduction"];
   var defaultValues = {"blended_cac": 120, "monthly_gross_profit_per_user": 25, "monthly_churn_pct": 4.5};
 
+  function num(v, def) { return (typeof v === 'number' && isFinite(v)) ? v : def; }
+  function na(isAr) { return isAr ? 'غير قابل للحساب' : 'N/A'; }
   function getInputs() {
     var inputs = {};
     var formElements = document.querySelectorAll('#app-form input, #app-form select, #app-form textarea');
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : 0; })(el.value);
+        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : NaN; })(el.value);
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,30 +38,30 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var cac = Math.max(1, inp.blended_cac || 100);
-    var margin = Math.max(1, inp.monthly_gross_profit_per_user || 20);
-    var churn = Math.min(90, Math.max(0.1, inp.monthly_churn_pct || 5)) / 100;
+    var cac = Math.max(0, num(inp.blended_cac, 100));
+    var margin = Math.max(0, num(inp.monthly_gross_profit_per_user, 20));
+    var churn = Math.min(100, Math.max(0, num(inp.monthly_churn_pct, 5))) / 100;
 
-    var paybackMonths = cac / margin;
-    var maxSafeLifespan = 1 / churn;
-    var isSafe = paybackMonths <= (maxSafeLifespan * 0.5) && paybackMonths <= 12;
+    var paybackMonths = margin > 0 ? cac / margin : NaN;
+    var maxSafeLifespan = churn > 0 ? 1 / churn : NaN;
+    var isSafe = isFinite(paybackMonths) && paybackMonths <= 12 && (!isFinite(maxSafeLifespan) || paybackMonths <= maxSafeLifespan * 0.5);
 
     var isAr = (lang === 'ar');
     return {
       metrics: [
-        { label: isAr ? 'فترة استرداد تكلفة الاستحواذ' : 'CAC Payback Period', val: paybackMonths.toFixed(1) + ' ' + (isAr?'أشهر':'months') },
+        { label: isAr ? 'فترة استرداد تكلفة الاستحواذ' : 'CAC Payback Period', val: isFinite(paybackMonths) ? paybackMonths.toFixed(1) + ' ' + (isAr?'أشهر':'months') : na(isAr) },
         { label: isAr ? 'سلامة التدفق النقدي' : 'Cash Flow Health Status', val: isSafe ? (isAr ? 'آمن وسريع' : 'Safe (< 12 mo)') : (isAr ? 'خطر استنزاف السيولة' : 'Cash Burn Risk') },
-        { label: isAr ? 'متوسط دورة حياة العميل' : 'Customer Lifespan', val: Math.round(maxSafeLifespan) + ' ' + (isAr?'أشهر':'months') }
+        { label: isAr ? 'متوسط دورة حياة العميل' : 'Customer Lifespan', val: isFinite(maxSafeLifespan) ? Math.round(maxSafeLifespan) + ' ' + (isAr?'أشهر':'months') : na(isAr) }
       ],
       breakdown: [
         { label: isAr ? 'تكلفة الاستحواذ على العميل (CAC)' : 'Blended CAC', val: '$' + cac.toFixed(2) },
         { label: isAr ? 'المساهمة الربحية الشهرية للعميل' : 'Monthly Gross Margin Contribution', val: '$' + margin.toFixed(2) },
-        { label: isAr ? 'عدد الشهور المطلوبة لاسترداد الإعلانات' : 'Payback Velocity', val: paybackMonths.toFixed(1) + ' months' },
+        { label: isAr ? 'عدد الشهور المطلوبة لاسترداد الإعلانات' : 'Payback Velocity', val: isFinite(paybackMonths) ? paybackMonths.toFixed(1) + ' months' : na(isAr) },
         { label: isAr ? 'المعيار المالي الموصى به' : 'Venture Benchmark Standard', val: '< 12 Months Payback Window' }
       ],
       alert: {
         type: isSafe ? 'success' : 'danger',
-        title: isAr ? ('فترة الاسترداد: ' + paybackMonths.toFixed(1) + ' شهر') : ('Payback: ' + paybackMonths.toFixed(1) + ' Months'),
+        title: isFinite(paybackMonths) ? (isAr ? ('فترة الاسترداد: ' + paybackMonths.toFixed(1) + ' شهر') : ('Payback: ' + paybackMonths.toFixed(1) + ' Months')) : (isAr ? 'الاسترداد غير ممكن بدون هامش شهري' : 'Payback impossible with zero monthly margin'),
         text: isAr ? (isSafe ? 'فترة استرداد سريعة تسمح بإعادة تدوير أرباح الإعلانات شهرياً للتوسع دون الحاجة لتمويل خارجي.' : 'استرداد تكلفة الإعلان يستغرق وقتاً طويلاً جداً مما يهدد السيولة النقدية للشركة.') : 'Short payback cycles allow compounding marketing reinvestment.'
       }
     };
@@ -99,6 +101,12 @@
       }
     }
 
+    // hide stale extra rows
+    for (var x = (res.breakdown ? res.breakdown.length : 0); x < 12; x++) {
+      var xl = document.getElementById('table-lbl-' + x), xv = document.getElementById('table-val-' + x);
+      if (xl) xl.textContent = ''; if (xv) xv.textContent = '';
+      var row = xl && xl.parentElement; if (row && row.style) row.style.display = 'none';
+    }
     // Update alert recommendation banner
     var alertBox = document.getElementById('alert-banner');
     var alertTitle = document.getElementById('alert-banner-title');

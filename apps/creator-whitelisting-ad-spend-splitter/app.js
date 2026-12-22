@@ -10,13 +10,15 @@
   var outputsList = ["Remaining Paid Media Amplification Budget", "Paid Spend to Creator Fee Ratio (e.g. 4:1 Ratio)", "Required Conversion Volume to Cover Creator Fixed Fee", "Budget Allocation Health Score (Overpaid Creator vs Optimal Growth Ratio)"];
   var defaultValues = {"total_partnership_budget": 20000, "creator_licensing_fee": 4000, "target_cpa": 50};
 
+  function num(v, def) { return (typeof v === 'number' && isFinite(v)) ? v : def; }
+  function na(isAr) { return isAr ? 'غير قابل للحساب' : 'N/A'; }
   function getInputs() {
     var inputs = {};
     var formElements = document.querySelectorAll('#app-form input, #app-form select, #app-form textarea');
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : 0; })(el.value);
+        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : NaN; })(el.value);
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,27 +38,27 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var total = Math.max(0, inp.total_partnership_budget || 0);
-    var fee = Math.min(total, Math.max(0, inp.creator_licensing_fee || 0));
-    var cpa = Math.max(1, inp.target_cpa || 50);
+    var total = Math.max(0, num(inp.total_partnership_budget, 0));
+    var fee = Math.min(total, Math.max(0, num(inp.creator_licensing_fee, 0)));
+    var cpa = Math.max(0, num(inp.target_cpa, 50));
     var ads = Math.max(0, total - fee);
     var feePct = total > 0 ? ((fee / total) * 100) : 0;
     var adsPct = total > 0 ? ((ads / total) * 100) : 0;
-    var conversions = ads / cpa;
-    var feeCoverConversions = fee / cpa;
+    var conversions = cpa > 0 ? ads / cpa : NaN;
+    var feeCoverConversions = cpa > 0 ? fee / cpa : NaN;
     var isAr = (lang === 'ar');
-    var isBalanced = (feePct <= 30 && adsPct >= 70);
+    var isBalanced = total > 0 && feePct <= 30 && adsPct >= 70;
     return {
       metrics: [
         { label: isAr ? 'نسبة الإنفاق الإعلاني (Media)' : 'Paid Media Share %', val: adsPct.toFixed(1) + '%' },
         { label: isAr ? 'نسبة أتعاب صناعة المحتوى' : 'Creator Licensing Share %', val: feePct.toFixed(1) + '%' },
-        { label: isAr ? 'التحويلات المتوقعة عند CPA المستهدف' : 'Expected Conversions at Target CPA', val: Math.round(conversions).toLocaleString() }
+        { label: isAr ? 'التحويلات المتوقعة عند CPA المستهدف' : 'Expected Conversions at Target CPA', val: isFinite(conversions) ? Math.round(conversions).toLocaleString() : na(isAr) }
       ],
       breakdown: [
         { label: isAr ? 'ميزانية الإعلانات الممولة المتبقية' : 'Remaining Paid Media Ad Spend', val: '$' + Math.round(ads).toLocaleString() },
         { label: isAr ? 'أتعاب المؤثر وحقوق الترخيص (Whitelisting)' : 'Creator Content Fee', val: '$' + Math.round(fee).toLocaleString() },
         { label: isAr ? 'إجمالي ميزانية الشراكة' : 'Total Partnership Budget', val: '$' + Math.round(total).toLocaleString() },
-        { label: isAr ? 'تحويلات لازمة لتغطية أتعاب المؤثر' : 'Conversions Needed to Cover Creator Fee', val: Math.ceil(feeCoverConversions).toLocaleString() + ' @ $' + cpa.toLocaleString() + ' CPA' }
+        { label: isAr ? 'تحويلات لازمة لتغطية أتعاب المؤثر' : 'Conversions Needed to Cover Creator Fee', val: (isFinite(feeCoverConversions) ? Math.ceil(feeCoverConversions).toLocaleString() : na(isAr)) + ' @ $' + cpa.toLocaleString() + ' CPA' }
       ],
       alert: {
         type: isBalanced ? 'success' : 'warning',
@@ -100,6 +102,12 @@
       }
     }
 
+    // hide stale extra rows
+    for (var x = (res.breakdown ? res.breakdown.length : 0); x < 12; x++) {
+      var xl = document.getElementById('table-lbl-' + x), xv = document.getElementById('table-val-' + x);
+      if (xl) xl.textContent = ''; if (xv) xv.textContent = '';
+      var row = xl && xl.parentElement; if (row && row.style) row.style.display = 'none';
+    }
     // Update alert recommendation banner
     var alertBox = document.getElementById('alert-banner');
     var alertTitle = document.getElementById('alert-banner-title');

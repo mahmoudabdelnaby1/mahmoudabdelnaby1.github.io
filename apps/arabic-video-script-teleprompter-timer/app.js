@@ -16,7 +16,8 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
+        var raw = String(el.value === null || el.value === undefined ? '' : el.value).trim().replace(/,/g, '');
+        inputs[el.id] = /^-?\d+(\.\d+)?$/.test(raw) ? parseFloat(raw) : NaN;
       } else {
         inputs[el.id] = el.value;
       }
@@ -34,37 +35,61 @@
   }
 
   // Specific Application Calculation Engine
-
   function calculateApp(inp, lang) {
-    var script = inp.script_text || '';
-    var paceMap = { energetic_150: 150, standard_130: 130, deliberate_110: 110 };
-    var wpm = paceMap[inp.pacing_style] || 130;
-    var targetSec = Math.max(5, isFinite(inp.target_max_seconds) && inp.target_max_seconds > 0 ? inp.target_max_seconds : 30);
-
-    var words = script.trim().split(/\s+/).filter(function(w){ return w.length > 0; });
-    var wordCount = words.length;
-
-    var durationSec = Math.round((wordCount / wpm) * 60);
-    var diff = durationSec - targetSec;
-
     var isAr = (lang === 'ar');
+    var NA = isAr ? 'غير متاح' : 'N/A';
+    var script = typeof inp.script_text === 'string' ? inp.script_text : '';
+    var paceMap = { energetic_150: 150, standard_130: 130, deliberate_110: 110 };
+    var wpm = Object.prototype.hasOwnProperty.call(paceMap, inp.pacing_style) ? paceMap[inp.pacing_style] : NaN;
+    var targetSec = inp.target_max_seconds; // NaN = empty/invalid, 0/negative = invalid target (never replaced by 30)
+    var targetOk = isFinite(targetSec) && targetSec > 0;
+    var words = script.trim() ? script.trim().split(/\s+/).filter(function(w){ return w.length > 0; }) : [];
+    var wordCount = words.length;
+    var hasScript = wordCount > 0;
+    var durationSec = (hasScript && isFinite(wpm)) ? Math.round((wordCount / wpm) * 60) : NaN;
+    var diff = (isFinite(durationSec) && targetOk) ? durationSec - targetSec : NaN;
+    var targetWords = (targetOk && isFinite(wpm)) ? Math.floor((targetSec / 60) * wpm) : NaN;
+    var mmss = isFinite(durationSec) ? Math.floor(durationSec / 60) + ':' + ('0' + (durationSec % 60)).slice(-2) : NA;
+    var rec, alertType, alertTitle, alertText;
+    if (!hasScript) {
+      rec = isAr ? 'أدخل نص السكريبت أولاً' : 'Enter the script text first';
+      alertType = 'warning'; alertTitle = isAr ? 'لا يوجد نص لحسابه' : 'No script to time';
+      alertText = isAr ? 'النص الفارغ لا يُحسب كسكريبت مثالي؛ الصق النص لمعرفة مدته.' : 'An empty script is not a perfect fit; paste the text to time it.';
+    } else if (!isFinite(wpm)) {
+      rec = NA + (isAr ? ' — سرعة إلقاء غير صالحة' : ' — invalid pacing selection');
+      alertType = 'warning'; alertTitle = isAr ? 'سرعة إلقاء غير صالحة' : 'Invalid pacing';
+      alertText = isAr ? 'اختر سرعة إلقاء من القائمة لحساب المدة.' : 'Choose a pacing option to calculate duration.';
+    } else if (!targetOk) {
+      rec = NA + (isAr ? ' — أدخل مدة مستهدفة أكبر من صفر' : ' — enter a target above 0 seconds');
+      alertType = 'warning'; alertTitle = isAr ? 'مدة مستهدفة غير صالحة' : 'Invalid target duration';
+      alertText = isAr ? 'المدة المستهدفة الفارغة أو الصفرية أو السالبة لا تُستبدل بقيمة افتراضية.' : 'An empty, zero or negative target is not replaced with a default.';
+    } else if (diff > 3) {
+      rec = isAr ? 'احذف حوالي ' + Math.max(1, wordCount - targetWords) + ' كلمة ليناسب الـ ' + targetSec + ' ثانية' : 'Trim about ' + Math.max(1, wordCount - targetWords) + ' words to fit ' + targetSec + ' sec';
+      alertType = 'warning'; alertTitle = isAr ? 'تنبيه تجاوز مدة الفيديو' : 'Over target duration';
+      alertText = isAr ? 'المدة المتوقعة تتجاوز الهدف بمقدار ' + diff + ' ثانية.' : 'Projected duration exceeds the target by ' + diff + ' sec.';
+    } else if (diff < -3) {
+      rec = isAr ? 'أقصر من الهدف؛ يمكنك إضافة حوالي ' + Math.max(0, targetWords - wordCount) + ' كلمة' : 'Under target; you can add about ' + Math.max(0, targetWords - wordCount) + ' words';
+      alertType = 'info'; alertTitle = isAr ? 'أقصر من المدة المستهدفة' : 'Under target duration';
+      alertText = isAr ? 'المدة المتوقعة أقل من الهدف بمقدار ' + Math.abs(diff) + ' ثانية.' : 'Projected duration is ' + Math.abs(diff) + ' sec under the target.';
+    } else {
+      rec = isAr ? 'الاسكريبت جاهز ومثالي للتصوير' : 'Script fits duration (within 3 sec)';
+      alertType = 'success'; alertTitle = isAr ? 'توقيت مثالي ضمن الهدف' : 'On target';
+      alertText = isAr ? 'المدة المتوقعة ضمن 3 ثوانٍ من الهدف المحدد.' : 'Projected duration is within 3 seconds of your target.';
+    }
     return {
       metrics: [
-        { label: isAr ? 'زمن إلقاء الاسكريبت المتوقع' : 'Estimated Script Duration', val: durationSec + ' ' + (isAr?'ثانية':'sec') },
-        { label: isAr ? 'مدة الفيديو المستهدفة' : 'Target Target Length', val: targetSec + ' ' + (isAr?'ثانية':'sec') },
-        { label: isAr ? 'إجمالي عدد كلمات الاسكريبت' : 'Total Script Words', val: wordCount + ' words' }
+        { label: isAr ? 'زمن إلقاء الاسكريبت المتوقع' : 'Estimated Script Duration', val: isFinite(durationSec) ? mmss + ' (' + durationSec + ' ' + (isAr ? 'ثانية' : 'sec') + ')' : NA },
+        { label: isAr ? 'مدة الفيديو المستهدفة' : 'Target Length', val: targetOk ? targetSec + ' ' + (isAr ? 'ثانية' : 'sec') : NA },
+        { label: isAr ? 'إجمالي عدد كلمات الاسكريبت' : 'Total Script Words', val: wordCount + ' ' + (isAr ? 'كلمة' : 'words') }
       ],
       breakdown: [
-        { label: isAr ? 'المدة التقديرية للإلقاء الطبيعي' : 'Projected Speaking Time', val: durationSec + ' ' + (isAr?'ثانية':'seconds') },
-        { label: isAr ? 'الفارق عن المدة المحددة' : 'Variance from Target', val: (diff === 0 ? (isAr ? 'مطابق تماماً' : 'Exact match') : ((diff > 0 ? '+' : '') + diff + ' ' + (isAr?'ثانية':'sec'))) },
-        { label: isAr ? 'سرعة الإلقاء المعتمدة' : 'Speaking Pace Applied', val: wpm + ' WPM (Words per minute)' },
-        { label: isAr ? 'توصية التعديل' : 'Editing Recommendation', val: diff > 3 ? (isAr ? 'احذف حوالي ' + Math.round((diff/60)*wpm) + ' كلمة ليناسب الـ ' + targetSec + ' ثانية' : 'Trim words to fit target') : (isAr ? 'الاسكريبت جاهز ومثالي للتصوير' : 'Script fits duration perfectly') }
+        { label: isAr ? 'المدة التقديرية للإلقاء الطبيعي' : 'Projected Speaking Time', val: isFinite(durationSec) ? durationSec + ' ' + (isAr ? 'ثانية' : 'seconds') : NA },
+        { label: isAr ? 'الفارق عن المدة المحددة' : 'Variance from Target', val: isFinite(diff) ? (diff === 0 ? (isAr ? 'مطابق تماماً' : 'Exact match') : ((diff > 0 ? '+' : '') + diff + ' ' + (isAr ? 'ثانية' : 'sec'))) : NA },
+        { label: isAr ? 'سرعة الإلقاء المعتمدة' : 'Speaking Pace Applied', val: isFinite(wpm) ? wpm + ' WPM' : NA },
+        { label: isAr ? 'توصية التعديل' : 'Editing Recommendation', val: rec },
+        { label: isAr ? 'عدد الكلمات المناسب للهدف' : 'Word Budget for Target', val: isFinite(targetWords) ? targetWords + ' ' + (isAr ? 'كلمة' : 'words') : NA }
       ],
-      alert: {
-        type: Math.abs(diff) <= 3 ? 'success' : (diff > 3 ? 'warning' : 'info'),
-        title: isAr ? (Math.abs(diff) <= 3 ? 'توقيت مثالي لإعلانات ريلز وتيك توك' : 'تنبيه تجاوز مدة الفيديو') : 'Pacing & Duration Verdict',
-        text: isAr ? 'الفيديوهات القصيرة (أقل من 30 ثانية) تحقق أعلى نسبة إكمال واحتفاظ بالمشاهدين (Retention Rate).' : 'Videos under 30s maximize algorithmic completion rate on Reels & TikTok.'
-      }
+      alert: { type: alertType, title: alertTitle, text: alertText }
     };
   }
 
@@ -88,6 +113,10 @@
       }
     }
 
+    for (var mx = (res.metrics ? res.metrics.length : 0); mx < 8; mx++) {
+      var xv = document.getElementById('val-metric-' + mx), xl = document.getElementById('lbl-metric-' + mx);
+      if (xv) xv.textContent = ''; if (xl) xl.textContent = '';
+    }
     // Update table breakdown rows
     if (res.breakdown) {
       for (var b = 0; b < res.breakdown.length; b++) {
@@ -102,6 +131,10 @@
       }
     }
 
+    for (var bx = (res.breakdown ? res.breakdown.length : 0); bx < 8; bx++) {
+      var bl = document.getElementById('table-lbl-' + bx), bv = document.getElementById('table-val-' + bx);
+      if (bl) bl.textContent = ''; if (bv) bv.textContent = '';
+    }
     // Update alert recommendation banner
     var alertBox = document.getElementById('alert-banner');
     var alertTitle = document.getElementById('alert-banner-title');
@@ -126,6 +159,11 @@
       text += '  • ' + k + ': ' + inputs[k] + '\n';
     }
     text += '\n' + (isAr ? '[النتائج الرئيسية]:\n' : '[Key Results]:\n');
+    if (res.metrics) {
+      for (var j = 0; j < res.metrics.length; j++) {
+        text += '  • ' + res.metrics[j].label + ': ' + res.metrics[j].val + '\n';
+      }
+    }
     if (res.breakdown) {
       for (var i = 0; i < res.breakdown.length; i++) {
         text += '  • ' + res.breakdown[i].label + ': ' + res.breakdown[i].val + '\n';
