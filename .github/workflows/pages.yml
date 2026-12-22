@@ -44,6 +44,19 @@ jobs:
               if re.search(r'</body\s*>', html, re.I):
                   page.write_text(re.sub(r'</body\s*>', script + '</body>', html, count=1, flags=re.I), encoding='utf-8')
           PY
+      - name: Add assistant widget to public pages
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          root = Path('_site')
+          script = '<script defer src="/assets/assistant-widget.js?v=20261222-assistant-v1"></script>'
+          for page in root.rglob('*.html'):
+              html = page.read_text(encoding='utf-8')
+              if 'assistant-widget.js' in html:
+                  continue
+              if '</body>' in html:
+                  page.write_text(html.replace('</body>', script + '</body>', 1), encoding='utf-8')
+          PY
       - name: Refresh portfolio stylesheet cache keys
         run: |
           python - <<'PY'
