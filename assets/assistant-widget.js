@@ -446,6 +446,38 @@
   });
   document.addEventListener('scroll', function () { var sel = window.getSelection(); if (!sel || !String(sel.toString()).trim()) hideSel(); }, true);
 
+  /* hover ask on page cards/links */
+  var hoverBtn = document.createElement('button');
+  hoverBtn.className = 'ma-selbtn'; hoverBtn.type = 'button';
+  hoverBtn.textContent = pageLang === 'ar' ? 'اسأل محمود عن دي' : 'Ask Mahmoud about this';
+  document.body.appendChild(hoverBtn);
+  var hoverTitle = '', hoverTimer = null;
+  document.addEventListener('mouseover', function (e) {
+    var a = e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a || panel.contains(a) || a === hoverBtn) return;
+    var href = a.getAttribute('href') || '';
+    if (!/^\/(ar\/)?(assistants|apps|skills|frameworks|playbooks|blog|marketing-systems|repositories)\//.test(href)) return;
+    var title = (a.querySelector('h2,h3,h4') || a).textContent.trim().replace(/\s+/g, ' ').slice(0, 120);
+    if (!title) return;
+    hoverTitle = title;
+    clearTimeout(hoverTimer);
+    hoverTimer = setTimeout(function () {
+      var r = a.getBoundingClientRect();
+      hoverBtn.style.display = 'inline-flex';
+      hoverBtn.style.left = Math.max(8, Math.min(innerWidth - 220, r.right - 200)) + 'px';
+      hoverBtn.style.top = Math.max(8, r.top + 10) + 'px';
+    }, 450);
+  });
+  document.addEventListener('mouseout', function (e) {
+    if (e.relatedTarget === hoverBtn) return;
+    clearTimeout(hoverTimer);
+    setTimeout(function () { if (!hoverBtn.matches(':hover')) hoverBtn.style.display = 'none'; }, 250);
+  });
+  hoverBtn.addEventListener('click', function () {
+    hoverBtn.style.display = 'none'; setOpen(true);
+    send(pageLang === 'ar' ? ('اشرح لي «' + hoverTitle + '» دي بتعمل إيه؟') : ('Explain "' + hoverTitle + '" — what does it do?'));
+  });
+
   /* chips restored from sessionStorage lose handlers: rebind by text */
   msgs.querySelectorAll('.ma-chip').forEach(function (b) {
     if (!b.onclick) b.addEventListener('click', function () {
