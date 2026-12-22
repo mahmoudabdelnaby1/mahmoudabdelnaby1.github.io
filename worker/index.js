@@ -123,6 +123,7 @@ const STOPWORDS = new Set(
 function tokenize(s) {
   return normalizeText(s)
     .split(' ')
+    .map((t) => t.replace(/^(لل|بال|ال)/, ''))
     .filter((t) => t.length > 1 && !STOPWORDS.has(t));
 }
 
@@ -143,6 +144,10 @@ function retrieve(items, message, lang) {
       if (hit) score += 3;
       if (category.includes(tok)) score += 2;
       if (desc.includes(tok)) score += 1;
+    }
+    if (tokens.includes('hook') || tokens.includes('هوك') || tokens.includes('هووك')) {
+      if (/\bhook\b|\bhooks\b/.test(normalizeText(item.title))) score += 12;
+      if (/webhook/i.test(item.title) && !/webhook|ويب هوك/.test(message)) score -= 20;
     }
     if (score > 0) scored.push({ item, score });
   }
