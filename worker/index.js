@@ -306,12 +306,13 @@ export default {
     }
     const pageUrl = typeof body.page?.url === 'string' ? body.page.url.slice(0, 300) : '';
     const current = items.find((it) => it.url === pageUrl || it.urlAr === pageUrl) || null;
-    const deictic = /(الصفحة دي|الصفحه دي|اشرح دي|this page|explain this)/i.test(message);
+    const deictic = /(الصفحة دي|الصفحه دي|اشرح دي|دي بتشتغل|ده بيشتغل|دي بتعمل|ده بيعمل|ايه دي|إيه دي|this page|explain this|what is this|how does this)/i.test(message);
     let pool = items;
     if (!/(محمود|خبرة|خبره|تواصل|واتساب|about|experience|hire|contact)/i.test(message)) pool = items.filter((it) => it.type !== 'profile');
     let top = retrieve(pool, message, lang);
     try {
-      const sem = await semanticTop(env, items, message, new Set(pool.map((it) => it.id)));
+      const semQuery = (deictic && current) ? `${current.title} ${current.titleAr} ${current.desc}` : message;
+      const sem = await semanticTop(env, items, semQuery, new Set(pool.map((it) => it.id)));
       const merged = new Map();
       sem.forEach(({ item, score }, i) => merged.set(item.id, { item, s: score * 60 + (8 - i) }));
       top.forEach((item, i) => {
@@ -321,7 +322,7 @@ export default {
       });
       top = [...merged.values()].sort((a, b) => b.s - a.s).slice(0, 6).map((x) => x.item);
     } catch { /* keyword retrieval remains */ }
-    if (current && deictic && !top.includes(current)) top = [current, ...top].slice(0, 6);
+    if (current && deictic) top = [current, ...top.filter((it) => it.id !== current.id)].slice(0, 6);
     const cards = toCards(top, lang);
     const pageNote = current
       ? `\nCURRENT PAGE the visitor is viewing: [${current.type}] ${current.title} / ${current.titleAr} — ${current.desc} | ${current.descAr} (${pageUrl}). If they ask about 'this page/الصفحة دي/دي' or refer to it indirectly, answer about this item specifically: what it is, who it helps, how to use it, and the next step.`
