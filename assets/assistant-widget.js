@@ -280,7 +280,7 @@
     var lang = detectLang(text);
     addMsg(text, 'user');
     history.push({ role: 'user', content: text });
-    if (/(أكلم محمود|اكلم محمود|تواصل مع محمود|واتساب|whatsapp|contact mahmoud|talk to mahmoud)/i.test(text)) {
+    if (/((اكلم|أكلم|كلّم|كلم|احكي|أحكي|اتواصل|أتواصل|تواصل|اوصل|أوصل|اشتغل|أشتغل|اتعاون|أتعاون|احجز|أحجز)\s+(مع\s+|ل)?(محمود|معاه|معه)|اكلمه|أكلمه|رقم\s+(محمود|الواتساب|واتساب)|واتساب\s+محمود|محمود\s+(على\s+)?واتساب|(contact|talk to|hire|work with|book|reach|message)\s+mahmoud|mahmoud'?s\s+(whatsapp|number|phone)|whatsapp\s+number)/i.test(text)) {
       addMsg(lang==='ar' ? 'تمام، محمود بيرد بنفسه على واتساب. اضغط الزر اللي تحت وهتفتح المحادثة على طول.' : 'Mahmoud replies personally on WhatsApp. Tap the button below to start the chat.', 'bot');
       busy=false; sendBtn.disabled=false; save(); return;
     }
