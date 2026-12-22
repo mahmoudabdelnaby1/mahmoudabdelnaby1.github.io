@@ -317,7 +317,7 @@
             ? ['دي بتعمل إيه؟', 'كل اللي متعلق بيها', 'أستخدمها لهدفي إزاي؟', 'أكلم محمود مباشرة']
             : ['What does this do?', 'Everything related to it', 'Use it for my goal?', 'Talk to Mahmoud'];
           msgs.querySelectorAll('.ma-chip').forEach(function (b, i) { if (chipTexts[i]) b.textContent = chipTexts[i]; });
-          setTimeout(function () { msgs.scrollTop = 0; }, 450);
+          setTimeout(function () { msgs.scrollTop = 0; }, 750);
           return true;
         }
         return false;
@@ -336,7 +336,7 @@
         .sort(function (a, b) { return b.sc - a.sc; }).slice(0, 3).map(function (x) { return x.it; });
       addMsg(pageLang === 'ar' ? ('إنت واقف على «' + (cur.title_ar || cur.title_en) + '». دي الصفحة وأقرب حاجات ليها، أو قولي هدفك وأرشح لك الأنسب.') : ('You are on "' + cur.title_en + '". Here it is with its closest matches, or tell me your goal.'), 'bot');
       addCards([cur].concat(related), pageLang);
-      setTimeout(function () { msgs.scrollTop = 0; }, 450);
+      setTimeout(function () { msgs.scrollTop = 0; }, 750);
     }).catch(function () {});
   }
   fab.addEventListener('click', function () { teaser.classList.remove('ma-show'); setOpen(true); showPageCards(); });
