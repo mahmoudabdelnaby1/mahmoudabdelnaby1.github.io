@@ -285,7 +285,7 @@
       }).then(function (data) {
         done();
         if (data.answer) { addMsg(data.answer, 'bot'); history.push({ role: 'assistant', content: data.answer }); }
-        addCards(data.cards || [], lang);
+        /* no cards after replies: they distract from the answer */
       }).catch(function () {
         done();
         answerLocal(text, lang);
