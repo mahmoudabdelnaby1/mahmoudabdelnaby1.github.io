@@ -226,6 +226,42 @@ function fallbackAnswer(lang, cards) {
     : "I couldn't find an exact match in the library, but you can browse the site sections or reach Mahmoud directly on WhatsApp: https://wa.me/201205904700";
 }
 
+// ---------- Semantic retrieval (meaning, not keywords) ----------
+const VECTORS_URL = 'https://mahmoudabdelnaby1.github.io/assets/assistant-vectors.json';
+let vectorsCache = { data: null, fetchedAt: 0 };
+async function loadVectors() {
+  const now = Date.now();
+  if (vectorsCache.data && now - vectorsCache.fetchedAt < INDEX_TTL_MS) return vectorsCache.data;
+  const res = await fetch(VECTORS_URL);
+  if (!res.ok) throw new Error('vectors ' + res.status);
+  const j = await res.json();
+  const bin = atob(j.data);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  vectorsCache = { data: { dim: j.dim, count: j.count, ids: j.ids, bytes }, fetchedAt: now };
+  return vectorsCache.data;
+}
+async function semanticTop(env, items, message, poolIds) {
+  const [vec, emb] = await Promise.all([
+    loadVectors(),
+    env.AI.run('@cf/baai/bge-m3', { text: [message] }),
+  ]);
+  let q = emb.data[0].slice(0, vec.dim);
+  const qn = Math.sqrt(q.reduce((a, x) => a + x * x, 0)) || 1;
+  q = q.map((x) => x / qn);
+  const byId = new Map(items.map((it) => [it.id, it]));
+  const scored = [];
+  for (let i = 0; i < vec.count; i++) {
+    const id = vec.ids[i];
+    if (poolIds && !poolIds.has(id)) continue;
+    let dot = 0;
+    const base = i * vec.dim;
+    for (let d = 0; d < vec.dim; d++) dot += q[d] * ((vec.bytes[base + d] / 127.5) - 1);
+    scored.push({ item: byId.get(id), score: dot });
+  }
+  return scored.filter((x) => x.item).sort((a, b) => b.score - a.score).slice(0, 8);
+}
+
 // ---------- Handler ----------
 export default {
   async fetch(request, env, ctx) {
@@ -233,13 +269,6 @@ export default {
 
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders(request) });
-    }
-    if (url.pathname === '/embed' && request.method === 'POST') {
-      const b = await request.json().catch(() => null);
-      const texts = Array.isArray(b?.texts) ? b.texts.slice(0, 50).map((t) => String(t).slice(0, 500)) : [];
-      if (!texts.length) return jsonResponse(request, { error: 'texts_required' }, 400);
-      const out = await env.AI.run('@cf/baai/bge-m3', { text: texts });
-      return jsonResponse(request, { vectors: out.data });
     }
     if (url.pathname !== '/chat') {
       return jsonResponse(request, { error: 'not_found' }, 404);
@@ -280,6 +309,17 @@ export default {
     let pool = items;
     if (!/(محمود|خبرة|خبره|تواصل|واتساب|about|experience|hire|contact)/i.test(message)) pool = items.filter((it) => it.type !== 'profile');
     let top = retrieve(pool, message, lang);
+    try {
+      const sem = await semanticTop(env, items, message, new Set(pool.map((it) => it.id)));
+      const merged = new Map();
+      sem.forEach(({ item, score }, i) => merged.set(item.id, { item, s: score * 40 + (8 - i) }));
+      top.forEach((item, i) => {
+        const cur = merged.get(item.id) || { item, s: 0 };
+        cur.s += (6 - i) * 2;
+        merged.set(item.id, cur);
+      });
+      top = [...merged.values()].sort((a, b) => b.s - a.s).slice(0, 6).map((x) => x.item);
+    } catch { /* keyword retrieval remains */ }
     if (current && deictic && !top.includes(current)) top = [current, ...top].slice(0, 6);
     const cards = toCards(top, lang);
     const pageNote = current
