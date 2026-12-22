@@ -281,6 +281,9 @@ export default {
       }
     }
     if (!answer) answer = fallbackAnswer(lang, cards);
+    if (/(أبي|ابي|وش|الحين|تبغى|عشانك|بالرياض|بالسعودية)/.test(message)) {
+      answer = answer.replace(/وكمان/g, 'وأيضًا').replace(/\bده\b/g, 'هذا').replace(/\bكده\b/g, 'كذا').replace(/عايز/g, 'تبغى');
+    }
 
     return jsonResponse(request, { answer, cards });
   },
