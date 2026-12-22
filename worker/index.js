@@ -152,7 +152,12 @@ function retrieve(items, message, lang) {
     if (score > 0) scored.push({ item, score });
   }
   scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, 6).map((s) => s.item);
+  let ranked = scored;
+  if (tokens.includes('hook') || tokens.includes('هوك') || tokens.includes('هووك')) {
+    const hookOnly = scored.filter(({ item }) => /\bhooks?\b/.test(normalizeText(item.title)) || /خطاف/.test(item.titleAr));
+    if (hookOnly.length) ranked = hookOnly;
+  }
+  return ranked.slice(0, 6).map((s) => s.item);
 }
 
 function toCards(items, lang) {
