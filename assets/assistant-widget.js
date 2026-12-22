@@ -456,7 +456,7 @@
   document.addEventListener('mouseover', function (e) {
     if (Date.now() < hoverSuppress || panel.classList.contains('ma-open')) { hoverBtn.style.display='none'; return; }
     var a = e.target.closest ? e.target.closest('a[href],article,section,[class*="card"],h1,h2,h3,li') : null;
-    if (!a || panel.contains(a) || a === hoverBtn || a.closest('#ma-panel,#ma-fab')) return;
+    if (!a || panel.contains(a) || a === hoverBtn || a.closest('#ma-panel,#ma-fab,header,nav,footer,[class*="menu"],[class*="nav"],[id*="menu"],[id*="nav"]')) return;
     var title = (a.querySelector && a.querySelector('h1,h2,h3,h4') ? a.querySelector('h1,h2,h3,h4') : a).textContent.trim().replace(/\s+/g, ' ').slice(0, 140);
     if (title.length < 8) return;
     if (!title) return;
