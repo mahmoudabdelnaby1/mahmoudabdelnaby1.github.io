@@ -460,7 +460,10 @@
       ['Blog','/blog/'],['العربية','/ar/']
     ];
     var html = items.map(function(i){ return '<a href="'+i[1]+'">'+i[0]+'</a>'; }).join('');
-    var headerNav = document.querySelector('header .nav, header nav, .topbar .nav, .top-nav nav');
+    var richHeader = document.querySelector('.top-nav');
+    if (richHeader) { /* original menu preserved as-is */ }
+    else {
+    var headerNav = document.querySelector('header .nav, header nav, .topbar .nav');
     if (headerNav) {
       headerNav.innerHTML = html;
       headerNav.classList.add('ma-unified-nav');
@@ -469,6 +472,7 @@
       bar.className = 'ma-topbar';
       bar.innerHTML = '<a class="ma-brand" href="' + (ar?'/ar/':'/') + '">' + (ar?'محمود عبدالنبي':'MAHMOUD ABDELNABY') + '</a><nav class="ma-unified-nav">' + html + '</nav>';
       document.body.insertBefore(bar, document.body.firstChild);
+    }
     }
   }
 
