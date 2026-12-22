@@ -40,14 +40,16 @@
   var CSS = [
     '#ma-fab{position:fixed;bottom:88px;' + (isRTL ? 'left:22px;' : 'right:22px;') + 'z-index:99990;display:flex;align-items:center;gap:10px;padding:10px 18px 10px 12px;border:1px solid rgba(125,240,197,.35);border-radius:999px;background:linear-gradient(135deg,#0f1c2c,#07111b);color:#eef5fb;font:600 15px/1 "Cairo","DM Sans",system-ui,sans-serif;cursor:pointer;box-shadow:0 14px 40px rgba(0,0,0,.45),0 0 0 1px rgba(31,208,255,.12) inset;transition:transform .35s cubic-bezier(.22,1,.36,1),box-shadow .35s}',
     '#ma-fab:hover{transform:translateY(-3px);box-shadow:0 20px 48px rgba(0,0,0,.5),0 0 24px rgba(84,224,206,.25)}',
-    '#ma-fab .ma-m{position:relative;width:38px;height:38px;border-radius:12px;background:#141414;display:grid;place-items:center;font:800 22px/1 "Space Grotesk",system-ui,sans-serif;color:#fff;border:1px solid rgba(255,255,255,.18)}',
-    '#ma-fab .ma-m::after{content:"";position:absolute;inset:-5px;border-radius:16px;border:2px solid rgba(125,240,197,.55);animation:ma-pulse 2.4s ease-out infinite}',
+    '#ma-fab .ma-m{position:relative;width:42px;height:42px;border-radius:50%;overflow:visible;flex:none;animation:ma-bob 3.2s ease-in-out infinite}',
+    '#ma-fab .ma-m img,.ma-avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;background:radial-gradient(circle at 50% 35%,#1d3a52,#0a1826);border:2px solid rgba(125,240,197,.65)}',
+    '@keyframes ma-bob{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-3px) rotate(1.5deg)}}',
+    '#ma-fab .ma-m::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid rgba(125,240,197,.55);animation:ma-pulse 2.4s ease-out infinite}',
     '@keyframes ma-pulse{0%{transform:scale(.92);opacity:.9}70%{transform:scale(1.18);opacity:0}100%{opacity:0}}',
     '#ma-panel{position:fixed;bottom:88px;' + (isRTL ? 'left:22px;' : 'right:22px;') + 'z-index:99991;width:400px;max-width:calc(100vw - 24px);height:min(640px,calc(100dvh - 40px));display:flex;flex-direction:column;border-radius:26px;overflow:hidden;background:linear-gradient(180deg,rgba(15,28,44,.97),rgba(7,17,27,.98));border:1px solid rgba(125,240,197,.28);box-shadow:0 34px 90px rgba(0,0,0,.6),0 0 40px rgba(31,208,255,.10);color:#eef5fb;font-family:"Cairo","DM Sans",system-ui,sans-serif;opacity:0;transform:translateY(24px) scale(.97);pointer-events:none;transition:opacity .4s cubic-bezier(.22,1,.36,1),transform .4s cubic-bezier(.22,1,.36,1)}',
     '#ma-panel.ma-open{opacity:1;transform:none;pointer-events:auto}',
     '#ma-panel::before{content:"";height:3px;background:linear-gradient(90deg,#1fd0ff,#7df0c5,#ffcf66);flex:none}',
     '.ma-head{display:flex;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid rgba(220,236,247,.12);background:rgba(255,255,255,.03)}',
-    '.ma-avatar{width:44px;height:44px;border-radius:14px;background:#141414;display:grid;place-items:center;font:800 25px/1 "Space Grotesk",system-ui,sans-serif;color:#fff;border:1px solid rgba(125,240,197,.4);flex:none}',
+    '.ma-avatar{width:48px;height:48px;border-radius:50%;flex:none;animation:ma-bob 3.2s ease-in-out infinite}',
     '.ma-head h3{margin:0;font-size:17px;font-weight:800}',
     '.ma-status{display:flex;align-items:center;gap:6px;font-size:12.5px;color:#8ca8b5;margin-top:2px}',
     '.ma-dot{width:8px;height:8px;border-radius:50%;background:#7df0c5;box-shadow:0 0 8px #7df0c5}',
@@ -94,9 +96,9 @@
   var root = document.createElement('div');
   root.innerHTML =
     '<button id="ma-fab" aria-label="' + t.open + '" aria-haspopup="dialog">' +
-      '<span class="ma-m" aria-hidden="true">M</span><span>' + t.fab + '</span></button>' +
+      '<span class="ma-m" aria-hidden="true"><img src="/assets/assistant-avatar.png?v=20261222" alt="" loading="lazy"></span><span>' + t.fab + '</span></button>' +
     '<section id="ma-panel" role="dialog" aria-modal="false" aria-label="' + t.name + '" dir="' + (isRTL ? 'rtl' : 'ltr') + '">' +
-      '<header class="ma-head"><div class="ma-avatar" aria-hidden="true">M</div>' +
+      '<header class="ma-head"><div class="ma-avatar" aria-hidden="true"><img src="/assets/assistant-avatar.png?v=20261222" alt="" loading="lazy"></div>' +
       '<div><h3>' + t.name + '</h3><div class="ma-status"><span class="ma-dot"></span>' + t.online + '</div></div>' +
       '<button class="ma-close" aria-label="' + t.close + '">✕</button></header>' +
       '<div id="ma-msgs" aria-live="polite"></div>' +
