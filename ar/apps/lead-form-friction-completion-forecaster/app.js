@@ -39,8 +39,8 @@
     function num(v,d){var n=parseFloat(String(v==null?'':v).replace(/,/g,'').replace(/[^0-9.\-]/g,''));return isFinite(n)?n:d;}
     var isAr = (lang === 'ar');
     var visitors = Math.max(0, num(inp.monthly_page_visitors, 0));
-    var currentFields = Math.max(1, Math.round(num(inp.current_field_count, 6)));
-    var proposedFields = Math.max(1, Math.round(num(inp.proposed_field_count, 3)));
+    var currentFields = Math.max(0, Math.round(num(inp.current_field_count, 6)));
+    var proposedFields = Math.max(0, Math.round(num(inp.proposed_field_count, 3)));
     var targetCpl = Math.max(0, num(inp.target_cost_per_lead, 0));
     function completionRate(fields) {
       var rate = 16.0 - Math.max(0, fields - 3) * 1.5 - (fields >= 5 ? 2.5 : 0);

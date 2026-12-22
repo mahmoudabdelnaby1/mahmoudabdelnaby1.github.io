@@ -38,12 +38,12 @@
 
   function calculateApp(inp, lang) {
     var num=function(v,d){var n=parseFloat(String(v==null?'':v).replace(/,/g,'').replace(/[^0-9.\-]/g,''));return isFinite(n)?n:d;}; var isAr=(lang==='ar');
-    var revenue=Math.max(0,num(inp.total_conversion_revenue,100000)), half=Math.max(0.5,num(inp.time_decay_halflife_days,7));
+    var revenue=Math.max(0,num(inp.total_conversion_revenue,100000)), half=Math.max(0,num(inp.time_decay_halflife_days,7));
     var points=String(inp.touchpoint_order||'').split(/->|→|,|>/).map(function(s){return s.trim();}).filter(Boolean);
-    if(!points.length)points=['TikTok','Meta','Google Search'];
+    if(!points.length)return {metrics:[{label:isAr?'رصيد اللمسة الأولى':'First-Touch Credit',val:'N/A'},{label:isAr?'رصيد اللمسة الأخيرة':'Last-Touch Credit',val:'N/A'},{label:isAr?'إجمالي الإيرادات':'Total Revenue',val:'N/A'}],breakdown:[{label:isAr?'نقاط التماس':'Touchpoints',val:isAr?'أدخل نقاط التماس بالترتيب':'Enter touchpoints in order'},{label:isAr?'النموذج الموضعي':'Position-Based',val:'N/A'},{label:isAr?'التناقص الزمني':'Time-Decay',val:'N/A'},{label:isAr?'عمر النصف':'Half-Life',val:half+(isAr?' يوم':' days')}],alert:{type:'warning',title:isAr?'لا توجد نقاط تماس':'No touchpoints',text:isAr?'أدخل نقاط التماس أولًا؛ لن يتم استخدام مثال افتراضي.':'Enter touchpoints first; no placeholder journey is used.'}};
     var n=points.length, posW=[], decayW=[], i;
     for(i=0;i<n;i++)posW.push(n===1?1:(n===2?0.5:(i===0||i===n-1?0.4:0.2/(n-2))));
-    var dSum=0; for(i=0;i<n;i++){var w=Math.pow(0.5,((n-1-i)*7)/half);decayW.push(w);dSum+=w;}
+    var dSum=0; for(i=0;i<n;i++){var w=half>0?Math.pow(0.5,((n-1-i)*7)/half):(i===n-1?1:0);decayW.push(w);dSum+=w;}
     decayW=decayW.map(function(w){return w/Math.max(0.0001,dSum);});
     var money=function(w){return Math.round(revenue*w).toLocaleString();};
     var rows=points.slice(0,3).map(function(p,i){return {label:p,val:money(posW[i])+' ('+Math.round(posW[i]*100)+'%) '+(isAr?'موضعي':'position-based')+' · '+money(decayW[i])+' '+(isAr?'تناقص زمني':'time-decay')};});

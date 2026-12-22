@@ -43,12 +43,13 @@
     var words=caption.trim()?caption.trim().split(/\s+/).length:0;
     return {metrics:[{label:isAr?'طول النص الظاهر':'Visible Chars',val:Math.min(caption.length,limit)+' / '+limit},
       {label:isAr?'إجمالي طول الكابشن':'Total Caption Length',val:caption.length+' chars · '+words+(isAr?' كلمة':' words')},
-      {label:isAr?'حالة القص':'Cut-off Status',val:truncated?(isAr?'يُقص بـ "...المزيد"':'Truncated ("...more")'):(isAr?'ظاهر بالكامل':'Fully Visible')}],
+      {label:isAr?'حالة القص':'Cut-off Status',val:!caption.length?'N/A':(truncated?(isAr?'يُقص بـ "...المزيد"':'Truncated ("...more")') :(isAr?'ظاهر بالكامل':'Fully Visible'))}],
     breakdown:[{label:isAr?'النص الظاهر قبل النقر (Hook)':'Visible Hook Before Click',val:visible+(truncated?'... [المزيد]':'')},
       {label:isAr?'النص المخفي خلف "...المزيد"':'Hidden Text Below the Fold',val:hidden?(hidden.substring(0,80)+(hidden.length>80?'...':'')):(isAr?'لا يوجد نص مخفي':'None')},
       {label:isAr?'المنصة وحد الظهور':'Platform & Visible Limit',val:plat.toUpperCase()+' (~'+limit+' chars)'},
-      {label:isAr?'نسبة النص الظاهر':'Share Visible Above Fold',val:(caption.length?Math.min(100,Math.round(limit/caption.length*100)):100)+'%'}],
-    alert:{type:truncated?'warning':'success',title:isAr?'حكم خطاف المنشور':'Truncation Hook Verdict',
+      {label:isAr?'حروف يجب اختصارها':'Characters to Trim',val:String(Math.max(0,caption.length-limit))},
+      {label:isAr?'نسبة النص الظاهر':'Share Visible Above Fold',val:caption.length?Math.min(100,Math.round(limit/caption.length*100))+'%':'N/A'}],
+    alert:{type:!caption.length?'warning':(truncated?'warning':'success'),title:isAr?'حكم خطاف المنشور':'Truncation Hook Verdict',
       text:isAr?'ضع الفائدة أو الرقم الصادم داخل أول '+limit+' حرفًا؛ العميل يقرر التوقف أو التمرير من الكلمات الظاهرة فقط.':'Put the benefit or shock number inside the first '+limit+' characters; readers decide from the visible words only.'}};
   }
 

@@ -55,7 +55,7 @@
       var title = part.replace(/https?:\/\/\S+/i, '').replace(/[\s+|،,-]+$/, '').replace(/^[\s+|،,-]+/, '').trim();
       return { title: title || url, url: url };
     });
-    if (!links.length) links = [{ title: lang === 'ar' ? 'رابط المتجر' : 'Store Link', url: 'https://example.com' }];
+    var noLinks = !links.length;
     var buttons = links.map(function(l) { return '<a class="btn" href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.title) + '</a>'; }).join('');
     var microHtml = '<!DOCTYPE html><html dir="rtl"><head><meta charset="utf-8"><title>' + esc(brand) + '</title>' +
       '<style>body{background:' + t.bg + ';color:' + t.text + ';font-family:sans-serif;text-align:center;padding:2rem 1rem;max-width:480px;margin:auto;}' +
@@ -72,9 +72,9 @@
       breakdown: [
         { label: isAr ? 'كود الصفحة المصغرة الجاهز' : 'Stand-Alone HTML Code', val: microHtml },
         { label: isAr ? 'اسم الحساب والنبذة' : 'Profile & Bio', val: brand + ' — ' + bio },
-        { label: isAr ? 'عنوان الرابط البارز' : 'Primary CTA Anchor', val: links[0].title },
-        { label: isAr ? 'الوجهة المستهدفة' : 'Target Destination URL', val: links[0].url },
-        { label: isAr ? 'كل الروابط' : 'All Links', val: links.map(function(l) { return l.title + ' → ' + l.url; }).join(' · ') }],
+        { label: isAr ? 'عنوان الرابط البارز' : 'Primary CTA Anchor', val: noLinks ? (isAr ? 'لا روابط مُدخلة' : 'No links entered') : links[0].title },
+        { label: isAr ? 'الوجهة المستهدفة' : 'Target Destination URL', val: noLinks ? 'N/A' : links[0].url },
+        { label: isAr ? 'كل الروابط' : 'All Links', val: noLinks ? (isAr ? 'أدخل روابطك — لم تُضف روابط افتراضية' : 'Enter your links — no default links added') : links.map(function(l) { return l.title + ' → ' + l.url; }).join(' · ') }],
       alert: { type: 'success', title: isAr ? 'صفحة روابط سريعة وخفيفة بالكامل' : 'Lightweight Link-In-Bio Generated',
         text: isAr ? 'صفحة خفيفة بدون نصوص خارجية، تفتح فوراً داخل متصفح إنستجرام وسناب شات وتيك توك.' : 'Loads instantly inside in-app webviews, maximizing tap-through rates.' }
     };
@@ -100,8 +100,18 @@
       }
     }
 
-    // Update table breakdown rows
+    // Update table breakdown rows (dynamic: all engine rows, stale cleared)
     if (res.breakdown) {
+      var tbody = document.querySelector ? document.querySelector('tbody') : null;
+      if (tbody && document.createElement) {
+        tbody.innerHTML = '';
+        res.breakdown.forEach(function(row, b) {
+          var tr = document.createElement('tr');
+          var td1 = document.createElement('td'); td1.id = 'table-lbl-' + b; td1.style.fontWeight = '600'; td1.textContent = row.label;
+          var td2 = document.createElement('td'); td2.id = 'table-val-' + b; td2.style.textAlign = 'end'; td2.style.fontWeight = '700'; td2.textContent = row.val;
+          tr.appendChild(td1); tr.appendChild(td2); tbody.appendChild(tr);
+        });
+      }
       for (var b = 0; b < res.breakdown.length; b++) {
         var tLbl = document.getElementById('table-lbl-' + b);
         var tVal = document.getElementById('table-val-' + b);

@@ -45,7 +45,7 @@
     return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
   function calculateApp(inp, lang) {
-    var orders = Math.max(1, num(inp.monthly_sales_target_units, 500));
+    var orders = Math.max(0, num(inp.monthly_sales_target_units, 500));
     var homeCpa = Math.max(0, num(inp.home_cpa_usd, 10));
     var homeIndex = { egypt: 1.0, jordan: 1.6, regional: 2.2 };
     var targetIndex = { ksa: 3.8, uae: 4.2, kuwait: 3.4, qatar: 3.6 };
@@ -75,7 +75,7 @@
       alert: {
         type: 'info',
         title: isAr ? 'ميزانية معتمدة لدخول السوق الخليجي' : 'GCC Expansion Budget Ready',
-        text: isAr ? 'رصد ميزانية اختبار أولية لمدة 30 يوماً يضمن اجتياز مرحلة التعلم وتدريب بيكسل المنصات على الجمهور الجديد بأمان.' : 'Includes a 25% algorithmic learning buffer for new pixel market warming.'
+        text: isAr ? 'معاملات تكلفة الأسواق وهامش الاختبار 25% افتراضات تخطيطية، ليست قياسات مؤكدة لكل سوق.' : 'Market cost indices and the 25% testing buffer are planning assumptions, not measured market guarantees.'
       }
     };
   }
@@ -112,6 +112,17 @@
           tVal.textContent = res.breakdown[b].val;
         }
       }
+    }
+
+    // stale rows: hide table rows beyond current breakdown
+    for (var r = (res.breakdown ? res.breakdown.length : 0); r < 12; r++) {
+      var rl = document.getElementById('table-lbl-' + r);
+      if (rl && rl.parentNode) rl.parentNode.style.display = 'none';
+      else if (!rl) break;
+    }
+    if (res.breakdown) for (var r2 = 0; r2 < res.breakdown.length; r2++) {
+      var rl2 = document.getElementById('table-lbl-' + r2);
+      if (rl2 && rl2.parentNode) rl2.parentNode.style.display = '';
     }
 
     // Update alert recommendation banner

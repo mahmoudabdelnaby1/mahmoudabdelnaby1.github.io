@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0;
+        inputs[el.id] = String(el.value).trim() === '' ? NaN : parseFloat(String(el.value).replace(/[^0-9.\-]/g, ''));
       } else {
         inputs[el.id] = el.value;
       }
@@ -47,8 +47,14 @@
     };
     var p = platforms[inp.platform] || platforms.tiktok;
     var ev = events[inp.conversion_type] || events.purchase;
-    var cpa = Math.max(0.01, inp.target_cpa || 25);
-    var days = Math.max(1, Math.round(inp.learning_window_days || 7));
+    var isAr0 = (lang === 'ar');
+    if (!(inp.target_cpa > 0) || !(inp.learning_window_days >= 1)) {
+      var na = isAr0 ? 'غير قابل للحساب — أدخل CPA وأيامًا صالحة أكبر من صفر' : 'N/A — enter a valid CPA and days above zero';
+      return { metrics:[{label:isAr0?'الميزانية الأسبوعية':'Min Weekly Budget',val:na},{label:isAr0?'الميزانية اليومية':'Daily Budget',val:na},{label:isAr0?'مع الهامش':'Buffered Daily',val:na}],
+        breakdown:[{label:isAr0?'الحالة':'Status',val:na}], alert:{type:'warning',title:isAr0?'مدخلات غير صالحة':'Invalid inputs',text:na} };
+    }
+    var cpa = inp.target_cpa;
+    var days = Math.round(inp.learning_window_days);
     var weeklyBudget = ev.target * cpa;
     var dailyBudget = weeklyBudget / days;
     var bufferedDaily = dailyBudget * (1 + p.buffer / 100);
@@ -66,7 +72,7 @@
         { label: isAr ? 'الحد الأدنى الأسبوعي' : 'Minimum Weekly Viable Budget', val: '$' + weeklyBudget.toFixed(2) },
         { label: isAr ? 'الميزانية اليومية للمجموعة' : 'Required Daily Ad Group Budget', val: '$' + dailyBudget.toFixed(2) },
         { label: isAr ? 'الميزانية مع هامش تقلبات المزاد (' + p.buffer + '%)' : 'Recommended Budget Buffer (' + p.buffer + '%)', val: '$' + bufferedDaily.toFixed(2) },
-        { label: isAr ? 'فرصة اجتياز مرحلة التعلم' : 'Learning Phase Exit Verdict', val: feasible ? (isAr ? 'مؤكدة ومثالية' : 'Highly Feasible') : (isAr ? 'معرضة للتعثر — النافذة أطول من 7 أيام' : 'Risk of Learning Stagnation — window over 7 days') }
+        { label: isAr ? 'فرصة اجتياز مرحلة التعلم' : 'Learning Phase Exit Verdict', val: feasible ? (isAr ? 'ضمن النافذة المفترضة (افتراض تخطيطي)' : 'Within assumed window (planning assumption)') : (isAr ? 'معرضة للتعثر — النافذة أطول من 7 أيام' : 'Risk of Learning Stagnation — window over 7 days') }
       ],
       alert: {
         type: feasible ? 'info' : 'warning',
@@ -96,8 +102,26 @@
       }
     }
 
-    // Update table breakdown rows
+    // Update table breakdown rows (dynamic: create missing rows)
     if (res.breakdown) {
+      var firstLbl = document.getElementById('table-lbl-0');
+      if (firstLbl && firstLbl.parentNode) {
+        var tbody = (firstLbl.closest ? firstLbl.closest('tbody') : null) || (firstLbl.parentNode && firstLbl.parentNode.parentNode);
+        for (var r = 0; r < res.breakdown.length; r++) {
+          if (!document.getElementById('table-lbl-' + r)) {
+            var tr = document.createElement('tr');
+            tr.innerHTML = '<td style="font-weight:600;" id="table-lbl-' + r + '"></td><td style="text-align:end;font-weight:700;" id="table-val-' + r + '">--</td>';
+            tbody.appendChild(tr);
+          }
+        }
+        for (var r2 = res.breakdown.length; document.getElementById('table-lbl-' + r2); r2++) {
+          var row = document.getElementById('table-lbl-' + r2).parentNode;
+          row.style.display = 'none';
+        }
+        for (var r3 = 0; r3 < res.breakdown.length; r3++) {
+          document.getElementById('table-lbl-' + r3).parentNode.style.display = '';
+        }
+      }
       for (var b = 0; b < res.breakdown.length; b++) {
         var tLbl = document.getElementById('table-lbl-' + b);
         var tVal = document.getElementById('table-val-' + b);

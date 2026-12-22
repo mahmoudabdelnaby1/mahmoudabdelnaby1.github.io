@@ -10,13 +10,15 @@
   var outputsList = ["Required Retail Price (Excluding VAT)", "Final Consumer Display Price (Including VAT)", "Equivalent Mark-Up Percentage %", "Gross Profit Cash Amount per Unit Sold", "Quick Sensitivity Matrix (30%, 40%, 50%, 60% Margin Targets)"];
   var defaultValues = {"product_landed_cost": 85, "target_gross_margin_pct": 45, "vat_rate_pct": 15};
 
+  function num(v, def) { return (typeof v === 'number' && isFinite(v)) ? v : def; }
+  function na(isAr) { return isAr ? 'غير قابل للحساب' : 'N/A'; }
   function getInputs() {
     var inputs = {};
     var formElements = document.querySelectorAll('#app-form input, #app-form select, #app-form textarea');
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : NaN; })(el.value);
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,34 +38,36 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var cost = Math.max(1, inp.product_landed_cost || 50);
-    var margin = Math.min(95, Math.max(1, inp.target_gross_margin_pct || 40)) / 100;
-    var vatRate = Math.max(0, inp.vat_rate_pct || 0) / 100;
+    var cost = Math.max(0, num(inp.product_landed_cost, 50));
+    var marginPctIn = num(inp.target_gross_margin_pct, 40);
+    var margin = marginPctIn / 100;
+    var marginOk = marginPctIn >= 0 && marginPctIn < 100;
+    var vatRate = Math.max(0, num(inp.vat_rate_pct, 0)) / 100;
 
-    var retailExVat = cost / (1 - margin);
-    var vatAmount = retailExVat * vatRate;
-    var finalPrice = retailExVat + vatAmount;
-    var markupPct = ((retailExVat - cost) / cost) * 100;
-    var profitCash = retailExVat - cost;
+    var retailExVat = marginOk ? cost / (1 - margin) : NaN;
+    var vatAmount = isFinite(retailExVat) ? retailExVat * vatRate : NaN;
+    var finalPrice = isFinite(retailExVat) ? retailExVat + vatAmount : NaN;
+    var markupPct = (isFinite(retailExVat) && cost > 0) ? ((retailExVat - cost) / cost) * 100 : NaN;
+    var profitCash = isFinite(retailExVat) ? retailExVat - cost : NaN;
 
     var isAr = (lang === 'ar');
     return {
       metrics: [
-        { label: isAr ? 'سعر البيع النهائي للجمهور (شامل الضريبة)' : 'Final Consumer Display Price (Inc VAT)', val: finalPrice.toFixed(2) },
-        { label: isAr ? 'سعر البيع قبل الضريبة' : 'Required Retail Price (Ex VAT)', val: retailExVat.toFixed(2) },
-        { label: isAr ? 'نسبة الزيادة على التكلفة (Markup %)' : 'Equivalent Mark-Up %', val: markupPct.toFixed(1) + '%' }
+        { label: isAr ? 'سعر البيع النهائي للجمهور (شامل الضريبة)' : 'Final Consumer Display Price (Inc VAT)', val: isFinite(finalPrice) ? finalPrice.toFixed(2) : na(isAr) },
+        { label: isAr ? 'سعر البيع قبل الضريبة' : 'Required Retail Price (Ex VAT)', val: isFinite(retailExVat) ? retailExVat.toFixed(2) : na(isAr) },
+        { label: isAr ? 'نسبة الزيادة على التكلفة (Markup %)' : 'Equivalent Mark-Up %', val: isFinite(markupPct) ? markupPct.toFixed(1) + '%' : na(isAr) }
       ],
       breakdown: [
         { label: isAr ? 'تكلفة المنتج الواصل للمستودع (Landed Cost)' : 'Landed Unit Cost', val: cost.toFixed(2) },
-        { label: isAr ? 'سعر البيع المطلوب (بدون ضريبة)' : 'Required Retail Price (Excluding VAT)', val: retailExVat.toFixed(2) },
-        { label: isAr ? 'قيمة ضريبة القيمة المضافة المقررة' : 'VAT Obligation Amount', val: vatAmount.toFixed(2) },
-        { label: isAr ? 'سعر العرض على المتجر للعميل' : 'Final Consumer Display Price', val: finalPrice.toFixed(2) },
-        { label: isAr ? 'هامش الربح النقدي لكل قطعة مباعة' : 'Gross Profit Cash Amount per Unit', val: profitCash.toFixed(2) }
+        { label: isAr ? 'سعر البيع المطلوب (بدون ضريبة)' : 'Required Retail Price (Excluding VAT)', val: isFinite(retailExVat) ? retailExVat.toFixed(2) : na(isAr) },
+        { label: isAr ? 'قيمة ضريبة القيمة المضافة المقررة' : 'VAT Obligation Amount', val: isFinite(vatAmount) ? vatAmount.toFixed(2) : na(isAr) },
+        { label: isAr ? 'سعر العرض على المتجر للعميل' : 'Final Consumer Display Price', val: isFinite(finalPrice) ? finalPrice.toFixed(2) : na(isAr) },
+        { label: isAr ? 'هامش الربح النقدي لكل قطعة مباعة' : 'Gross Profit Cash Amount per Unit', val: isFinite(profitCash) ? profitCash.toFixed(2) : na(isAr) }
       ],
       alert: {
-        type: 'info',
+        type: marginOk ? 'info' : 'danger',
         title: isAr ? 'الفرق الحسابي بين Margin و Markup' : 'Margin vs Markup Clarification',
-        text: isAr ? ('لتحقيق هامش ربح ' + (margin*100).toFixed(0) + '% من سعر البيع، يجب إضافة زيادة (Markup) بنسبة ' + markupPct.toFixed(1) + '% فوق سعر التكلفة.') : ('To achieve ' + (margin*100).toFixed(0) + '% gross margin, you must apply a ' + markupPct.toFixed(1) + '% markup.')
+        text: isAr ? ('لتحقيق هامش ربح ' + (margin*100).toFixed(0) + '% من سعر البيع، يجب إضافة زيادة (Markup) بنسبة ' + (isFinite(markupPct)?markupPct.toFixed(1):'—') + '% فوق سعر التكلفة.') : ('To achieve ' + (margin*100).toFixed(0) + '% gross margin, you must apply a ' + (isFinite(markupPct)?markupPct.toFixed(1):'N/A') + '% markup.')
       }
     };
   }
@@ -102,6 +106,12 @@
       }
     }
 
+    // hide stale extra rows
+    for (var x = (res.breakdown ? res.breakdown.length : 0); x < 12; x++) {
+      var xl = document.getElementById('table-lbl-' + x), xv = document.getElementById('table-val-' + x);
+      if (xl) xl.textContent = ''; if (xv) xv.textContent = '';
+      var row = xl && xl.parentElement; if (row && row.style) row.style.display = 'none';
+    }
     // Update alert recommendation banner
     var alertBox = document.getElementById('alert-banner');
     var alertTitle = document.getElementById('alert-banner-title');

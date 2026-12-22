@@ -59,13 +59,13 @@
       metrics: [
         { label: isAr ? 'عدد الهاشتاجات' : 'Hashtags Count', val: count.toString() },
         { label: isAr ? 'العدد الموصى به للمنصة' : 'Recommended Limit', val: maxRecommended + ' tags' },
-        { label: isAr ? 'حالة التوافق مع الخوارزمية' : 'Algorithm Health', val: count <= maxRecommended ? (isAr ? 'مثالي ومركز' : 'Optimal') : (isAr ? 'كثير ومشتت' : 'Diluted') }],
+        { label: isAr ? 'حالة التوافق مع الخوارزمية' : 'Algorithm Health', val: count === 0 ? (isAr ? 'لا وسوم مُدخلة' : 'No tags entered') : (count <= maxRecommended ? (isAr ? 'مثالي ومركز' : 'Optimal') : (isAr ? 'كثير ومشتت' : 'Diluted')) }],
       breakdown: [
         { label: isAr ? 'قائمة الهاشتاجات المنظفة' : 'Cleaned Hashtags', val: uniqueTags.join(' ') || '—' },
         { label: isAr ? 'الهاشتاجات المكررة' : 'Duplicate Hashtags', val: dedupe ? duplicates + (isAr ? ' محذوفة' : ' removed') : duplicates + (isAr ? ' مكررة ومبقاة' : ' duplicates kept') },
         { label: isAr ? 'تصنيف المستويات' : 'Tier Sorting', val: (isAr ? 'واسعة: ' : 'Broad: ') + broad.length + ' · ' + (isAr ? 'متخصصة: ' : 'Niche: ') + niche.length + ' · ' + (isAr ? 'طويلة: ' : 'Long-tail: ') + longTail.length },
         { label: isAr ? 'المنصة المستهدفة' : 'Target Platform Rules', val: platName + ' (max ' + maxRecommended + ')' }],
-      alert: { type: count <= maxRecommended ? 'success' : 'warning',
+      alert: { type: count === 0 ? 'warning' : (count <= maxRecommended ? 'success' : 'warning'),
         title: isAr ? (count <= maxRecommended ? 'عدد وسوم مثالي يعزز وصول المنشور' : 'تنبيه: كثرة الهاشتاجات تشتت تصنيف الخوارزمية') : 'Hashtag Optimization Verdict',
         text: isAr ? ('على ' + platName + ' استخدم حتى ' + maxRecommended + ' وسوم شديدة الدقة بدلاً من حشو الوسوم.') : ('On ' + platName + ', use up to ' + maxRecommended + ' hyper-relevant tags instead of stuffing.') }
     };
@@ -91,8 +91,18 @@
       }
     }
 
-    // Update table breakdown rows
+    // Update table breakdown rows (dynamic: all engine rows, stale cleared)
     if (res.breakdown) {
+      var tbody = document.querySelector ? document.querySelector('tbody') : null;
+      if (tbody && document.createElement) {
+        tbody.innerHTML = '';
+        res.breakdown.forEach(function(row, b) {
+          var tr = document.createElement('tr');
+          var td1 = document.createElement('td'); td1.id = 'table-lbl-' + b; td1.style.fontWeight = '600'; td1.textContent = row.label;
+          var td2 = document.createElement('td'); td2.id = 'table-val-' + b; td2.style.textAlign = 'end'; td2.style.fontWeight = '700'; td2.textContent = row.val;
+          tr.appendChild(td1); tr.appendChild(td2); tbody.appendChild(tr);
+        });
+      }
       for (var b = 0; b < res.breakdown.length; b++) {
         var tLbl = document.getElementById('table-lbl-' + b);
         var tVal = document.getElementById('table-val-' + b);

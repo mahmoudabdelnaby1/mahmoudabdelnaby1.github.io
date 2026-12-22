@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = (el.value === '' || el.value === null || el.value === undefined) ? NaN : parseFloat(String(el.value).replace(/,/g, ''));
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,40 +36,84 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var price = Math.max(1, inp.standard_retail_price || 100);
-    var cogs = Math.max(0, inp.product_cogs || 0);
-    var disc = Math.min(90, Math.max(0, inp.planned_discount_pct || 0)) / 100;
-    var units = Math.max(1, inp.inventory_units_to_clear || 100);
-    var ship = Math.max(0, inp.blended_shipping_cost || 0);
-
+    var isAr = (lang === 'ar');
+    var NA = isAr ? 'غير متاح' : 'N/A';
+    var IMP = isAr ? 'غير ممكن' : 'Impossible';
+    var price = inp.standard_retail_price;
+    var cogs = inp.product_cogs;
+    var discPct = inp.planned_discount_pct;
+    var units = inp.inventory_units_to_clear;
+    var ship = inp.blended_shipping_cost;
+    var vals = [price, cogs, discPct, units, ship];
+    var invalid = vals.some(function (v) { return typeof v !== 'number' || isNaN(v) || !isFinite(v) || v < 0; }) || discPct > 100;
+    var labels = {
+      sale: isAr ? 'سعر البيع بعد الخصم' : 'Promotional Sale Price',
+      unit: isAr ? 'ربح/خسارة القطعة قبل الإعلانات' : 'Unit Profit/Loss Before Ads',
+      total: isAr ? 'إجمالي الربح/الخسارة قبل الإعلانات' : 'Total Profit/Loss Before Ads',
+      cpa: isAr ? 'الحد الأقصى لـ CPA لنقطة التعادل' : 'Max Break-Even CPA',
+      mult: isAr ? 'مضاعف المبيعات المطلوب لتعويض الخصم' : 'Required Volume Multiplier'
+    };
+    if (invalid) {
+      return {
+        metrics: [
+          { label: labels.sale, val: NA },
+          { label: labels.total, val: NA },
+          { label: labels.cpa, val: NA }
+        ],
+        breakdown: [labels.sale, labels.unit, labels.total, labels.cpa, labels.mult].map(function (l) { return { label: l, val: NA }; }),
+        alert: { type: 'warning',
+          title: isAr ? 'أدخل قيمًا صحيحة' : 'Enter Valid Values',
+          text: isAr ? 'كل الخانات لازم تتملى بأرقام صفر أو أكثر، ونسبة الخصم بين 0 و100%. الخانة الفاضية مش صفر.' : 'Fill every field with a number of zero or more, with discount between 0 and 100%. An empty field is not zero.' }
+      };
+    }
+    var disc = discPct / 100;
     var salePrice = price * (1 - disc);
     var profitPerUnit = salePrice - cogs - ship;
     var totalProfit = profitPerUnit * units;
     var regularProfit = price - cogs - ship;
-    var volumeMultiplier = profitPerUnit > 0 ? (regularProfit / profitPerUnit) : 999;
-    var marginPct = salePrice > 0 ? ((profitPerUnit / salePrice) * 100) : 0;
-
-    var isAr = (lang === 'ar');
+    var marginPct = salePrice > 0 ? (profitPerUnit / salePrice) * 100 : null;
+    var cpaVal = profitPerUnit > 0 ? profitPerUnit.toFixed(2)
+      : (profitPerUnit === 0 ? (isAr ? '0.00 (لا يوجد CPA موجب)' : '0.00 (no positive CPA)')
+      : IMP + (isAr ? ' — لا يوجد CPA إعلاني موجب يحقق التعادل' : ' — no positive ad CPA can break even'));
+    var multVal = (profitPerUnit > 0 && regularProfit > 0)
+      ? (regularProfit / profitPerUnit).toFixed(2) + 'x'
+      : IMP + (isAr ? ' — زيادة حجم المبيعات لا تعوّض الخسارة' : ' — more volume cannot offset the loss');
+    var totalRounded = Math.round(totalProfit) === 0 ? 0 : Math.round(totalProfit);
+    var unitVal = profitPerUnit.toFixed(2) + (marginPct === null ? ' (' + NA + ')' : ' (' + marginPct.toFixed(1) + '%)');
+    var alert;
+    if (profitPerUnit < 0) {
+      alert = { type: 'danger',
+        title: isAr ? 'تحذير: العرض يبيع بخسارة!' : 'Warning: This Offer Sells at a Loss!',
+        text: isAr
+          ? ('سعر البيع بعد الخصم ' + salePrice.toFixed(2) + ' أقل من التكلفة والشحن، فالخسارة ' + Math.abs(profitPerUnit).toFixed(2) + ' للقطعة وإجمالي ' + Math.abs(totalRounded).toLocaleString() + ' قبل الإعلانات. زيادة حجم المبيعات هتزود الخسارة مش تعوضها، ومفيش CPA إعلاني موجب يحقق التعادل. خفض نسبة الخصم فوراً.')
+          : ('Sale price ' + salePrice.toFixed(2) + ' is below product + shipping cost: a loss of ' + Math.abs(profitPerUnit).toFixed(2) + ' per unit, ' + Math.abs(totalRounded).toLocaleString() + ' total before ads. Selling more units increases the loss, it does not offset it, and no positive ad CPA can break even. Reduce the discount.') };
+    } else if (profitPerUnit === 0) {
+      alert = { type: 'warning',
+        title: isAr ? 'تعادل بالظبط قبل الإعلانات' : 'Exactly Break-Even Before Ads',
+        text: isAr ? 'سعر البيع بعد الخصم يساوي التكلفة والشحن، فلا يوجد أي هامش للإعلانات: أي CPA موجب يعني خسارة.' : 'Sale price exactly equals product + shipping cost, leaving no room for ads: any positive CPA means a loss.' };
+    } else {
+      alert = { type: 'success',
+        title: isAr ? 'العرض رابح قبل الإعلانات' : 'Profitable Before Ads',
+        text: isAr
+          ? ('ربح القطعة ' + profitPerUnit.toFixed(2) + ' وإجمالي ' + totalRounded.toLocaleString() + ' قبل الإعلانات مع بيع ' + units.toLocaleString() + ' قطعة. الحد الأقصى لـ CPA للتعادل ' + profitPerUnit.toFixed(2) + '.')
+          : ('Unit profit ' + profitPerUnit.toFixed(2) + ', total ' + totalRounded.toLocaleString() + ' before ads on ' + units.toLocaleString() + ' units. Max break-even CPA is ' + profitPerUnit.toFixed(2) + '.') };
+    }
     return {
       metrics: [
-        { label: isAr ? 'سعر البيع أثناء التخفيضات' : 'Sale Display Price', val: salePrice.toFixed(2) },
-        { label: isAr ? 'صافي الربح المتوقع من الحملة' : 'Total Campaign Net Profit', val: Math.round(totalProfit).toLocaleString() },
-        { label: isAr ? 'الحد الأقصى لـ CPA لنقطة التعادل' : 'Max Break-Even CPA', val: Math.max(0, profitPerUnit).toFixed(2) }
+        { label: labels.sale, val: salePrice.toFixed(2) },
+        { label: labels.total, val: totalRounded.toLocaleString() },
+        { label: labels.cpa, val: cpaVal }
       ],
       breakdown: [
-        { label: isAr ? 'سعر البيع بعد خصم الـ ' + (disc*100).toFixed(0) + '%' : 'Promotional Sale Price', val: salePrice.toFixed(2) },
-        { label: isAr ? 'هامش الربح للقطعة المباعة في العرض' : 'Unit Net Profit in Promo', val: profitPerUnit.toFixed(2) },
-        { label: isAr ? 'نسبة الربح الصافية بعد الخصم والشحن' : 'Retained Net Margin %', val: marginPct.toFixed(1) + '%' },
-        { label: isAr ? 'مضاعف المبيعات المطلوب لتعويض الخصم' : 'Required Volume Multiplier', val: volumeMultiplier.toFixed(2) + 'x more units needed' }
+        { label: labels.sale, val: salePrice.toFixed(2) },
+        { label: labels.unit, val: unitVal },
+        { label: labels.total, val: totalRounded.toLocaleString() },
+        { label: labels.cpa, val: cpaVal },
+        { label: labels.mult, val: multVal }
       ],
-      alert: {
-        type: profitPerUnit > 0 ? 'success' : 'danger',
-        title: isAr ? (profitPerUnit > 0 ? 'عرض الجمعة البيضاء رابح ومحمي' : 'تحذير: الخصم يبيع بخسارة!') : 'White Friday Margin Verdict',
-        text: isAr ? (profitPerUnit > 0 ? ('العرض يحقق ربحاً إجمالياً ' + Math.round(totalProfit).toLocaleString() + ' مع تصريف ' + units.toLocaleString() + ' قطعة من المخزون.') : 'سعر البيع بعد الخصم أقل من تكلفة البضاعة والشحن! خفض نسبة الخصم فوراً.') : 'Promo price safely clears stock with positive unit margins.'
-      }
+      alert: alert
     };
   }
-
 
   function updateUI() {
     var inputs = getInputs();
@@ -125,7 +169,7 @@
     var text = (isAr ? '=== تقرير ' : '=== Report: ') + 'مخطط خصومات وعروض الجمعة البيضاء ونوفمبر للتوازن بين الربح وحجم المبيعات' + ' (' + APP_ID + ') ===\n\n';
     text += (isAr ? '[المدخلات]:\n' : '[Inputs]:\n');
     for (var k in inputs) {
-      text += '  • ' + k + ': ' + inputs[k] + '\n';
+      text += '  • ' + k + ': ' + (typeof inputs[k] === 'number' && isNaN(inputs[k]) ? (isAr ? 'فارغ' : 'empty') : inputs[k]) + '\n';
     }
     text += '\n' + (isAr ? '[النتائج الرئيسية]:\n' : '[Key Results]:\n');
     if (res.breakdown) {

@@ -38,7 +38,7 @@
 
   function calculateApp(inp, lang) {
     var num=function(v,d){var n=parseFloat(String(v==null?'':v).replace(/,/g,'').replace(/[^0-9.\-]/g,''));return isFinite(n)?n:d;}; var isAr=(lang==='ar');
-    var h=Math.max(1,num(inp.button_height_px,48)), s=Math.max(0,num(inp.spacing_between_links_px,12));
+    var h=Math.max(0,num(inp.button_height_px,48)), s=Math.max(0,num(inp.spacing_between_links_px,12));
     var width=inp.button_width_type||'full_width', pos=inp.thumb_zone_position||'sticky_bottom';
     var hScore=h>=48?40:(h>=44?32:(h>=36?20:8)), sScore=s>=12?25:(s>=8?20:(s>=4?10:0));
     var wScore=width==='full_width'?20:(width==='auto'?14:8), pScore=pos==='sticky_bottom'?15:(pos==='middle'?9:4);

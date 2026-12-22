@@ -10,13 +10,15 @@
   var outputsList = ["Customer Lifetime Value (1-Year & 3-Year LTV)", "LTV:CAC Ratio (e.g. 4.1:1)", "Maximum Allowable CAC for 3:1 Target", "Health Benchmark Status (Under-investing / Ideal / Unsustainable Burn)"];
   var defaultValues = {"aov": 240, "purchase_frequency": 2.4, "gross_margin_pct": 52, "cac": 95, "annual_retention_rate_pct": 42};
 
+  function num(v, def) { return (typeof v === 'number' && isFinite(v)) ? v : def; }
+  function na(isAr) { return isAr ? 'غير قابل للحساب' : 'N/A'; }
   function getInputs() {
     var inputs = {};
     var formElements = document.querySelectorAll('#app-form input, #app-form select, #app-form textarea');
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = parseFloat(el.value) || 0;
+        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : NaN; })(el.value);
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,17 +38,17 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var aov = Math.max(1, inp.aov || 100);
-    var freq = Math.max(0.1, inp.purchase_frequency || 1);
-    var margin = Math.min(100, Math.max(1, inp.gross_margin_pct || 50));
-    var cac = Math.max(1, inp.cac || 50);
-    var ret = Math.min(99, Math.max(1, inp.annual_retention_rate_pct || 30));
+    var aov = Math.max(0, num(inp.aov, 100));
+    var freq = Math.max(0, num(inp.purchase_frequency, 1));
+    var margin = Math.min(100, Math.max(0, num(inp.gross_margin_pct, 50)));
+    var cac = Math.max(0, num(inp.cac, 50));
+    var ret = Math.min(100, Math.max(0, num(inp.annual_retention_rate_pct, 30)));
 
     var annualVal = aov * freq * (margin / 100);
-    var lifespan = 1 / (1 - (ret / 100));
-    var ltv = annualVal * lifespan;
-    var ltvCac = ltv / cac;
-    var maxAllowableCac = ltv / 3.0;
+    var lifespan = ret < 100 ? 1 / (1 - (ret / 100)) : NaN;
+    var ltv = isFinite(lifespan) ? annualVal * lifespan : NaN;
+    var ltvCac = (isFinite(ltv) && cac > 0) ? ltv / cac : NaN;
+    var maxAllowableCac = isFinite(ltv) ? ltv / 3.0 : NaN;
 
     var isAr = (lang === 'ar');
     var status = ltvCac >= 3.0 ? (isAr ? 'نمو صحي ومثالي (Ideal 3:1+)' : 'Ideal & Scalable (3:1+)') : (ltvCac >= 1.5 ? (isAr ? 'حذر وقريب من الخطر (Caution 1.5 - 3)' : 'Caution (1.5 - 3)') : (isAr ? 'استنزاف خطير لرأس المال (< 1.5)' : 'Unsustainable Burn (< 1.5)'));
@@ -54,16 +56,15 @@
 
     return {
       metrics: [
-        { label: isAr ? 'نسبة LTV : CAC' : 'LTV : CAC Ratio', val: ltvCac.toFixed(2) + ' : 1' },
-        { label: isAr ? 'القيمة الدائمة للعميل (LTV)' : 'Customer Lifetime Value (LTV)', val: ltv.toFixed(2) },
-        { label: isAr ? 'أقصى تكلفة اكتساب مستهدفة' : 'Max Allowable CAC (3:1)', val: maxAllowableCac.toFixed(2) }
+        { label: isAr ? 'نسبة LTV : CAC' : 'LTV : CAC Ratio', val: (isFinite(ltvCac) ? ltvCac.toFixed(2) : na(isAr)) + ' : 1' },
+        { label: isAr ? 'القيمة الدائمة للعميل (LTV)' : 'Customer Lifetime Value (LTV)', val: isFinite(ltv) ? ltv.toFixed(2) : na(isAr) },
+        { label: isAr ? 'أقصى تكلفة اكتساب مستهدفة' : 'Max Allowable CAC (3:1)', val: isFinite(maxAllowableCac) ? maxAllowableCac.toFixed(2) : na(isAr) }
       ],
       breakdown: [
         { label: isAr ? 'القيمة الربحية السنوية لكل عميل' : 'Annual Gross Profit Contribution', val: annualVal.toFixed(2) },
-        { label: isAr ? 'متوسط عمر العميل المتوقع' : 'Estimated Customer Lifespan', val: lifespan.toFixed(1) + ' ' + (isAr?'سنوات':'years') },
-        { label: isAr ? 'القيمة الدائمة الكاملة للعميل (LTV)' : 'Total Customer Lifetime Value (LTV)', val: ltv.toFixed(2) },
-        { label: isAr ? 'نسبة LTV إلى تكلفة الاستحواذ' : 'True LTV:CAC Ratio', val: ltvCac.toFixed(2) + 'x' },
-        { label: isAr ? 'تقييم كفاءة نموذج العمل' : 'Health Benchmark Status', val: status }
+        { label: isAr ? 'متوسط عمر العميل المتوقع' : 'Estimated Customer Lifespan', val: (isFinite(lifespan) ? lifespan.toFixed(1) : na(isAr)) + ' ' + (isAr?'سنوات':'years') },
+        { label: isAr ? 'القيمة الدائمة الكاملة للعميل (LTV)' : 'Total Customer Lifetime Value (LTV)', val: isFinite(ltv) ? ltv.toFixed(2) : na(isAr) },
+        { label: isAr ? 'نسبة LTV إلى تكلفة الاستحواذ' : 'True LTV:CAC Ratio', val: (isFinite(ltvCac) ? ltvCac.toFixed(2) : na(isAr)) + 'x' }
       ],
       alert: {
         type: alertType,
@@ -107,6 +108,12 @@
       }
     }
 
+    // hide stale extra rows
+    for (var x = (res.breakdown ? res.breakdown.length : 0); x < 12; x++) {
+      var xl = document.getElementById('table-lbl-' + x), xv = document.getElementById('table-val-' + x);
+      if (xl) xl.textContent = ''; if (xv) xv.textContent = '';
+      var row = xl && xl.parentElement; if (row && row.style) row.style.display = 'none';
+    }
     // Update alert recommendation banner
     var alertBox = document.getElementById('alert-banner');
     var alertTitle = document.getElementById('alert-banner-title');

@@ -37,35 +37,61 @@
 
   function calculateApp(inp, lang) {
     var ctry = inp.target_countries || 'egypt';
-    var yr = String(inp.planning_year || '2026');
+    var yr = parseInt(inp.planning_year, 10) || 2026;
     var lead = Math.min(26, Math.max(0, inp.campaign_lead_time_weeks == null ? 4 : inp.campaign_lead_time_weeks));
     var isAr = (lang === 'ar');
-    var byCountry = {
-      egypt: [
-        { name: isAr ? 'عيد الأم' : "Mother's Day", date: '21 ' + (isAr ? 'مارس' : 'Mar') + ' ' + yr, window: isAr ? 'هدايا الأمهات والمجوهرات والأجهزة' : 'Gifts, jewellery and appliances' },
-        { name: isAr ? 'شهر رمضان وعيد الفطر' : 'Ramadan & Eid Al-Fitr', date: (isAr ? 'فبراير - مارس ' : 'Feb-Mar ') + yr, window: isAr ? 'ذروة الأغذية والياميش والملابس' : 'Food, Ramadan goods and fashion peak' },
-        { name: isAr ? 'الجمعة البيضاء' : 'White Friday', date: (isAr ? 'نوفمبر ' : 'Nov ') + yr, window: isAr ? 'أقوى موسم مبيعات للمتاجر الإلكترونية' : 'Strongest e-commerce sales season' }],
-      ksa: [
-        { name: isAr ? 'يوم التأسيس السعودي' : 'Saudi Foundation Day', date: '22 ' + (isAr ? 'فبراير' : 'Feb') + ' ' + yr, window: isAr ? 'عروض التأسيس والتراث' : 'Foundation and heritage offers' },
-        { name: isAr ? 'شهر رمضان المبارك' : 'Ramadan', date: (isAr ? 'فبراير - مارس ' : 'Feb-Mar ') + yr, window: isAr ? 'ذروة التسوق وموسم الهدايا والإفطار' : 'Shopping, gifting and Iftar peak' },
-        { name: isAr ? 'عيد الفطر السعيد' : 'Eid Al-Fitr', date: (isAr ? 'مارس ' : 'Mar ') + yr, window: isAr ? 'عروض الملابس والعطور وهدايا العيد' : 'Fashion, perfume and Eid gifts' },
-        { name: isAr ? 'اليوم الوطني السعودي' : 'Saudi National Day', date: '23 ' + (isAr ? 'سبتمبر' : 'Sep') + ' ' + yr, window: isAr ? 'أكبر موسم تخفيضات وطني' : 'Largest national sale season' },
-        { name: isAr ? 'الجمعة البيضاء' : 'White Friday', date: (isAr ? 'نوفمبر ' : 'Nov ') + yr, window: isAr ? 'ذروة تصريف المخزون ومبيعات العام' : 'Inventory clearance and year-end sales peak' }],
-      uae: [
-        { name: isAr ? 'مهرجان دبي للتسوق' : 'Dubai Shopping Festival', date: (isAr ? 'يناير - فبراير ' : 'Jan-Feb ') + yr, window: isAr ? 'عروض السياحة والتسوق الكبرى' : 'Tourism and major shopping offers' },
-        { name: isAr ? 'شهر رمضان وعيد الفطر' : 'Ramadan & Eid Al-Fitr', date: (isAr ? 'فبراير - مارس ' : 'Feb-Mar ') + yr, window: isAr ? 'ذروة الإنفاق والتجمعات العائلية' : 'Spending and family gathering peak' },
-        { name: isAr ? 'اليوم الوطني الإماراتي' : 'UAE National Day', date: '2 ' + (isAr ? 'ديسمبر' : 'Dec') + ' ' + yr, window: isAr ? 'عروض الاتحاد وتخفيضات العطلات' : 'Union offers and holiday sales' }]
-    };
-    var events = ctry === 'all' ? byCountry.egypt.concat(byCountry.ksa, byCountry.uae) : (byCountry[ctry] || byCountry.egypt);
+    // Approximate Ramadan/Eid start (moon-sighting dependent, marked estimated)
+    var ramadanStart = { 2025: [3, 1], 2026: [2, 18], 2027: [2, 8], 2028: [1, 28] }[yr] || [2, 18];
+    var eidFitr = { 2025: [3, 30], 2026: [3, 20], 2027: [3, 10], 2028: [2, 26] }[yr] || [3, 20];
+    function ev(marketEn, marketAr, nameEn, nameAr, month, day, winEn, winAr, estimated) {
+      return { market: isAr ? marketAr : marketEn, name: isAr ? nameAr : nameEn,
+        date: new Date(yr, month - 1, day), window: isAr ? winAr : winEn, estimated: !!estimated };
+    }
+    var all = [
+      ev('UAE','الإمارات','Dubai Shopping Festival','مهرجان دبي للتسوق',1,5,'Tourism and major shopping offers','عروض السياحة والتسوق الكبرى',true),
+      ev('Egypt','مصر','Ramadan','شهر رمضان',ramadanStart[0],ramadanStart[1],'Food, Ramadan goods and fashion peak','ذروة الأغذية والياميش والملابس',true),
+      ev('Saudi Arabia','السعودية','Ramadan','شهر رمضان المبارك',ramadanStart[0],ramadanStart[1],'Shopping, gifting and Iftar peak','ذروة التسوق وموسم الهدايا والإفطار',true),
+      ev('UAE','الإمارات','Ramadan','شهر رمضان',ramadanStart[0],ramadanStart[1],'Spending and family gathering peak','ذروة الإنفاق والتجمعات العائلية',true),
+      ev('Saudi Arabia','السعودية','Saudi Foundation Day','يوم التأسيس السعودي',2,22,'Foundation and heritage offers','عروض التأسيس والتراث'),
+      ev('Egypt','مصر','Eid Al-Fitr','عيد الفطر',eidFitr[0],eidFitr[1],'Eid fashion and gifts','ملابس وهدايا العيد',true),
+      ev('Saudi Arabia','السعودية','Eid Al-Fitr','عيد الفطر السعيد',eidFitr[0],eidFitr[1],'Fashion, perfume and Eid gifts','عروض الملابس والعطور وهدايا العيد',true),
+      ev('UAE','الإمارات','Eid Al-Fitr','عيد الفطر',eidFitr[0],eidFitr[1],'Eid gifts and family offers','هدايا وعروض العيد العائلية',true),
+      ev('Egypt','مصر',"Mother's Day",'عيد الأم',3,21,'Gifts, jewellery and appliances','هدايا الأمهات والمجوهرات والأجهزة'),
+      ev('Saudi Arabia','السعودية','Saudi National Day','اليوم الوطني السعودي',9,23,'Largest national sale season','أكبر موسم تخفيضات وطني'),
+      ev('Egypt','مصر','White Friday','الجمعة البيضاء',11,27,'Strongest e-commerce sales season','أقوى موسم مبيعات للمتاجر الإلكترونية',true),
+      ev('Saudi Arabia','السعودية','White Friday','الجمعة البيضاء',11,27,'Inventory clearance and year-end sales peak','ذروة تصريف المخزون ومبيعات العام',true),
+      ev('UAE','الإمارات','UAE National Day','اليوم الوطني الإماراتي',12,2,'Union offers and holiday sales','عروض الاتحاد وتخفيضات العطلات')
+    ];
+    var marketFilter = { egypt: 'Egypt', ksa: 'Saudi Arabia', uae: 'UAE' }[ctry];
+    var events = all.filter(function(e) {
+      if (ctry === 'all') return true;
+      return e.market === (isAr ? { Egypt: 'مصر', 'Saudi Arabia': 'السعودية', UAE: 'الإمارات' }[marketFilter] : marketFilter);
+    }).sort(function(a, b) { return a.date - b.date; });
     var marketName = { egypt: isAr ? 'مصر' : 'Egypt', ksa: isAr ? 'السعودية' : 'Saudi Arabia', uae: isAr ? 'الإمارات' : 'UAE', all: isAr ? 'مصر والسعودية والإمارات' : 'Egypt, Saudi Arabia & UAE' }[ctry] || ctry;
+    function fmt(d) { return d.toISOString().slice(0, 10); }
+    var breakdown = events.map(function(e) {
+      var prep = new Date(e.date.getTime() - lead * 7 * 86400000);
+      return { label: e.name + ' — ' + e.market + ' (' + fmt(e.date) + (e.estimated ? (isAr ? '، تقديري' : ', estimated') : '') + ')',
+        val: e.window + (isAr ? ' — ابدأ التجهيز: ' : ' — prep starts: ') + fmt(prep) + ' (' + lead + (isAr ? ' أسابيع قبلها)' : ' weeks ahead)') };
+    });
+    // ICS payload for export (stored for copy/download handler)
+    var ics = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Mahmoud Abdelnaby//Seasonal Calendar//EN'];
+    events.forEach(function(e, i) {
+      var prep = new Date(e.date.getTime() - lead * 7 * 86400000);
+      ics.push('BEGIN:VEVENT','UID:event-' + i + '-' + yr + '@mahmoudabdelnaby','DTSTART;VALUE=DATE:' + fmt(e.date).replace(/-/g,''),
+        'SUMMARY:' + e.name + ' (' + e.market + ')' + (e.estimated ? ' [estimated]' : ''),
+        'DESCRIPTION:' + e.window + ' | Prep starts ' + fmt(prep),'END:VEVENT');
+    });
+    ics.push('END:VCALENDAR');
+    window.__maCalendarICS = ics.join('\r\n');
     return {
       metrics: [
         { label: isAr ? 'عدد المواسم التسويقية الكبرى' : 'Major Seasonal Events', val: events.length + (isAr ? ' مواسم' : ' key peaks') },
         { label: isAr ? 'السوق المستهدف' : 'Target Country Market', val: marketName },
-        { label: isAr ? 'سنة التخطيط' : 'Campaign Year', val: yr }],
-      breakdown: events.map(function(e) { return { label: e.name + ' (' + e.date + ')', val: e.window + (isAr ? ' — ابدأ التجهيز قبلها بـ ' : ' — start production ') + lead + (isAr ? ' أسابيع' : ' weeks ahead') }; }),
-      alert: { type: 'info', title: isAr ? 'خريطة المواسم التسويقية المعتمدة' : 'Seasonal Peak Campaign Plan',
-        text: isAr ? ('ابدأ تجهيز الحملات والمحتوى قبل كل موسم في ' + yr + ' بـ ' + lead + ' أسابيع لتفادي تضخم أسعار المزادات.') : ('Start creative and campaign production ' + lead + ' weeks before each ' + yr + ' peak to avoid auction inflation.') }
+        { label: isAr ? 'سنة التخطيط' : 'Campaign Year', val: String(yr) }],
+      breakdown: breakdown,
+      alert: { type: 'info', title: isAr ? 'خريطة المواسم التسويقية' : 'Seasonal Peak Campaign Plan',
+        text: isAr ? ('المناسبات مرتبة بالتاريخ مع سوق كل مناسبة وتاريخ بدء التجهيز قبلها بـ ' + lead + ' أسابيع. تواريخ رمضان والعيد والجمعة البيضاء تقديرية (رؤية الهلال/إعلان المتاجر). زر النسخ ينزّل ملف ICS أيضاً.') : ('Events sorted by date with each event market and prep-start date ' + lead + ' weeks ahead. Ramadan/Eid/White Friday dates are estimated (moon sighting / retailer announcements). Copy button also downloads an ICS file.') }
     };
   }
 
@@ -89,8 +115,18 @@
       }
     }
 
-    // Update table breakdown rows
+    // Update table breakdown rows (dynamic: all engine rows, stale cleared)
     if (res.breakdown) {
+      var tbody = document.querySelector ? document.querySelector('tbody') : null;
+      if (tbody && document.createElement) {
+        tbody.innerHTML = '';
+        res.breakdown.forEach(function(row, b) {
+          var tr = document.createElement('tr');
+          var td1 = document.createElement('td'); td1.id = 'table-lbl-' + b; td1.style.fontWeight = '600'; td1.textContent = row.label;
+          var td2 = document.createElement('td'); td2.id = 'table-val-' + b; td2.style.textAlign = 'end'; td2.style.fontWeight = '700'; td2.textContent = row.val;
+          tr.appendChild(td1); tr.appendChild(td2); tbody.appendChild(tr);
+        });
+      }
       for (var b = 0; b < res.breakdown.length; b++) {
         var tLbl = document.getElementById('table-lbl-' + b);
         var tVal = document.getElementById('table-val-' + b);
@@ -171,6 +207,12 @@
       btnCopy.addEventListener('click', function () {
         var report = generateReportText();
         if (window.DMApp) window.DMApp.copyToClipboard(report);
+        if (window.__maCalendarICS && document.createElement) {
+          var blob = new Blob([window.__maCalendarICS], { type: 'text/calendar' });
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(blob); a.download = 'seasonal-calendar.ics';
+          document.body.appendChild(a); a.click(); a.remove();
+        }
       });
     }
 

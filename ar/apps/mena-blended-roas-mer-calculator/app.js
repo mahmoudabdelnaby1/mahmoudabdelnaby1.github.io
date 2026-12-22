@@ -43,15 +43,21 @@
     var goog = Math.max(0, inp.google_spend || 0);
 
     var totalSpend = meta + tt + snap + goog;
-    var mer = rev > 0 ? ((totalSpend / rev) * 100) : 0;
-    var roas = totalSpend > 0 ? (rev / totalSpend) : 0;
+    var mer = rev > 0 ? ((totalSpend / rev) * 100) : null;
+    var roas = totalSpend > 0 ? (rev / totalSpend) : null;
 
     var isAr = (lang === 'ar');
     var status = 'healthy';
-    var statusText = isAr ? 'كفاءة ربحية ممتازة (MER أقل من 25%)' : 'Healthy & Highly Profitable (MER < 25%)';
+    var statusText = isAr ? 'نسبة الإنفاق أقل من 25% من الإيراد (الربحية تحتاج بيانات هامش)' : 'Spend ratio under 25% of revenue (profitability needs margin data)';
     var alertType = 'success';
 
-    if (mer >= 35) {
+    if (rev === 0 && totalSpend > 0) {
+      status='critical'; alertType='danger';
+      statusText = isAr ? 'لا إيراد مقابل الإنفاق: MER غير معرّفة، والربحية لا يمكن الحكم عليها دون تكاليف وهامش' : 'No revenue against spend: MER is undefined; profitability needs cost/margin data';
+    } else if (totalSpend === 0) {
+      status='caution'; alertType='warning';
+      statusText = isAr ? 'لا إنفاق إعلاني: ROAS غير معرّفة' : 'No ad spend: ROAS is undefined';
+    } else if (mer >= 35) {
       status = 'critical';
       statusText = isAr ? 'منطقة الخطر واستنزاف الأرباح (MER أعلى من 35%)' : 'Danger Zone / Heavy Margin Drain (MER > 35%)';
       alertType = 'danger';
@@ -63,15 +69,15 @@
 
     return {
       metrics: [
-        { label: isAr ? 'العائد الكلي الموحد (Blended ROAS)' : 'Blended ROAS', val: roas.toFixed(2) + 'x' },
-        { label: isAr ? 'نسبة كفاءة التسويق (MER)' : 'Store-Wide MER %', val: mer.toFixed(1) + '%' },
+        { label: isAr ? 'العائد الكلي الموحد (Blended ROAS)' : 'Blended ROAS', val: roas === null ? 'N/A' : roas.toFixed(2) + 'x' },
+        { label: isAr ? 'نسبة الإنفاق إلى الإيراد (MER)' : 'Spend-to-Revenue (MER %)', val: mer === null ? 'N/A' : mer.toFixed(1) + '%' },
         { label: isAr ? 'إجمالي الإنفاق الإعلاني' : 'Total Blended Ad Spend', val: totalSpend.toLocaleString() }
       ],
       breakdown: [
         { label: isAr ? 'إجمالي الإنفاق الإعلاني الشامل' : 'Total Blended Ad Spend', val: totalSpend.toLocaleString() },
-        { label: isAr ? 'نسبة كفاءة التسويق (MER)' : 'Store-Wide MER (%)', val: mer.toFixed(2) + '%' },
-        { label: isAr ? 'العائد الحقيقي على الإنفاق (ROAS)' : 'Blended ROAS', val: roas.toFixed(2) + 'x' },
-        { label: isAr ? 'مؤشر تضخم الإسناد بالمنصات' : 'Platform Attribution Inflation Warning Index', val: (roas > 4 ? (isAr ? 'عالي (احتمال ازدواجية)' : 'High (Duplication Risk)') : (isAr ? 'طبيعي' : 'Normal')) },
+        { label: isAr ? 'نسبة كفاءة التسويق (MER)' : 'Store-Wide MER (%)', val: mer === null ? 'N/A (no revenue)' : mer.toFixed(2) + '%' },
+        { label: isAr ? 'العائد الحقيقي على الإنفاق (ROAS)' : 'Blended ROAS', val: roas === null ? 'N/A (no spend)' : roas.toFixed(2) + 'x' },
+        { label: isAr ? 'ازدواجية الإسناد' : 'Platform Attribution Inflation Warning Index', val: (isAr ? 'غير قابلة للتقييم دون إيراد منسوب لكل منصة وإجمالي إيراد حقيقي' : 'Cannot assess without per-platform attributed revenue vs true total revenue') },
         { label: isAr ? 'تصنيف الصحة المالية للحملات' : 'Health Classification', val: statusText }
       ],
       alert: {

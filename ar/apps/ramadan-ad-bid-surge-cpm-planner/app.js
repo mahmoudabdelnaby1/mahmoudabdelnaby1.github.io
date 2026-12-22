@@ -36,8 +36,8 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var baseCpm = Math.max(0.1, inp.baseline_cpm || 4.5);
-    var budget = Math.max(100, inp.total_campaign_budget || 10000);
+    var baseCpm = Math.max(0, inp.baseline_cpm || 0);
+    var budget = Math.max(0, inp.total_campaign_budget || 0);
     var market = inp.target_market || 'ksa';
     var channel = inp.primary_channel || 'meta';
     var marketPeak = { ksa: 1.90, uae: 1.65, egypt: 1.75 }[market] || 1.90;
@@ -66,7 +66,7 @@
         { label: isAr ? 'ساعات المزايدة الذهبية' : 'Prime Dayparting Window', val: windowText }
       ],
       alert: { type: 'warning', title: isAr ? 'تضخم الأسعار في موسم رمضان' : 'Seasonal Auction Surge',
-        text: isAr ? ('في ' + marketName + ' على ' + channelName + ' يرتفع الـ CPM بنسبة +' + peakPct + '% في العشر الأواخر. ركز الميزانية بعد الإفطار وحتى السحور.') : ('In ' + marketName + ' on ' + channelName + ', CPM surges by +' + peakPct + '% in late Ramadan. Concentrate delivery after Iftar through Suhoor.') }
+        text: (baseCpm <= 0 || budget <= 0) ? (isAr ? 'أدخل CPM أساسي وميزانية أكبر من صفر — الصفر لا يُستبدل بقيم افتراضية.' : 'Enter a baseline CPM and budget above zero — zero is not replaced with defaults.') : (isAr ? ('في ' + marketName + ' على ' + channelName + ' قد يرتفع الـ CPM بنسبة +' + peakPct + '% في العشر الأواخر. معاملات التضخم وتوزيع الميزانية وساعات الذروة افتراضات تخطيط، ليست قياسات مؤكدة لكل سوق ومنصة.') : ('In ' + marketName + ' on ' + channelName + ', CPM may surge by +' + peakPct + '% in late Ramadan. Inflation factors, budget split and peak hours are planning assumptions, not confirmed measurements for every market/platform.')) }
     };
   }
 
@@ -90,8 +90,18 @@
       }
     }
 
-    // Update table breakdown rows
+    // Update table breakdown rows (dynamic: all engine rows, stale cleared)
     if (res.breakdown) {
+      var tbody = document.querySelector ? document.querySelector('tbody') : null;
+      if (tbody && document.createElement) {
+        tbody.innerHTML = '';
+        res.breakdown.forEach(function(row, b) {
+          var tr = document.createElement('tr');
+          var td1 = document.createElement('td'); td1.id = 'table-lbl-' + b; td1.style.fontWeight = '600'; td1.textContent = row.label;
+          var td2 = document.createElement('td'); td2.id = 'table-val-' + b; td2.style.textAlign = 'end'; td2.style.fontWeight = '700'; td2.textContent = row.val;
+          tr.appendChild(td1); tr.appendChild(td2); tbody.appendChild(tr);
+        });
+      }
       for (var b = 0; b < res.breakdown.length; b++) {
         var tLbl = document.getElementById('table-lbl-' + b);
         var tVal = document.getElementById('table-val-' + b);

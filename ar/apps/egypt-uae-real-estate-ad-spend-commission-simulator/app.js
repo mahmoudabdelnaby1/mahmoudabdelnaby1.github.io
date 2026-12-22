@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : 0; })(el.value);
+        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return String(v).trim()==='' ? '' : (m ? parseFloat(m[0]) : NaN); })(el.value);
       } else {
         inputs[el.id] = el.value;
       }
@@ -42,22 +42,22 @@
       riyadh: { cpl: 350, currency: 'SAR', cycle: 3, labelEn: 'Riyadh', labelAr: 'الرياض' }
     };
     var profile = profiles[inp.market] || profiles.egypt_offplan;
-    var price = Math.max(10000, inp.average_unit_price || 1500000);
-    var commPct = Math.min(10, Math.max(0.1, inp.broker_commission_pct || 2.0)) / 100;
-    var ads = Math.max(1, inp.monthly_lead_ad_spend || 25000);
-    var leadsPerDeal = Math.max(1, inp.leads_to_close_one_unit || 60);
+    var price = Math.max(0, inp.average_unit_price === '' || inp.average_unit_price === undefined || isNaN(inp.average_unit_price) ? 1500000 : inp.average_unit_price);
+    var commPct = Math.min(100, Math.max(0, inp.broker_commission_pct === '' || isNaN(inp.broker_commission_pct) ? 2.0 : inp.broker_commission_pct)) / 100;
+    var ads = Math.max(0, inp.monthly_lead_ad_spend === '' || isNaN(inp.monthly_lead_ad_spend) ? 25000 : inp.monthly_lead_ad_spend);
+    var leadsPerDeal = Math.max(0, inp.leads_to_close_one_unit === '' || isNaN(inp.leads_to_close_one_unit) ? 60 : inp.leads_to_close_one_unit);
     var leadsGenerated = ads / profile.cpl;
-    var expectedDeals = leadsGenerated / leadsPerDeal;
+    var expectedDeals = leadsPerDeal > 0 ? leadsGenerated / leadsPerDeal : 0;
     var commissionPerSale = price * commPct;
     var grossCommissionEarned = expectedDeals * commissionPerSale;
     var netBrokerProfit = grossCommissionEarned - ads;
-    var roi = (netBrokerProfit / ads) * 100;
+    var roi = ads > 0 ? (netBrokerProfit / ads) * 100 : null;
     var isAr = (lang === 'ar');
     return {
       metrics: [
         { label: isAr ? 'صافي أرباح الوساطة العقارية' : 'Net Broker Ad Profit', val: Math.round(netBrokerProfit).toLocaleString() + ' ' + profile.currency },
         { label: isAr ? 'عمولة الصفقة الواحدة' : 'Commission per Closed Unit', val: Math.round(commissionPerSale).toLocaleString() + ' ' + profile.currency },
-        { label: isAr ? 'العائد على الإنفاق الإعلاني (ROI)' : 'Broker Ad Spend ROI', val: (roi >= 0 ? '+' : '') + Math.round(roi) + '%' }
+        { label: isAr ? 'العائد على الإنفاق الإعلاني (ROI)' : 'Broker Ad Spend ROI', val: roi === null ? 'N/A' : (roi >= 0 ? '+' : '') + Math.round(roi) + '%' }
       ],
       breakdown: [
         { label: isAr ? 'السوق / تكلفة الليد التخطيطية' : 'Market / Planning Cost per Lead', val: (isAr ? profile.labelAr : profile.labelEn) + ' · ' + profile.cpl.toLocaleString() + ' ' + profile.currency + ' / lead' },
@@ -68,7 +68,7 @@
       alert: {
         type: netBrokerProfit > 0 ? 'success' : 'danger',
         title: isAr ? 'جدوى الحملة العقارية' : 'Real Estate Campaign Economics',
-        text: isAr ? 'الحساب يستخدم تكلفة ليد تخطيطية خاصة بالسوق المختار وعدد الليدز اللازمة لإغلاق وحدة واحدة.' : 'Uses a market-specific planning cost per lead and your leads-needed-to-close assumption.'
+        text: isAr ? 'تكلفة الليد افتراض تخطيطي للسوق المختار. الصافي بعد الإعلان فقط، قبل الرواتب وباقي تكاليف التشغيل.' : 'Cost per lead is a planning assumption. Net is after ad spend only, before salaries and other operating costs.'
       }
     };
   }
@@ -105,6 +105,17 @@
           tVal.textContent = res.breakdown[b].val;
         }
       }
+    }
+
+    // stale rows: hide table rows beyond current breakdown
+    for (var r = (res.breakdown ? res.breakdown.length : 0); r < 12; r++) {
+      var rl = document.getElementById('table-lbl-' + r);
+      if (rl && rl.parentNode) rl.parentNode.style.display = 'none';
+      else if (!rl) break;
+    }
+    if (res.breakdown) for (var r2 = 0; r2 < res.breakdown.length; r2++) {
+      var rl2 = document.getElementById('table-lbl-' + r2);
+      if (rl2 && rl2.parentNode) rl2.parentNode.style.display = '';
     }
 
     // Update alert recommendation banner

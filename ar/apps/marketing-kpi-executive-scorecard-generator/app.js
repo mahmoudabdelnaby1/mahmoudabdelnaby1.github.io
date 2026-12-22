@@ -43,26 +43,26 @@
     var rev = Math.max(0, num(inp.revenue_generated, 0));
     var customers = Math.max(0, Math.round(num(inp.customers_acquired, 0)));
     var prevRev = Math.max(0, num(inp.prev_month_revenue, 0));
-    var roas = ads > 0 ? rev / ads : 0;
-    var mer = rev > 0 ? (ads / rev) * 100 : 0;
-    var cac = customers > 0 ? ads / customers : 0;
-    var aov = customers > 0 ? rev / customers : 0;
-    var mom = prevRev > 0 ? ((rev - prevRev) / prevRev * 100) : 0;
+    var roas = ads > 0 ? rev / ads : null;
+    var mer = rev > 0 ? (ads / rev) * 100 : null;
+    var cac = customers > 0 ? ads / customers : null;
+    var aov = customers > 0 ? rev / customers : null;
+    var mom = prevRev > 0 ? ((rev - prevRev) / prevRev * 100) : null;
     function fmt(n){ return Math.round(n).toLocaleString('en-US'); }
     return {
       metrics: [
-        { label: isAr ? 'العائد الكلي الموحد (Blended ROAS)' : 'Blended ROAS', val: roas.toFixed(2) + 'x' },
-        { label: isAr ? 'نسبة كفاءة التسويق (MER %)' : 'Marketing Efficiency Ratio', val: mer.toFixed(1) + '%' },
-        { label: isAr ? 'نمو الإيرادات عن الشهر السابق' : 'Revenue Growth vs Previous Month', val: (mom >= 0 ? '+' : '') + mom.toFixed(1) + '%' }
+        { label: isAr ? 'العائد الكلي الموحد (Blended ROAS)' : 'Blended ROAS', val: roas === null ? 'N/A' : roas.toFixed(2) + 'x' },
+        { label: isAr ? 'نسبة كفاءة التسويق (MER %)' : 'Marketing Efficiency Ratio', val: mer === null ? 'N/A' : mer.toFixed(1) + '%' },
+        { label: isAr ? 'نمو الإيرادات عن الشهر السابق' : 'Revenue Growth vs Previous Month', val: mom === null ? 'N/A' : (mom >= 0 ? '+' : '') + mom.toFixed(1) + '%' }
       ],
       breakdown: [
         { label: isAr ? 'فترة التقرير' : 'Reporting Period', val: month },
         { label: isAr ? 'إجمالي الإيرادات والإنفاق' : 'Revenue & Ad Spend', val: fmt(rev) + ' revenue / ' + fmt(ads) + ' spend' },
-        { label: isAr ? 'العملاء الجدد ومتوسط قيمة الطلب' : 'New Customers & AOV', val: fmt(customers) + ' customers · AOV ' + aov.toFixed(2) },
-        { label: isAr ? 'تكلفة الاستحواذ المدمجة (CAC)' : 'Blended CAC', val: cac.toFixed(2) + ' per customer' },
-        { label: isAr ? 'إيرادات الشهر السابق والتغير' : 'Previous Month Revenue & Change', val: fmt(prevRev) + ' → ' + fmt(rev) + ' (' + (mom >= 0 ? '+' : '') + mom.toFixed(1) + '%)' }
+        { label: isAr ? 'العملاء الجدد ومتوسط قيمة الطلب' : 'New Customers & AOV', val: fmt(customers) + ' customers · AOV ' + (aov === null ? 'N/A' : aov.toFixed(2)) },
+        { label: isAr ? 'تكلفة الاستحواذ المدمجة (CAC)' : 'Blended CAC', val: cac === null ? 'N/A' : cac.toFixed(2) + ' per customer' },
+        { label: isAr ? 'إيرادات الشهر السابق والتغير' : 'Previous Month Revenue & Change', val: fmt(prevRev) + ' → ' + fmt(rev) + ' (' + (mom === null ? 'N/A' : (mom >= 0 ? '+' : '') + mom.toFixed(1) + '%') + ')' }
       ],
-      alert: { type: roas >= 4.0 ? 'success' : (roas >= 2.5 ? 'info' : 'warning'), title: (isAr ? 'بطاقة الأداء التنفيذي — ' : 'Executive Scorecard — ') + month,
+      alert: { type: (roas !== null && roas >= 4.0) ? 'success' : ((roas !== null && roas >= 2.5) ? 'info' : 'warning'), title: (isAr ? 'بطاقة الأداء التنفيذي — ' : 'Executive Scorecard — ') + month,
         text: isAr ? 'لوحة مؤشرات مالية شاملة تقدم للإدارة التنفيذية صورة دقيقة عن ربحية الحملات وكفاءة كل وحدة إنفاق.' : 'Executive-level summary of store marketing economics for ' + month + '.' }
     };
   }

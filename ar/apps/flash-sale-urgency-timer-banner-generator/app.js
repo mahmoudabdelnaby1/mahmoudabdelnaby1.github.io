@@ -45,7 +45,7 @@
     return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
   function calculateApp(inp, lang) {
-    var headline = String(inp.banner_headline || '').trim() || 'خصومات حصرية تنتهي قريباً:';
+    var headline = String(inp.banner_headline || '').trim() || (lang === 'ar' ? 'خصومات حصرية تنتهي قريباً:' : 'Exclusive discounts ending soon:');
     var dateRaw = String(inp.end_datetime || '').trim();
     var themes = {
       crimson: { bg: '#dc2626', fg: '#ffffff', btnBg: '#ffffff', btnFg: '#dc2626', en: 'Urgent Crimson Red', ar: 'أحمر قرمزي عاجل' },
@@ -72,8 +72,8 @@
     return {
       metrics: [
         { label: isAr ? 'الوقت المتبقي على العرض' : 'Time Remaining', val: remaining },
-        { label: isAr ? 'أثر عداد الإلحاح (FOMO)' : 'Urgency Lift Factor', val: valid && diffMs > 0 ? '+18% CVR Lift' : (isAr ? 'العداد غير نشط' : 'Timer inactive') },
-        { label: isAr ? 'حالة التوافق مع الهواتف' : 'Mobile Sticky Status', val: '100% Responsive' }
+        { label: isAr ? 'أثر عداد الإلحاح (FOMO)' : 'Urgency Lift Factor', val: valid && diffMs > 0 ? (isAr ? 'افتراض تخطيطي — اختبره' : 'Planning assumption — test it') : (isAr ? 'العداد غير نشط' : 'Timer inactive') },
+        { label: isAr ? 'حالة التوافق مع الهواتف' : 'Mobile Sticky Status', val: isAr ? 'تخطيط متجاوب' : 'Responsive layout' }
       ],
       breakdown: [
         { label: isAr ? 'كود الـ HTML الجاهز للنسخ' : 'Generated Banner HTML', val: bannerHtml },
@@ -123,6 +123,17 @@
           tVal.textContent = res.breakdown[b].val;
         }
       }
+    }
+
+    // stale rows: hide table rows beyond current breakdown
+    for (var r = (res.breakdown ? res.breakdown.length : 0); r < 12; r++) {
+      var rl = document.getElementById('table-lbl-' + r);
+      if (rl && rl.parentNode) rl.parentNode.style.display = 'none';
+      else if (!rl) break;
+    }
+    if (res.breakdown) for (var r2 = 0; r2 < res.breakdown.length; r2++) {
+      var rl2 = document.getElementById('table-lbl-' + r2);
+      if (rl2 && rl2.parentNode) rl2.parentNode.style.display = '';
     }
 
     // Update alert recommendation banner

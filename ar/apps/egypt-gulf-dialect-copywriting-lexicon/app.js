@@ -10,13 +10,15 @@
   var outputsList = ["Localized Ad Headline & Body Text", "Substituted Slang & Idiom Comparison Table", "Cultural Fit Score (0-100)", "Local Call-to-Action (CTA) Recommendations (e.g. 'اطلب الحين' vs 'اطلب دلوقتي')"];
   var defaultValues = {"marketing_copy": "اشتري دلوقتي واستمتع بأحسن العروض والخصومات على كل المنتجات قبل ما تخلص.", "source_dialect": "egyptian_arabic", "target_dialect": "saudi_khaleeji"};
 
+  function num(v, def) { return (typeof v === 'number' && isFinite(v)) ? v : def; }
+  function na(isAr) { return isAr ? 'غير قابل للحساب' : 'N/A'; }
   function getInputs() {
     var inputs = {};
     var formElements = document.querySelectorAll('#app-form input, #app-form select, #app-form textarea');
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : 0; })(el.value);
+        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : NaN; })(el.value);
       } else {
         inputs[el.id] = el.value;
       }
@@ -71,8 +73,8 @@
         { label: isAr ? 'اللهجة الحالية / المستهدفة' : 'Source / Target Dialect', val: source + ' → ' + dialect }
       ],
       alert: {
-        type: sameDialect ? 'warning' : 'success',
-        title: isAr ? (sameDialect ? 'اللهجة الحالية هي نفس المستهدفة' : 'نص إعلاني بنكهة محلية موثوقة') : (sameDialect ? 'Source and target dialect match' : 'Native Dialect Copy Ready'),
+        type: !copy.trim() ? 'warning' : (sameDialect ? 'warning' : 'success'),
+        title: !copy.trim() ? (isAr ? 'أدخل نصًا أولًا' : 'Enter copy first') : (isAr ? (sameDialect ? 'اللهجة الحالية هي نفس المستهدفة' : 'نص إعلاني بنكهة محلية موثوقة') : (sameDialect ? 'Source and target dialect match' : 'Native Dialect Copy Ready')),
         text: isAr ? 'استخدام المصطلحات المألوفة للمستهلك في السوق المستهدف يرفع معدل النقر CTR ونسبة الشراء.' : 'Native vocabulary improves ad CTR and builds immediate regional trust.'
       }
     };
@@ -112,6 +114,12 @@
       }
     }
 
+    // hide stale extra rows
+    for (var x = (res.breakdown ? res.breakdown.length : 0); x < 12; x++) {
+      var xl = document.getElementById('table-lbl-' + x), xv = document.getElementById('table-val-' + x);
+      if (xl) xl.textContent = ''; if (xv) xv.textContent = '';
+      var row = xl && xl.parentElement; if (row && row.style) row.style.display = 'none';
+    }
     // Update alert recommendation banner
     var alertBox = document.getElementById('alert-banner');
     var alertTitle = document.getElementById('alert-banner-title');

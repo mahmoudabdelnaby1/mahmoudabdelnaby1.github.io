@@ -36,20 +36,20 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var p = Math.max(0, inp.promoters_count || 0);
-    var pass = Math.max(0, inp.passives_count || 0);
-    var d = Math.max(0, inp.detractors_count || 0);
+    var p = Math.max(0, parseFloat(inp.promoters_count)||0);
+    var pass = Math.max(0, parseFloat(inp.passives_count)||0);
+    var d = Math.max(0, parseFloat(inp.detractors_count)||0);
     var total = p + pass + d;
 
-    var nps = total > 0 ? Math.round(((p - d) / total) * 100) : 0;
+    var nps = total > 0 ? Math.round(((p - d) / total) * 100) : null;
     var isAr = (lang === 'ar');
 
-    var verdict = nps >= 50 ? (isAr ? 'عالمي وممتاز (World Class 50+)' : 'World Class (50+)') : (nps >= 30 ? (isAr ? 'جيد جداً (30-50)' : 'Great (30-50)') : (nps >= 0 ? (isAr ? 'مقبول ويحتاج تحسين' : 'Fair (0-30)') : (isAr ? 'سلبي وخطير (< 0)' : 'Critical / Danger (< 0)')));
-    var alertType = nps >= 50 ? 'success' : (nps >= 30 ? 'info' : (nps >= 0 ? 'warning' : 'danger'));
+    var verdict = nps===null?(isAr?'لا توجد ردود':'No responses'):(nps >= 50 ? (isAr ? 'عالمي وممتاز (World Class 50+)' : 'World Class (50+)') : (nps >= 30 ? (isAr ? 'جيد جداً (30-50)' : 'Great (30-50)') : (nps >= 0 ? (isAr ? 'مقبول ويحتاج تحسين' : 'Fair (0-30)') : (isAr ? 'سلبي وخطير (< 0)' : 'Critical / Danger (< 0)'))));
+    var alertType = nps===null?'warning':(nps >= 50 ? 'success' : (nps >= 30 ? 'info' : (nps >= 0 ? 'warning' : 'danger')));
 
     return {
       metrics: [
-        { label: isAr ? 'مؤشر صافي الترويج (NPS)' : 'Net Promoter Score (NPS)', val: (nps >= 0 ? '+' : '') + nps },
+        { label: isAr ? 'مؤشر صافي الترويج (NPS)' : 'Net Promoter Score (NPS)', val: nps===null?'N/A':((nps >= 0 ? '+' : '') + nps) },
         { label: isAr ? 'تصنيف الرضا والولاء' : 'Customer Loyalty Tier', val: verdict },
         { label: isAr ? 'إجمالي تقييمات العملاء' : 'Total Survey Responses', val: total.toLocaleString() }
       ],
@@ -57,12 +57,13 @@
         { label: isAr ? 'المروجون المتحمسون (9 - 10)' : 'Promoters Count (9-10)', val: p.toLocaleString() + ' (' + (total>0?((p/total)*100).toFixed(1):0) + '%)' },
         { label: isAr ? 'المحايدون غير المبالين (7 - 8)' : 'Passives Count (7-8)', val: pass.toLocaleString() + ' (' + (total>0?((pass/total)*100).toFixed(1):0) + '%)' },
         { label: isAr ? 'المنتقدون المحبطون (0 - 6)' : 'Detractors Count (0-6)', val: d.toLocaleString() + ' (' + (total>0?((d/total)*100).toFixed(1):0) + '%)' },
-        { label: isAr ? 'التصنيف المعتمد عالمياً' : 'Global NPS Industry Standard', val: verdict }
+        { label: isAr ? 'التصنيف المعتمد عالمياً' : 'Global NPS Industry Standard', val: verdict },
+        { label: isAr ? 'المروجون ناقص المنتقدين' : 'Promoters Minus Detractors', val: String(p-d) }
       ],
       alert: {
         type: alertType,
-        title: isAr ? ('نتيجة مؤشر NPS: ' + nps) : ('NPS Score: ' + nps),
-        text: isAr ? (nps >= 40 ? 'درجة ممتازة تدل على رضا استثنائي يولد مبيعات عضوية بالتوصية الشفهية (Word of Mouth).' : 'نسبة المنتقدين تتطلب مراجعة فورية لتجربة التوصيل أو جودة المنتجات.') : 'High NPS drives compounding organic referral loops.'
+        title: nps===null?(isAr?'لا توجد ردود لحساب NPS':'No responses to calculate NPS'):(isAr ? ('نتيجة مؤشر NPS: ' + nps) : ('NPS Score: ' + nps)),
+        text: nps===null?(isAr?'أدخل عدد الردود أولًا.':'Enter response counts first.'):(isAr ? (nps >= 40 ? 'درجة ممتازة تدل على رضا استثنائي يولد مبيعات عضوية بالتوصية الشفهية (Word of Mouth).' : 'نسبة المنتقدين تتطلب مراجعة فورية لتجربة التوصيل أو جودة المنتجات.') : 'High NPS drives compounding organic referral loops.')
       }
     };
   }

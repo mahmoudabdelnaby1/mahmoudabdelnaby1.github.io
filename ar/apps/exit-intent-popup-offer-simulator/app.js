@@ -16,7 +16,7 @@
     for (var i = 0; i < formElements.length; i++) {
       var el = formElements[i];
       if (el.type === 'number') {
-        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : 0; })(el.value);
+        inputs[el.id] = (function(v){ var m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return String(v).trim()==='' ? '' : (m ? parseFloat(m[0]) : NaN); })(el.value);
       } else {
         inputs[el.id] = el.value;
       }
@@ -36,16 +36,16 @@
   // Specific Application Calculation Engine
 
   function calculateApp(inp, lang) {
-    var v = Math.max(1, inp.monthly_bouncing_visitors || 25000);
-    var aov = Math.max(1, inp.average_order_value || 280);
-    var margin = Math.min(100, Math.max(0, inp.gross_margin_pct || 0)) / 100;
-    var discPct = Math.min(50, Math.max(0, inp.exit_discount_pct || 0));
+    var v = Math.max(0, inp.monthly_bouncing_visitors === '' || isNaN(inp.monthly_bouncing_visitors) ? 25000 : inp.monthly_bouncing_visitors);
+    var aov = Math.max(0, inp.average_order_value === '' || isNaN(inp.average_order_value) ? 280 : inp.average_order_value);
+    var margin = Math.min(100, Math.max(0, inp.gross_margin_pct === '' || isNaN(inp.gross_margin_pct) ? 40 : inp.gross_margin_pct)) / 100;
+    var discPct = Math.min(100, Math.max(0, inp.exit_discount_pct === '' || isNaN(inp.exit_discount_pct) ? 10 : inp.exit_discount_pct));
     var disc = discPct / 100;
     var popCvr = Math.min(0.08, 0.015 + disc * 0.18);
     var recoveredOrders = Math.round(v * popCvr);
     var netAov = aov * (1 - disc);
     var grossRecovered = recoveredOrders * netAov;
-    var netProfitGain = grossRecovered * margin;
+    var netProfitGain = recoveredOrders * aov * (margin - disc);
     var isAr = (lang === 'ar');
     return {
       metrics: [
@@ -60,8 +60,8 @@
         { label: isAr ? 'قيمة المبيعات المستردة الصافية' : 'Net Recovered Revenue', val: Math.round(grossRecovered).toLocaleString() }
       ],
       alert: {
-        type: netProfitGain > 0 ? 'success' : 'warning',
-        title: isAr ? 'إيرادات مستردة بدون دفع أي سنت إعلاني إضافي' : 'Zero-CAC Revenue Unlock',
+        type: netProfitGain > 0 ? 'success' : 'danger',
+        title: netProfitGain > 0 ? (isAr ? 'إيرادات مستردة بدون دفع أي سنت إعلاني إضافي' : 'Zero-CAC Revenue Unlock') : (isAr ? 'الخصم يتجاوز الهامش: كل طلب إضافي يزيد الخسارة' : 'Discount exceeds margin: more orders increase the loss'),
         text: isAr ? ('عرض خصم ' + discPct + '% عند الخروج ينقذ ' + recoveredOrders.toLocaleString() + ' طلب شهرياً، وصافي ربحه بعد الهامش ' + Math.round(netProfitGain).toLocaleString() + '.') : ('A ' + discPct + '% exit offer rescues ' + recoveredOrders.toLocaleString() + ' orders monthly.')
       }
     };
@@ -99,6 +99,17 @@
           tVal.textContent = res.breakdown[b].val;
         }
       }
+    }
+
+    // stale rows: hide table rows beyond current breakdown
+    for (var r = (res.breakdown ? res.breakdown.length : 0); r < 12; r++) {
+      var rl = document.getElementById('table-lbl-' + r);
+      if (rl && rl.parentNode) rl.parentNode.style.display = 'none';
+      else if (!rl) break;
+    }
+    if (res.breakdown) for (var r2 = 0; r2 < res.breakdown.length; r2++) {
+      var rl2 = document.getElementById('table-lbl-' + r2);
+      if (rl2 && rl2.parentNode) rl2.parentNode.style.display = '';
     }
 
     // Update alert recommendation banner

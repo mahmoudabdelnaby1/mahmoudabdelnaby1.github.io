@@ -44,14 +44,14 @@
     var grossProfit = rev * margin;
     var totalMarketing = adSpend + retainers + tools;
     var netProfit = grossProfit - totalMarketing;
-    var romi = totalMarketing > 0 ? (netProfit / totalMarketing) * 100 : 0;
-    var breakEvenRevenue = margin > 0 ? totalMarketing / margin : 0;
+    var romi = totalMarketing > 0 ? (netProfit / totalMarketing) * 100 : null;
+    var breakEvenRevenue = margin > 0 ? totalMarketing / margin : null;
     var isAr = (lang === 'ar');
     return {
       metrics: [
-        { label: isAr ? 'العائد الحقيقي على الاستثمار التسويقي (ROMI)' : 'True ROMI %', val: (romi >= 0 ? '+' : '') + romi.toFixed(1) + '%' },
+        { label: isAr ? 'العائد الحقيقي على الاستثمار التسويقي (ROMI)' : 'True ROMI %', val: romi == null ? 'N/A' : (romi >= 0 ? '+' : '') + romi.toFixed(1) + '%' },
         { label: isAr ? 'صافي الربح بعد كل تكاليف التسويق' : 'Final True Net Profit', val: Math.round(netProfit).toLocaleString() },
-        { label: isAr ? 'الربح الصافي لكل وحدة إنفاق تسويقي' : 'Net Cash per Unit of Marketing Spend', val: totalMarketing > 0 ? (netProfit / totalMarketing).toFixed(2) : '0.00' }],
+        { label: isAr ? 'الربح الصافي لكل وحدة إنفاق تسويقي' : 'Net Cash per Unit of Marketing Spend', val: totalMarketing > 0 ? (netProfit / totalMarketing).toFixed(2) : 'N/A' }],
       breakdown: [
         { label: isAr ? 'الإيرادات المنسوبة للتسويق' : 'Marketing Attributed Revenue', val: rev.toLocaleString() },
         { label: isAr ? 'إجمالي الربح قبل التسويق' : 'Gross Profit Before Marketing', val: Math.round(grossProfit).toLocaleString() + ' (' + (margin * 100).toFixed(0) + '%)' },
@@ -59,9 +59,9 @@
         { label: isAr ? 'رسوم الوكالة والمستقلين' : 'Agency / Freelancer Retainers', val: retainers.toLocaleString() },
         { label: isAr ? 'تكلفة الأدوات والبرامج' : 'Marketing Tools & Software Cost', val: tools.toLocaleString() },
         { label: isAr ? 'إجمالي تكلفة التسويق' : 'Total Marketing Cost', val: totalMarketing.toLocaleString() },
-        { label: isAr ? 'إيرادات نقطة التعادل' : 'Break-Even Revenue Needed', val: Math.round(breakEvenRevenue).toLocaleString() }],
-      alert: { type: romi > 0 ? 'success' : 'danger', title: isAr ? ('مؤشر ROMI: ' + romi.toFixed(1) + '%') : ('True ROMI: ' + romi.toFixed(1) + '%'),
-        text: isAr ? (romi > 0 ? 'التسويق يولد ربحاً صافياً بعد هامش الربح وكل تكاليف التسويق.' : 'بعد هامش الربح وكل تكاليف التسويق لا يتبقى ربح صافي.') : (romi > 0 ? 'Marketing returns true net profit after gross margin and all marketing costs.' : 'After gross margin and all marketing costs, no net profit remains.') }
+        { label: isAr ? 'إيرادات نقطة التعادل' : 'Break-Even Revenue Needed', val: breakEvenRevenue == null ? (isAr ? 'غير ممكن — هامش الربح صفر' : 'Impossible — zero gross margin') : Math.round(breakEvenRevenue).toLocaleString() }],
+      alert: { type: romi == null ? 'warning' : (romi > 0 ? 'success' : 'danger'), title: romi == null ? (isAr ? 'ROMI غير قابل للحساب — لا توجد تكلفة تسويق' : 'ROMI N/A — No Marketing Cost') : (isAr ? ('مؤشر ROMI: ' + romi.toFixed(1) + '%') : ('True ROMI: ' + romi.toFixed(1) + '%')),
+        text: romi == null ? (isAr ? 'أدخل تكلفة تسويق أكبر من صفر لحساب ROMI.' : 'Enter marketing cost above zero to calculate ROMI.') : (isAr ? (romi > 0 ? 'التسويق يولد ربحاً صافياً بعد هامش الربح وكل تكاليف التسويق.' : 'خسارة: بعد هامش الربح وكل تكاليف التسويق لا يتبقى ربح صافي.') : (romi > 0 ? 'Marketing returns true net profit after gross margin and all marketing costs.' : 'Loss: after gross margin and all marketing costs, no net profit remains.')) }
     };
   }
 
@@ -85,8 +85,18 @@
       }
     }
 
-    // Update table breakdown rows
+    // Update table breakdown rows (dynamic: all engine rows, stale cleared)
     if (res.breakdown) {
+      var tbody = document.querySelector ? document.querySelector('tbody') : null;
+      if (tbody && document.createElement) {
+        tbody.innerHTML = '';
+        res.breakdown.forEach(function(row, b) {
+          var tr = document.createElement('tr');
+          var td1 = document.createElement('td'); td1.id = 'table-lbl-' + b; td1.style.fontWeight = '600'; td1.textContent = row.label;
+          var td2 = document.createElement('td'); td2.id = 'table-val-' + b; td2.style.textAlign = 'end'; td2.style.fontWeight = '700'; td2.textContent = row.val;
+          tr.appendChild(td1); tr.appendChild(td2); tbody.appendChild(tr);
+        });
+      }
       for (var b = 0; b < res.breakdown.length; b++) {
         var tLbl = document.getElementById('table-lbl-' + b);
         var tVal = document.getElementById('table-val-' + b);

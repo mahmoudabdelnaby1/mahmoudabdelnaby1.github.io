@@ -37,8 +37,8 @@
 
   function calculateApp(inp, lang) {
     var text = inp.sms_text || '';
-    var recipients = Math.max(1, inp.recipient_volume || 1000);
-    var unitCost = Math.max(0.001, inp.cost_per_sms || 0.05);
+    var recipients = Math.max(0, parseFloat(inp.recipient_volume)||0);
+    var unitCost = Math.max(0, parseFloat(inp.cost_per_sms)||0);
 
     // Detect Unicode (Arabic)
     var isUnicode = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/.test(text);
@@ -47,14 +47,14 @@
     var maxConcat = isUnicode ? 67 : 153;
 
     var len = text.length;
-    var segments = 1;
+    var segments = len===0?0:1;
     if (len > maxFirst) {
       segments = Math.ceil(len / maxConcat);
     }
     var totalSmsUnits = recipients * segments;
     var totalCost = totalSmsUnits * unitCost;
 
-    var charsLeftInCurrent = (segments === 1) ? (maxFirst - len) : ((segments * maxConcat) - len);
+    var charsLeftInCurrent = len===0?maxFirst:((segments === 1) ? (maxFirst - len) : ((segments * maxConcat) - len));
 
     var isAr = (lang === 'ar');
     return {
@@ -72,8 +72,8 @@
       ],
       alert: {
         type: segments > 1 ? 'warning' : 'success',
-        title: isAr ? (segments > 1 ? 'تنبيه: الرسالة مقسمة إلى ' + segments + ' أجزاء!' : 'رسالة ممتازة في جزء واحد') : (segments > 1 ? 'Multi-Segment Cost Alert (' + segments + 'x)' : 'Single Segment Efficient'),
-        text: isAr ? (segments > 1 ? ('أنت تدفع ' + segments + ' أضعاف التكلفة لكل عميل! اختصر ' + (len - maxFirst) + ' حرفاً لخفض الميزانية للنصف فوراً.') : 'الرسالة محصورة في جزء واحد، مما يحقق أعلى كفاءة اقتصادية للحملة.') : (segments > 1 ? 'You are paying ' + segments + 'x SMS billing. Shorten text to save budget.' : 'Optimized single segment delivery.')
+        title: len===0?(isAr?'أدخل نص الرسالة':'Enter message text'):(isAr ? (segments > 1 ? 'تنبيه: الرسالة مقسمة إلى ' + segments + ' أجزاء!' : 'رسالة ممتازة في جزء واحد') : (segments > 1 ? 'Multi-Segment Cost Alert (' + segments + 'x)' : 'Single Segment Efficient')),
+        text: len===0?(isAr?'لا توجد رسالة لحساب أجزائها أو تكلفتها.':'No message to segment or price.'):(isAr ? (segments > 1 ? ('أنت تدفع ' + segments + ' أضعاف التكلفة لكل عميل! اختصر ' + (len - maxFirst) + ' حرفاً لخفض الميزانية للنصف فوراً.') : 'الرسالة محصورة في جزء واحد، مما يحقق أعلى كفاءة اقتصادية للحملة.') : (segments > 1 ? 'You are paying ' + segments + 'x SMS billing. Shorten text to save budget.' : 'Optimized single segment delivery.'))
       }
     };
   }

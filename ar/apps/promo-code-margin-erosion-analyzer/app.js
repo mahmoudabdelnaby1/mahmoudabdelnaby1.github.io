@@ -45,10 +45,10 @@
     var leakageRevenue = gross * leak;
     var incrementalRevenue = Math.max(0, gross - leakageRevenue);
     var incrementalOrders = uses * (1 - leak);
-    var netContribution = incrementalRevenue - fee - (discountBleed * (1 - leak));
-    var roas = fee > 0 ? incrementalRevenue / fee : 0;
-    var costPerIncremental = incrementalOrders > 0 ? (fee + discountBleed * (1 - leak)) / incrementalOrders : 0;
-    var avgOrder = uses > 0 ? gross / uses : 0;
+    var netContribution = incrementalRevenue - fee; // before COGS; discount already reflected in collected gross
+    var roas = fee > 0 ? incrementalRevenue / fee : null;
+    var costPerIncremental = incrementalOrders > 0 ? fee / incrementalOrders : null;
+    var avgOrder = uses > 0 ? gross / uses : null;
     var verdict = netContribution > fee ? 'renew' : (netContribution > 0 ? 'renegotiate' : 'terminate');
     var isAr = (lang === 'ar');
     var verdictText = { renew: isAr ? 'جدّد الكود' : 'Renew Code', renegotiate: isAr ? 'أعد التفاوض' : 'Renegotiate', terminate: isAr ? 'أوقف الكود' : 'Terminate Code' }[verdict];
@@ -56,14 +56,14 @@
       metrics: [
         { label: isAr ? 'إجمالي قيمة الخصم الممنوح' : 'Total Discount Bleed Given Away', val: discountBleed.toFixed(2) },
         { label: isAr ? 'المبيعات الإضافية الحقيقية' : 'True Incremental Sales', val: incrementalRevenue.toFixed(2) },
-        { label: isAr ? 'العائد على رسوم المؤثر' : 'Incremental ROAS on Influencer Fee', val: roas.toFixed(2) + 'x' }
+        { label: isAr ? 'العائد على رسوم المؤثر' : 'Incremental ROAS on Influencer Fee', val: roas == null ? 'N/A' : roas.toFixed(2) + 'x' }
       ],
       breakdown: [
         { label: isAr ? 'مبيعات الكود الإجمالية' : 'Total Gross Sales from Code', val: gross.toFixed(2) + ' (' + uses.toLocaleString() + (isAr ? ' استخدام' : ' uses') + ')' },
-        { label: isAr ? 'متوسط قيمة الطلب بالكود' : 'Average Code Order Value', val: avgOrder.toFixed(2) },
+        { label: isAr ? 'متوسط قيمة الطلب بالكود' : 'Average Code Order Value', val: avgOrder == null ? 'N/A' : avgOrder.toFixed(2) },
         { label: isAr ? 'مبيعات التسرب العضوي المستبعدة' : 'Organic Leakage Excluded', val: leakageRevenue.toFixed(2) + ' (' + (leak * 100).toFixed(0) + '%)' },
-        { label: isAr ? 'صافي المساهمة بعد الرسوم والخصم' : 'Net Contribution After Fee & Discount', val: netContribution.toFixed(2) },
-        { label: isAr ? 'تكلفة العميل الإضافي الحقيقي' : 'Cost per Truly Incremental Customer', val: costPerIncremental.toFixed(2) },
+        { label: isAr ? 'صافي المساهمة بعد الرسوم (قبل تكلفة البضاعة)' : 'Net Contribution After Fee (Before COGS)', val: netContribution.toFixed(2) },
+        { label: isAr ? 'تكلفة العميل الإضافي الحقيقي' : 'Cost per Truly Incremental Customer', val: costPerIncremental == null ? 'N/A' : costPerIncremental.toFixed(2) },
         { label: isAr ? 'قرار تمديد الكود' : 'Code Extension Verdict', val: verdictText }
       ],
       alert: { type: verdict === 'terminate' ? 'danger' : (verdict === 'renew' ? 'success' : 'warning'),
@@ -92,8 +92,18 @@
       }
     }
 
-    // Update table breakdown rows
+    // Update table breakdown rows (dynamic: all engine rows, stale cleared)
     if (res.breakdown) {
+      var tbody = document.querySelector ? document.querySelector('tbody') : null;
+      if (tbody && document.createElement) {
+        tbody.innerHTML = '';
+        res.breakdown.forEach(function(row, b) {
+          var tr = document.createElement('tr');
+          var td1 = document.createElement('td'); td1.id = 'table-lbl-' + b; td1.style.fontWeight = '600'; td1.textContent = row.label;
+          var td2 = document.createElement('td'); td2.id = 'table-val-' + b; td2.style.textAlign = 'end'; td2.style.fontWeight = '700'; td2.textContent = row.val;
+          tr.appendChild(td1); tr.appendChild(td2); tbody.appendChild(tr);
+        });
+      }
       for (var b = 0; b < res.breakdown.length; b++) {
         var tLbl = document.getElementById('table-lbl-' + b);
         var tVal = document.getElementById('table-val-' + b);

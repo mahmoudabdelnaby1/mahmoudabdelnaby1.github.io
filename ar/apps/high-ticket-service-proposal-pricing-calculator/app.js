@@ -45,7 +45,7 @@
     return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
   function calculateApp(inp, lang) {
-    var hours = Math.max(1, num(inp.estimated_delivery_hours, 120));
+    var hours = Math.max(0, num(inp.estimated_delivery_hours, 120));
     var rate = Math.max(0, num(inp.average_team_hourly_cost, 85));
     var bufferPct = Math.min(200, Math.max(0, num(inp.scope_creep_buffer_pct, 20)));
     var margin = Math.min(90, Math.max(0, num(inp.target_profit_margin_pct, 45))) / 100;
@@ -65,7 +65,7 @@
         { label: isAr ? 'تكلفة ساعات عمل الفريق المباشرة' : 'Direct Labor Cost', val: '$' + Math.round(directLaborCost).toLocaleString() },
         { label: isAr ? 'تكلفة طوارئ التعديلات (' + bufferPct.toFixed(0) + '%)' : 'Scope Creep Buffer Cost (' + bufferPct.toFixed(0) + '%)', val: '$' + Math.round(bufferCost).toLocaleString() },
         { label: isAr ? 'إجمالي تكلفة تسليم المشروع' : 'Total Cost of Delivery', val: '$' + Math.round(totalCost).toLocaleString() },
-        { label: isAr ? 'السعر الفعلي لساعة العمل في العرض' : 'Effective Hourly Billing Rate', val: '$' + (proposalQuote / hours).toFixed(2) + '/h' },
+        { label: isAr ? 'السعر الفعلي لساعة العمل في العرض' : 'Effective Hourly Billing Rate', val: hours > 0 ? '$' + (proposalQuote / hours).toFixed(2) + '/h' : 'N/A' },
         { label: isAr ? 'السعر العادل المقترح للعميل' : 'Final High-Ticket Proposal Quote', val: '$' + Math.round(proposalQuote).toLocaleString() }
       ],
       alert: {

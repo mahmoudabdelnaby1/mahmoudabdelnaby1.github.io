@@ -38,23 +38,23 @@
 
   function calculateApp(inp, lang) {
     var isAr=(lang==='ar');
-    var base=String(inp.base_url||'https://brand.com/store').trim().replace(/\/+$/,'')||'https://brand.com/store';
+    var base=String(inp.base_url||'').trim().replace(/\/+$/,'');
     var xDef=(inp.include_x_default==='yes');
     var known={'ar-sa':'Saudi Arabia','ar-ae':'UAE (Arabic)','ar-eg':'Egypt','ar-kw':'Kuwait','ar-qa':'Qatar','ar-bh':'Bahrain','ar-om':'Oman','ar-jo':'Jordan','en-sa':'Saudi Arabia (English)','en-ae':'UAE (English)','en-eg':'Egypt (English)','en-kw':'Kuwait (English)'};
     var bare={sa:'ar-sa',ae:'ar-ae',eg:'ar-eg',kw:'ar-kw',qa:'ar-qa',bh:'ar-bh',om:'ar-om',jo:'ar-jo'};
     var codes=[]; String(inp.selected_regions||'').toLowerCase().split(/[^a-z-]+/).forEach(function(t){var c=known[t]?t:bare[t]; if(c&&codes.indexOf(c)<0)codes.push(c);});
-    var tags=codes.map(function(c){var p=c.split('-');var path=p[0]==='ar'?('/'+p[1]):('/'+p[1]+'/'+p[0]);
+    var tags=!base?[]:codes.map(function(c){var p=c.split('-');var path=p[0]==='ar'?('/'+p[1]):('/'+p[1]+'/'+p[0]);
       return '<link rel="alternate" hreflang="'+c+'" href="'+base+path+'" />';});
-    if(xDef)tags.push('<link rel="alternate" hreflang="x-default" href="'+base+'" />');
+    if(xDef&&base)tags.push('<link rel="alternate" hreflang="x-default" href="'+base+'" />');
     return {metrics:[{label:isAr?'عدد وسوم Hreflang المولدة':'Generated Hreflang Tags',val:tags.length+' tags'},
       {label:isAr?'الأسواق المختارة':'Selected Markets',val:codes.length?codes.join(', '):(isAr?'لا أسواق معروفة':'No recognised markets')},
       {label:isAr?'وسم x-default الافتراضي':'x-default Status',val:xDef?(isAr?'مدرج':'Active'):(isAr?'معطل':'Disabled')}],
     breakdown:[{label:isAr?'كود وسوم Head الكامل':'Full HTML Head Tags',val:tags.length?tags.join(' '):(isAr?'أدخل أكواد أسواق مثل sa,ae,eg':'Enter market codes such as sa,ae,eg')},
       {label:isAr?'أكواد اللغة والدولة':'Language-Region Codes',val:codes.length?codes.map(function(c){return c+' ('+known[c]+')';}).join(', '):'—'},
-      {label:isAr?'الرابط الأساسي':'Base URL',val:base},
+      {label:isAr?'الرابط الأساسي':'Base URL',val:base||(isAr?'أدخل الرابط الأساسي':'Enter base URL')},
       {label:isAr?'عدد النسخ الإقليمية':'Regional Versions',val:String(codes.length)}],
     alert:{type:codes.length?'success':'warning',title:isAr?'وسوم Hreflang ثنائية الاتجاه':'Bidirectional Hreflang Cluster',
-      text:codes.length?(isAr?'ضع نفس الكتلة في قسم head في كل نسخة إقليمية، مع روابط عودة متبادلة بين جميع النسخ.':'Place the same block in the head of every regional version, with reciprocal return links between all versions.'):(isAr?'لم يتم التعرف على أي سوق؛ استخدم أكوادًا مثل ar-sa أو sa.':'No market recognised; use codes such as ar-sa or sa.')}};
+      text:!base?(isAr?'أدخل الرابط الأساسي أولًا؛ لن يتم توليد وسوم برابط افتراضي.':'Enter the base URL first; no tags are generated with a placeholder URL.'):(codes.length?(isAr?'ضع نفس الكتلة في قسم head في كل نسخة إقليمية، مع روابط عودة متبادلة بين جميع النسخ.':'Place the same block in the head of every regional version, with reciprocal return links between all versions.'):(isAr?'لم يتم التعرف على أي سوق؛ استخدم أكوادًا مثل ar-sa أو sa.':'No market recognised; use codes such as ar-sa or sa.'))}};
   }
 
   function updateUI() {

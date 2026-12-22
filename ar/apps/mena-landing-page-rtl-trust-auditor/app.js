@@ -40,7 +40,7 @@
     var isAr=(lang==='ar');
     var market={saudi_arabia:{name:isAr?'السعودية':'Saudi Arabia',pay:isAr?'مدى / تابي / Apple Pay':'Mada / Tabby / Apple Pay',w:[30,30,20,20]},
       egypt:{name:isAr?'مصر':'Egypt',pay:isAr?'ميزة / فوري / الدفع عند الاستلام':'Meeza / Fawry / Cash on Delivery',w:[20,30,30,20]},
-      uae:{name:isAr?'الإمارات':'UAE',pay:isAr?'تابي / تمارا / Apple Pay':'Tabby / Tamara / Apple Pay',w:[25,25,20,30]}}[inp.target_country]||{name:'Saudi Arabia',pay:'Mada / Tabby',w:[30,30,20,20]};
+      uae:{name:isAr?'الإمارات':'UAE',pay:isAr?'تابي / تمارا / Apple Pay':'Tabby / Tamara / Apple Pay',w:[25,25,20,30]}}[inp.target_country]||{name:isAr?'السعودية':'Saudi Arabia',pay:isAr?'مدى / تابي / Apple Pay':'Mada / Tabby / Apple Pay',w:[30,30,20,20]};
     var yes=function(v){return v==='yes';};
     var cr=yes(inp.has_commercial_registration)?market.w[0]:0, pay=yes(inp.has_local_payments)?market.w[1]:0;
     var wa=yes(inp.has_whatsapp_support)?market.w[2]:0, cta=yes(inp.cta_position_rtl)?market.w[3]:0;
