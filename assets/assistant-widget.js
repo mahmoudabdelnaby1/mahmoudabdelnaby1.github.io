@@ -453,11 +453,10 @@
   document.body.appendChild(hoverBtn);
   var hoverTitle = '', hoverTimer = null;
   document.addEventListener('mouseover', function (e) {
-    var a = e.target.closest ? e.target.closest('a[href]') : null;
-    if (!a || panel.contains(a) || a === hoverBtn) return;
-    var href = a.getAttribute('href') || '';
-    if (!/^\/(ar\/)?(assistants|apps|skills|frameworks|playbooks|blog|marketing-systems|repositories)\//.test(href)) return;
-    var title = (a.querySelector('h2,h3,h4') || a).textContent.trim().replace(/\s+/g, ' ').slice(0, 120);
+    var a = e.target.closest ? e.target.closest('a[href],article,section,[class*="card"],h1,h2,h3,li') : null;
+    if (!a || panel.contains(a) || a === hoverBtn || a.closest('#ma-panel,#ma-fab')) return;
+    var title = (a.querySelector && a.querySelector('h1,h2,h3,h4') ? a.querySelector('h1,h2,h3,h4') : a).textContent.trim().replace(/\s+/g, ' ').slice(0, 140);
+    if (title.length < 8) return;
     if (!title) return;
     hoverTitle = title;
     clearTimeout(hoverTimer);
