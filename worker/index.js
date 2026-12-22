@@ -271,6 +271,20 @@ export default {
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders(request) });
     }
+    if (url.pathname === '/related' && request.method === 'GET') {
+      const pageUrl = (url.searchParams.get('url') || '').slice(0, 300);
+      const lang = url.searchParams.get('lang') === 'ar' ? 'ar' : 'en';
+      let items = [];
+      try { items = await loadIndex(ctx); } catch { items = indexCache.items || []; }
+      const current = items.find((it) => it.url === pageUrl || it.urlAr === pageUrl) || null;
+      if (!current) return jsonResponse(request, { cards: [] });
+      let related = [];
+      try {
+        const sem = await semanticTop(env, items, `${current.title} ${current.titleAr} ${current.desc} ${current.descAr}`, new Set(items.map((it) => it.id)));
+        related = sem.map((x) => x.item).filter((it) => it.id !== current.id).slice(0, 3);
+      } catch { related = []; }
+      return jsonResponse(request, { cards: toCards([current, ...related], lang), current: { title: current.title, titleAr: current.titleAr, type: current.type, category: current.category } });
+    }
     if (url.pathname !== '/chat') {
       return jsonResponse(request, { error: 'not_found' }, 404);
     }
