@@ -417,7 +417,7 @@
   /* ask about selected text */
   var selBtn = document.createElement('button');
   selBtn.className = 'ma-selbtn'; selBtn.type = 'button';
-  selBtn.innerHTML = '<img src="/assets/assistant-avatar.png" alt="">' + (pageLang === 'ar' ? 'اسأل مساعد محمود عن دي' : "Ask Mahmoud's assistant");
+  selBtn.innerHTML = '<img src="/assets/assistant-avatar-sm.jpg" alt="">' + (pageLang === 'ar' ? 'اسأل مساعد محمود عن دي' : "Ask Mahmoud's assistant");
   document.body.appendChild(selBtn);
   var selText = '';
   function hideSel() { selBtn.style.display = 'none'; }
@@ -449,7 +449,7 @@
   /* hover ask on page cards/links */
   var hoverBtn = document.createElement('button');
   hoverBtn.className = 'ma-selbtn'; hoverBtn.type = 'button';
-  hoverBtn.innerHTML = '<img src="/assets/assistant-avatar.png" alt="">' + (pageLang === 'ar' ? 'اسأل محمود عن دي' : 'Ask Mahmoud about this');
+  hoverBtn.innerHTML = '<img src="/assets/assistant-avatar-sm.jpg" alt="">' + (pageLang === 'ar' ? 'اسأل محمود عن دي' : 'Ask Mahmoud about this');
   document.body.appendChild(hoverBtn);
   var hoverTitle = '', hoverTimer = null, hoverSuppress = 0;
   document.addEventListener('mouseover', function (e) {
