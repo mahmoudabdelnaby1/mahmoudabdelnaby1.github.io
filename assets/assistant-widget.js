@@ -167,7 +167,7 @@
     cards.forEach(function (c) {
       var title = lang === 'ar' ? (c.title_ar || c.title_en) : (c.title_en || c.title_ar);
       var sub = lang === 'ar' ? c.title_en : c.title_ar;
-      var desc = lang === 'ar' ? (c.desc_ar || c.desc_en) : (c.desc_en || c.desc_ar);
+      var desc = (lang === 'ar' ? (c.desc_ar || c.desc_en) : (c.desc_en || c.desc_ar) || '').replace(/https?:\/\/wa\.me\/\S+/g,'').trim();
       var url = lang === 'ar' ? (c.url_ar || c.url_en) : (c.url_en || c.url_ar);
       var badge = T[lang].types[c.type] || c.type || '';
       var a = document.createElement('a');
