@@ -465,7 +465,7 @@
       '<button type="button" class="ma-pill ma-search">⌕ ' + (ar?'ابحث':'Search') + '</button>' +
       '<a class="ma-pill" href="' + (ar?'/':'/ar/') + '">' + (ar?'English':'عربي') + '</a>' +
       '<a class="ma-pill ma-wa" href="https://wa.me/201205904700" target="_blank" rel="noopener">WhatsApp</a>';
-    var headerNav = document.querySelector('header .nav, header nav, .topbar .nav');
+    var headerNav = document.querySelector('header .nav, header nav, .topbar .nav, .framework-topbar nav, .framework-topbar .nav');
     var host;
     if (headerNav) { host = headerNav; }
     else {
