@@ -232,7 +232,18 @@
   }
 
   function answerLocal(text, lang) {
-    return localSearch(text).then(function (scored) {
+    var deictic = /(الصفحة دي|الصفحه دي|دي|ده|هذا|هذه|this page|this one|explain this|اشرح|يعني ايه|يعني إيه)/i.test(text);
+    return loadIndex().then(function(items){
+      var here = items.filter(function(it){ return it.url_en === location.pathname || it.url_ar === location.pathname; })[0];
+      if (deictic && here) {
+        var title = lang==='ar' ? (here.title_ar||here.title_en) : (here.title_en||here.title_ar);
+        var desc = lang==='ar' ? (here.desc_ar||here.desc_en) : (here.desc_en||here.desc_ar);
+        addMsg((lang==='ar' ? 'دي صفحة «' : 'This is the “') + title + (lang==='ar' ? '». ' : '” page. ') + desc, 'bot');
+        var rel = items.filter(function(it){ return it !== here && (it.type === here.type); }).slice(0,3);
+        if (rel.length) addCards(rel, lang);
+        return;
+      }
+      return localSearch(text).then(function (scored) {
       var L = T[lang];
       if (scored.length && scored[0].score >= 6) {
         addMsg(scored.length === 1 ? L.foundOne : L.found, 'bot');
@@ -243,6 +254,7 @@
       } else {
         addMsg(L.nonePlain || L.none, 'bot');
       }
+      });
     }).catch(function () { addMsg(T[lang].none, 'bot'); });
   }
 
@@ -258,7 +270,7 @@
     if (WORKER_URL) {
       fetch(WORKER_URL, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text, lang: lang, history: history.slice(-10) })
+        body: JSON.stringify({ message: text, lang: lang, history: history.slice(-10), page: { url: location.pathname, title: document.title, h1: (document.querySelector('h1')||{}).textContent || '' } })
       }).then(function (r) {
         if (!r.ok) throw new Error('worker ' + r.status);
         return r.json();

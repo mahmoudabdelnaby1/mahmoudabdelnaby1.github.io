@@ -253,11 +253,17 @@ export default {
     } catch {
       items = indexCache.items || [];
     }
-    const top = retrieve(items, message, lang);
+    const pageUrl = typeof body.page?.url === 'string' ? body.page.url.slice(0, 300) : '';
+    const current = items.find((it) => it.url === pageUrl || it.urlAr === pageUrl) || null;
+    let top = retrieve(items, message, lang);
+    if (current && !top.includes(current)) top = [current, ...top].slice(0, 6);
     const cards = toCards(top, lang);
+    const pageNote = current
+      ? `\nCURRENT PAGE the visitor is viewing: [${current.type}] ${current.title} / ${current.titleAr} — ${current.desc} | ${current.descAr} (${pageUrl}). If they ask about 'this page/الصفحة دي/دي' or refer to it indirectly, answer about this item specifically: what it is, who it helps, how to use it, and the next step.`
+      : (pageUrl ? `\nVisitor is currently on page: ${pageUrl} (${String(body.page?.title || '').slice(0, 200)}). Use this only if their question refers to the current page.` : '');
 
     const messages = [
-      { role: 'system', content: `${systemPrompt(lang)}\n\n${contextBlock(top)}` },
+      { role: 'system', content: `${systemPrompt(lang)}${pageNote}\n\n${contextBlock(top)}` },
       ...history,
       { role: 'user', content: message },
     ];
