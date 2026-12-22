@@ -313,10 +313,10 @@ export default {
     try {
       const sem = await semanticTop(env, items, message, new Set(pool.map((it) => it.id)));
       const merged = new Map();
-      sem.forEach(({ item, score }, i) => merged.set(item.id, { item, s: score * 40 + (8 - i) }));
+      sem.forEach(({ item, score }, i) => merged.set(item.id, { item, s: score * 60 + (8 - i) }));
       top.forEach((item, i) => {
         const cur = merged.get(item.id) || { item, s: 0 };
-        cur.s += (6 - i) * 2;
+        cur.s += (6 - i) * 1;
         merged.set(item.id, cur);
       });
       top = [...merged.values()].sort((a, b) => b.s - a.s).slice(0, 6).map((x) => x.item);
