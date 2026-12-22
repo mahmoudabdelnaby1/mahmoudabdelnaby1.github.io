@@ -313,6 +313,10 @@
           var cur = data.current || {};
           addMsg(pageLang === 'ar' ? ('إنت واقف على «' + (cur.titleAr || cur.title) + '». دي أقرب حاجات لموضوعها بالظبط، أو قولي هدفك وأرشح لك الأنسب.') : ('You are on "' + cur.title + '". Here are the closest matches to its exact topic, or tell me your goal.'), 'bot');
           addCards(data.cards, pageLang);
+          var chipTexts = pageLang === 'ar'
+            ? ['دي بتعمل إيه؟', 'كل اللي متعلق بيها', 'أستخدمها لهدفي إزاي؟', 'أكلم محمود مباشرة']
+            : ['What does this do?', 'Everything related to it', 'Use it for my goal?', 'Talk to Mahmoud'];
+          msgs.querySelectorAll('.ma-chip').forEach(function (b, i) { if (chipTexts[i]) b.textContent = chipTexts[i]; });
           setTimeout(function () { msgs.scrollTop = 0; }, 450);
           return true;
         }
