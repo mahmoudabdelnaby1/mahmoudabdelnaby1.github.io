@@ -395,7 +395,7 @@
   document.body.appendChild(selBtn);
   var selText = '';
   function hideSel() { selBtn.style.display = 'none'; }
-  document.addEventListener('selectionchange', function () {
+  function onSelect() {
     var sel = window.getSelection();
     var txt = sel ? String(sel.toString()).trim() : '';
     if (!txt || txt.length < 3 || panel.contains(sel.anchorNode)) { hideSel(); return; }
@@ -406,7 +406,10 @@
       selBtn.style.left = Math.max(8, Math.min(innerWidth - 210, r.left + r.width / 2 - 90)) + 'px';
       selBtn.style.top = Math.max(8, r.top - 46) + 'px';
     } catch (e) { hideSel(); }
-  });
+  }
+  document.addEventListener('selectionchange', function () { setTimeout(onSelect, 60); });
+  document.addEventListener('mouseup', function () { setTimeout(onSelect, 60); });
+  document.addEventListener('touchend', function () { setTimeout(onSelect, 120); });
   selBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
   selBtn.addEventListener('click', function () {
     hideSel(); setOpen(true);
@@ -415,7 +418,7 @@
       : 'Explain this part of the page simply: "' + selText + '"';
     send(q);
   });
-  document.addEventListener('scroll', hideSel, true);
+  document.addEventListener('scroll', function () { var sel = window.getSelection(); if (!sel || !String(sel.toString()).trim()) hideSel(); }, true);
 
   /* chips restored from sessionStorage lose handlers: rebind by text */
   msgs.querySelectorAll('.ma-chip').forEach(function (b) {
