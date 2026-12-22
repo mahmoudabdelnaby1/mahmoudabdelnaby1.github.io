@@ -306,6 +306,22 @@
   function showPageCards() {
     if (pageCardsShown || history.length) return;
     pageCardsShown = true;
+    fetch(WORKER_URL.replace(/\/chat$/, '/related') + '?url=' + encodeURIComponent(location.pathname) + '&lang=' + pageLang)
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data && data.cards && data.cards.length) {
+          var cur = data.current || {};
+          addMsg(pageLang === 'ar' ? ('إنت واقف على «' + (cur.titleAr || cur.title) + '». دي أقرب حاجات لموضوعها بالظبط، أو قولي هدفك وأرشح لك الأنسب.') : ('You are on "' + cur.title + '". Here are the closest matches to its exact topic, or tell me your goal.'), 'bot');
+          addCards(data.cards, pageLang);
+          setTimeout(function () { msgs.scrollTop = 0; }, 450);
+          return true;
+        }
+        return false;
+      })
+      .then(function (done) { if (!done) localPageCards(); })
+      .catch(function () { localPageCards(); });
+  }
+  function localPageCards() {
     loadIndex().then(function (items) {
       var cur = null;
       items.forEach(function (it) { if (it.url_en === location.pathname || it.url_ar === location.pathname) cur = it; });
