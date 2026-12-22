@@ -67,7 +67,9 @@
     '.ma-chips{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:2px 0 4px}',
     '.ma-chip{border:1px solid rgba(125,240,197,.4);background:rgba(125,240,197,.08);color:#c9f7e3;border-radius:14px;padding:9px 12px;text-align:start;font:600 13px/1.4 inherit;cursor:pointer;transition:all .25s}',
     '.ma-chip:hover{background:rgba(125,240,197,.2);transform:translateY(-1px)}',
-    '.ma-cards{display:flex;flex-direction:column;gap:10px;align-self:stretch;animation:ma-in .4s cubic-bezier(.22,1,.36,1)}',
+    '.ma-cards{display:flex;flex-direction:column;gap:10px;align-self:stretch}',
+    '.ma-card{animation:ma-in .45s cubic-bezier(.22,1,.36,1) both}',
+    '.ma-card:nth-child(2){animation-delay:.08s}.ma-card:nth-child(3){animation-delay:.16s}.ma-card:nth-child(4){animation-delay:.24s}',
     '.ma-card{display:block;text-decoration:none;color:inherit;background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.03));border:1px solid rgba(220,236,247,.14);border-radius:18px;padding:14px 16px;transition:all .3s cubic-bezier(.22,1,.36,1)}',
     '.ma-card:hover{border-color:rgba(125,240,197,.55);transform:translateY(-2px);box-shadow:0 12px 30px rgba(0,0,0,.35)}',
     '.ma-badge{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.04em;color:#07111b;background:linear-gradient(90deg,#1fd0ff,#7df0c5);border-radius:999px;padding:3px 10px;margin-bottom:8px}',
@@ -92,7 +94,10 @@
     '@media(max-width:640px){#ma-panel{left:0;right:0;bottom:0;width:100%;max-width:none;height:min(88dvh,720px);max-height:88dvh;border-radius:24px 24px 0 0}' +
       '#ma-fab{bottom:80px;' + (isRTL ? 'left:16px;' : 'right:16px;') + '}' +
       '.ma-chips{grid-template-columns:1fr 1fr}.ma-head{padding:14px 16px}#ma-msgs{padding:14px}}',
-    '@media(prefers-reduced-motion:reduce){#ma-fab .ma-m::after{animation:none}.ma-msg,.ma-cards{animation:none}}'
+    '@media(prefers-reduced-motion:reduce){#ma-fab .ma-m::after{animation:none}.ma-msg,.ma-cards{animation:none}}',
+    '#ma-teaser{position:fixed;bottom:152px;' + (isRTL ? 'left:22px;' : 'right:22px;') + 'z-index:99989;max-width:250px;padding:12px 15px;border-radius:18px;border-end-start-radius:6px;background:linear-gradient(180deg,#12283e,#0a1826);color:#eef5fb;border:1px solid rgba(125,240,197,.4);box-shadow:0 18px 44px rgba(0,0,0,.5);font:600 13.5px/1.65 "Cairo","DM Sans",system-ui,sans-serif;cursor:pointer;opacity:0;transform:translateY(12px) scale(.96);pointer-events:none;transition:all .5s cubic-bezier(.22,1,.36,1)}',
+    '#ma-teaser.ma-show{opacity:1;transform:none;pointer-events:auto}',
+    '@media(max-width:640px){#ma-teaser{bottom:144px;' + (isRTL ? 'left:16px;' : 'right:16px;') + '}}'
   ].join('\n');
 
   var style = document.createElement('style');
@@ -294,7 +299,7 @@
     if (open) setTimeout(function () { input.focus(); }, 80);
     save();
   }
-  fab.addEventListener('click', function () { setOpen(true); loadIndex().catch(function(){}); });
+  fab.addEventListener('click', function () { teaser.classList.remove('ma-show'); setOpen(true); loadIndex().catch(function(){}); });
   root.querySelector('.ma-close').addEventListener('click', function () { setOpen(false); fab.focus(); });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && panel.classList.contains('ma-open')) { setOpen(false); fab.focus(); }
@@ -310,6 +315,18 @@
     input.style.height = Math.min(input.scrollHeight, 110) + 'px';
   });
 
+  var teaser = document.createElement('div');
+  teaser.id = 'ma-teaser';
+  teaser.textContent = pageLang === 'ar' ? 'أهلًا 👋 أنا مساعد محمود. قولي هدفك وأرشح لك أنسب حاجة من شغله.' : "Hi 👋 I'm Mahmoud's assistant. Tell me your goal and I'll point you to the best fit.";
+  root.appendChild(teaser);
+  teaser.addEventListener('click', function () { teaser.classList.remove('ma-show'); setOpen(true); loadIndex().catch(function(){}); });
+  try {
+    if (!sessionStorage.getItem('ma-teased')) {
+      setTimeout(function () {
+        if (!panel.classList.contains('ma-open')) { teaser.classList.add('ma-show'); sessionStorage.setItem('ma-teased','1'); setTimeout(function(){ teaser.classList.remove('ma-show'); }, 9000); }
+      }, 5000);
+    }
+  } catch (e) {}
   var restored = false;
   try {
     var saved = JSON.parse(sessionStorage.getItem('ma-state') || 'null');
