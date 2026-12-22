@@ -40,12 +40,12 @@
   var t = T[pageLang];
 
   var CSS = [
-    '#ma-fab{position:fixed;bottom:88px;' + (isRTL ? 'left:22px;' : 'right:22px;') + 'z-index:99990;display:flex;align-items:center;gap:10px;padding:10px 18px 10px 12px;border:1px solid rgba(125,240,197,.35);border-radius:999px;background:linear-gradient(135deg,#0f1c2c,#07111b);color:#eef5fb;font:600 15px/1 "Cairo","DM Sans",system-ui,sans-serif;cursor:pointer;box-shadow:0 14px 40px rgba(0,0,0,.45),0 0 0 1px rgba(31,208,255,.12) inset;transition:transform .35s cubic-bezier(.22,1,.36,1),box-shadow .35s}',
+    '#ma-fab{position:fixed;bottom:84px;' + (isRTL ? 'left:22px;' : 'right:22px;') + 'z-index:99990;display:flex;align-items:center;gap:10px;padding:10px 18px 10px 12px;border:1px solid rgba(125,240,197,.35);border-radius:999px;background:linear-gradient(135deg,#0f1c2c,#07111b);color:#eef5fb;font:600 15px/1 "Cairo","DM Sans",system-ui,sans-serif;cursor:pointer;box-shadow:0 14px 40px rgba(0,0,0,.45),0 0 0 1px rgba(31,208,255,.12) inset;transition:transform .35s cubic-bezier(.22,1,.36,1),box-shadow .35s}',
     '#ma-fab:hover{transform:translateY(-3px);box-shadow:0 20px 48px rgba(0,0,0,.5),0 0 24px rgba(84,224,206,.25)}',
     '#ma-fab .ma-m{position:relative;width:42px;height:42px;border-radius:50%;overflow:visible;flex:none;}',
     '#ma-fab .ma-m img,.ma-avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;background:radial-gradient(circle at 50% 35%,#1d3a52,#0a1826);border:2px solid rgba(125,240,197,.65)}',
     '@keyframes ma-pulse{0%{transform:scale(.92);opacity:.9}70%{transform:scale(1.18);opacity:0}100%{opacity:0}}',
-    '#ma-panel{position:fixed;bottom:88px;' + (isRTL ? 'left:22px;' : 'right:22px;') + 'z-index:99991;width:min(432px,calc(100vw - 32px));height:min(680px,calc(100dvh - 112px));max-height:calc(100dvh - 112px);display:flex;flex-direction:column;border-radius:26px;overflow:hidden;background:linear-gradient(180deg,rgba(13,25,40,.995),rgba(6,14,24,.995));border:1px solid rgba(125,240,197,.28);box-shadow:0 34px 90px rgba(0,0,0,.6),0 0 40px rgba(31,208,255,.10);color:#eef5fb;font-family:"Cairo","DM Sans",system-ui,sans-serif;opacity:0;transform:translateY(24px) scale(.97);pointer-events:none;transition:opacity .4s cubic-bezier(.22,1,.36,1),transform .4s cubic-bezier(.22,1,.36,1)}',
+    '#ma-panel{position:fixed;bottom:84px;' + (isRTL ? 'left:22px;' : 'right:22px;') + 'z-index:99991;width:min(432px,calc(100vw - 32px));height:min(700px,calc(100dvh - 96px));max-height:calc(100dvh - 96px);display:flex;flex-direction:column;border-radius:26px;overflow:hidden;background:linear-gradient(180deg,rgba(13,25,40,.995),rgba(6,14,24,.995));border:1px solid rgba(125,240,197,.28);box-shadow:0 34px 90px rgba(0,0,0,.6),0 0 40px rgba(31,208,255,.10);color:#eef5fb;font-family:"Cairo","DM Sans",system-ui,sans-serif;opacity:0;transform:translateY(24px) scale(.97);pointer-events:none;transition:opacity .4s cubic-bezier(.22,1,.36,1),transform .4s cubic-bezier(.22,1,.36,1)}',
     '#ma-panel.ma-open{opacity:1;transform:none;pointer-events:auto}',
     '#ma-panel::before{content:"";height:3px;background:linear-gradient(90deg,#1fd0ff,#7df0c5,#ffcf66);flex:none}',
     '.ma-head{display:flex;align-items:center;gap:14px;padding:13px 16px;border-bottom:1px solid rgba(125,240,197,.18);background:radial-gradient(120% 160% at 85% 0%,rgba(31,208,255,.16),transparent 55%),radial-gradient(100% 140% at 10% 0%,rgba(125,240,197,.12),transparent 50%),rgba(255,255,255,.03)}',
@@ -142,7 +142,7 @@
     try {
       sessionStorage.setItem('ma-state', JSON.stringify({
         open: panel.classList.contains('ma-open'),
-        html: msgs.innerHTML, history: history.slice(-20)
+        html: msgs.innerHTML, history: history.slice(-20), lang: pageLang
       }));
     } catch (e) { /* private mode */ }
   }
@@ -333,7 +333,7 @@
   var restored = false;
   try {
     var saved = JSON.parse(sessionStorage.getItem('ma-state') || 'null');
-    if (saved && saved.html) {
+    if (saved && saved.html && saved.lang === pageLang) {
       msgs.innerHTML = saved.html;
       history = saved.history || [];
       restored = true;

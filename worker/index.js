@@ -127,7 +127,7 @@ function tokenize(s) {
 }
 
 function retrieve(items, message, lang) {
-  const SYN = { clinic:'عيادات مرضي healthcare dental', bookings:'حجوزات حجز appointments', booking:'حجوزات حجز', store:'متجر ecommerce', sales:'مبيعات', cart:'سلات متروكه abandoned', ads:'اعلانات advertising', متجر:'store ecommerce shopify', مبيعات:'sales revenue conversion', سلات:'cart abandoned متروكه checkout', متروكه:'abandoned cart recovery', عياده:'clinic healthcare مرضي', حجوزات:'booking appointments', اعلانات:'ads advertising campaigns', السعوديه:'saudi ksa gulf', ابي:'عايز اريد', وش:'ايه ما' };
+  const SYN = { clinic:'عيادات مرضي healthcare dental', bookings:'حجوزات حجز appointments', booking:'حجوزات حجز', store:'متجر ecommerce', sales:'مبيعات', cart:'سلات متروكه abandoned', ads:'اعلانات advertising', متجر:'store ecommerce shopify', مبيعات:'sales revenue conversion', سلات:'cart abandoned متروكه checkout', متروكه:'abandoned cart recovery', عياده:'clinic healthcare مرضي', حجوزات:'booking appointments', اعلانات:'ads advertising campaigns', السعوديه:'saudi ksa gulf', ابي:'عايز اريد', وش:'ايه ما', هوك:'hook hooks خطافات', هووك:'hook hooks خطافات', هوكس:'hook hooks خطافات', خطاف:'hook hooks', خطافات:'hook hooks', ريلز:'reels short video', فيديو:'video reels' };
   let tokens = [...new Set(tokenize(message))];
   tokens.slice().forEach((t) => { if (SYN[t]) tokens = tokens.concat(tokenize(SYN[t])); });
   tokens = [...new Set(tokens)];
@@ -139,7 +139,8 @@ function retrieve(items, message, lang) {
     const desc = normalizeText(`${item.desc} ${item.descAr}`);
     let score = 0;
     for (const tok of tokens) {
-      if (title.includes(tok)) score += 3;
+      const hit = /^[a-z0-9]+$/.test(tok) ? new RegExp('\\b' + tok + '\\b').test(title) : title.includes(tok);
+      if (hit) score += 3;
       if (category.includes(tok)) score += 2;
       if (desc.includes(tok)) score += 1;
     }
