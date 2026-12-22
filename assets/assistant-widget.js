@@ -142,7 +142,7 @@
     try {
       sessionStorage.setItem('ma-state', JSON.stringify({
         open: panel.classList.contains('ma-open'),
-        html: msgs.innerHTML, history: history.slice(-20), lang: pageLang
+        html: msgs.innerHTML, history: history.slice(-20), lang: pageLang, path: location.pathname
       }));
     } catch (e) { /* private mode */ }
   }
@@ -212,7 +212,7 @@
           desc_en: it.desc_en || it.description_en || it.desc || it.description || it.intro || '',
           desc_ar: it.desc_ar || it.description_ar || '',
           url_en: it.url_en || it.url || '', url_ar: it.url_ar || '',
-          type: it.type || it.category || 'page',
+          type: it.type || it.category || 'page', category: it.category || '',
           _title: tokens((it.title_en || it.name || '') + ' ' + (it.title_ar || it.name_ar || '')),
           _body: tokens((it.desc_en || it.description || '') + ' ' + (it.desc_ar || '') + ' ' + (it.keywords || '') + ' ' + (it.category || ''))
         };
@@ -302,7 +302,21 @@
     if (open) setTimeout(function () { if(!history.length) msgs.scrollTop=0; input.focus(); }, 80);
     save();
   }
-  fab.addEventListener('click', function () { teaser.classList.remove('ma-show'); setOpen(true); loadIndex().catch(function(){}); });
+  var pageCardsShown = false;
+  function showPageCards() {
+    if (pageCardsShown || history.length) return;
+    pageCardsShown = true;
+    loadIndex().then(function (items) {
+      var cur = null;
+      items.forEach(function (it) { if (it.url_en === location.pathname || it.url_ar === location.pathname) cur = it; });
+      if (!cur) return;
+      var related = items.filter(function (it) { return it !== cur && it.category === cur.category && it.type === cur.type; }).slice(0, 3);
+      addMsg(pageLang === 'ar' ? ('إنت واقف على «' + (cur.title_ar || cur.title_en) + '». دي الصفحة وأقرب حاجات ليها، أو قولي هدفك وأرشح لك الأنسب.') : ('You are on "' + cur.title_en + '". Here it is with its closest matches, or tell me your goal.'), 'bot');
+      addCards([cur].concat(related), pageLang);
+      msgs.scrollTop = 0;
+    }).catch(function () {});
+  }
+  fab.addEventListener('click', function () { teaser.classList.remove('ma-show'); setOpen(true); showPageCards(); });
   root.querySelector('.ma-close').addEventListener('click', function () { setOpen(false); fab.focus(); });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && panel.classList.contains('ma-open')) { setOpen(false); fab.focus(); }
@@ -322,7 +336,7 @@
   teaser.id = 'ma-teaser';
   teaser.textContent = pageLang === 'ar' ? 'أهلًا 👋 أنا مساعد محمود. قولي هدفك وأرشح لك أنسب حاجة من شغله.' : "Hi 👋 I'm Mahmoud's assistant. Tell me your goal and I'll point you to the best fit.";
   root.appendChild(teaser);
-  teaser.addEventListener('click', function () { teaser.classList.remove('ma-show'); setOpen(true); loadIndex().catch(function(){}); });
+  teaser.addEventListener('click', function () { teaser.classList.remove('ma-show'); setOpen(true); showPageCards(); });
   try {
     if (!sessionStorage.getItem('ma-teased')) {
       setTimeout(function () {
@@ -333,7 +347,7 @@
   var restored = false;
   try {
     var saved = JSON.parse(sessionStorage.getItem('ma-state') || 'null');
-    if (saved && saved.html && saved.lang === pageLang) {
+    if (saved && saved.html && saved.lang === pageLang && saved.path === location.pathname) {
       msgs.innerHTML = saved.html;
       history = saved.history || [];
       restored = true;
