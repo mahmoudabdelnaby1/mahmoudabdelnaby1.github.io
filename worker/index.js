@@ -12,8 +12,8 @@ const ALLOWED_ORIGINS = new Set([
   'http://127.0.0.1:8000',
   'http://127.0.0.1:8787',
 ]);
-const PRIMARY_MODEL = '@cf/qwen/qwen3.8-27b';
-const FALLBACK_MODEL = '@cf/google/gemma-4-26b-a4b-it';
+const PRIMARY_MODEL = '@cf/google/gemma-4-26b-a4b-it';
+const FALLBACK_MODEL = '@cf/qwen/qwen3.8-27b';
 const MAX_MESSAGE_CHARS = 500;
 const MAX_HISTORY_TURNS = 6;
 
@@ -206,7 +206,7 @@ function contextBlock(items) {
 }
 
 async function runModel(env, model, messages) {
-  const out = await env.AI.run(model, { messages, max_tokens: 1600, temperature: 0.4, reasoning_effort: 'low' });
+  const out = await env.AI.run(model, { messages, max_tokens: 900, temperature: 0.4, reasoning_effort: 'low' });
   const text =
     (out && (out.response || out.result?.response)) ||
     out?.choices?.[0]?.message?.content ||
