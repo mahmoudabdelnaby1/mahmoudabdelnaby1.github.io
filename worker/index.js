@@ -128,7 +128,7 @@ function tokenize(s) {
 }
 
 function retrieve(items, message, lang) {
-  const SYN = { clinic:'عيادات مرضي healthcare dental', bookings:'حجوزات حجز appointments', booking:'حجوزات حجز', store:'متجر ecommerce', sales:'مبيعات', cart:'سلات متروكه abandoned', ads:'اعلانات advertising', متجر:'store ecommerce shopify', مبيعات:'sales revenue conversion', سلات:'cart abandoned متروكه checkout', متروكه:'abandoned cart recovery', عياده:'clinic healthcare مرضي', حجوزات:'booking appointments', اعلانات:'ads advertising campaigns', السعوديه:'saudi ksa gulf', ابي:'عايز اريد', وش:'ايه ما', هوك:'hook hooks خطافات', هووك:'hook hooks خطافات', هوكس:'hook hooks خطافات', خطاف:'hook hooks', خطافات:'hook hooks', ريلز:'reels short video', فيديو:'video reels' };
+  const SYN = { clinic:'عيادات مرضي healthcare dental', bookings:'حجوزات حجز appointments', booking:'حجوزات حجز', store:'متجر ecommerce', sales:'مبيعات', cart:'سلات متروكه abandoned', ads:'اعلانات advertising', متجر:'store ecommerce shopify', مبيعات:'sales revenue conversion', سلات:'cart abandoned متروكه checkout', متروكه:'abandoned cart recovery', عياده:'clinic healthcare مرضي', حجوزات:'booking appointments', اعلانات:'ads advertising campaigns', السعوديه:'saudi ksa gulf', ابي:'عايز اريد', وش:'ايه ما', هوك:'hook hooks خطافات', هووك:'hook hooks خطافات', هوكس:'hook hooks خطافات', خطاف:'hook hooks', خطافات:'hook hooks', ريلز:'reels short video', فيديو:'video reels', كريتيف:'creative ad', سكريبت:'script copywriting', اوتوميشن:'automation workflow', برومبت:'prompt', لاندنج:'landing page', فنل:'funnel', كوبي:'copywriting ad copy', اعلان:'ad advertising creative', اعلانات:'ads advertising', حمله:'campaign ads', استهداف:'targeting audience', ريتارجتنج:'retargeting remarketing', بيكسل:'pixel tracking capi', تتبع:'tracking attribution analytics', تحويلات:'conversions cro', ليدز:'leads lead generation', عملاء:'customers leads clients', محتوى:'content social media', سوشيال:'social media content', انستجرام:'instagram', تيك:'tiktok', يوتيوب:'youtube', جوجل:'google ads search', ميتا:'meta facebook ads', سناب:'snapchat', لينكد:'linkedin', ايميل:'email marketing', واتساب:'whatsapp', متجر:'store ecommerce shopify salla zid', منتج:'product ecommerce', سعر:'pricing offer', عروض:'offers pricing discount', براند:'brand branding', هوية:'brand identity', تحليل:'analytics analysis audit', منافسين:'competitors competitor research', سوق:'market research', نمو:'growth scaling', توسع:'scaling growth', ميزانيه:'budget ads spend', تكلفة:'cost cpa cpl', ارباح:'profit revenue roas', خساره:'loss waste budget', };
   let tokens = [...new Set(tokenize(message))];
   tokens.slice().forEach((t) => { if (SYN[t]) tokens = tokens.concat(tokenize(SYN[t])); });
   tokens = [...new Set(tokens)];
@@ -140,7 +140,10 @@ function retrieve(items, message, lang) {
     const desc = normalizeText(`${item.desc} ${item.descAr}`);
     let score = 0;
     for (const tok of tokens) {
-      const hit = /^[a-z0-9]+$/.test(tok) ? new RegExp('\\b' + tok + '\\b').test(title) : title.includes(tok);
+      const titleWords = title.split(' ');
+      const hit = /^[a-z0-9]+$/.test(tok)
+        ? titleWords.some((w) => w === tok || (tok.length >= 5 && (w.startsWith(tok.slice(0, -1)) || tok.startsWith(w.slice(0, -1)))))
+        : title.includes(tok) || titleWords.some((w) => tok.length >= 4 && (w.startsWith(tok) || tok.startsWith(w)));
       if (hit) score += 3;
       if (category.includes(tok)) score += 2;
       if (desc.includes(tok)) score += 1;
