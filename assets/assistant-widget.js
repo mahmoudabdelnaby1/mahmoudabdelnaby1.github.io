@@ -220,7 +220,7 @@
       return indexCache;
     });
   }
-  var SYN = { clinic:'عيادات مرضي healthcare dental medical', clinics:'عيادات مرضي healthcare', booking:'حجوزات حجز appointments', bookings:'حجوزات حجز appointments', store:'متجر ecommerce shop', sales:'مبيعات revenue', cart:'سلات متروكه abandoned', ads:'اعلانات advertising campaigns', عياده:'clinic healthcare مرضي', عيادات:'clinic healthcare مرضي', حجوزات:'booking appointments حجز', متجر:'store ecommerce', مبيعات:'sales revenue', سلات:'cart abandoned متروكه', اعلانات:'ads advertising' };
+  var SYN = { clinic:'عيادات مرضي healthcare dental medical', clinics:'عيادات مرضي healthcare', booking:'حجوزات حجز appointments', bookings:'حجوزات حجز appointments', store:'متجر ecommerce shop', sales:'مبيعات revenue', cart:'سلات متروكه abandoned', ads:'اعلانات advertising campaigns', عياده:'clinic healthcare مرضي', عيادات:'clinic healthcare مرضي', حجوزات:'booking appointments حجز', متجر:'store ecommerce', مبيعات:'sales revenue', سلات:'cart abandoned متروكه', اعلانات:'ads advertising', هوك:'hook hooks خطافات', هووك:'hook hooks خطافات', هوكس:'hook hooks خطافات', خطافات:'hook hooks' };
   function localSearch(query) {
     return loadIndex().then(function (items) {
       var q = tokens(query);
