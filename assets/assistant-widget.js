@@ -504,11 +504,11 @@
     }
     host.innerHTML = menuHtml;
     host.querySelectorAll('.ma-pill').forEach(function(el){
-      el.style.setProperty('height','42px','important');
-      el.style.setProperty('min-height','42px','important');
-      el.style.setProperty('padding','0 22px','important');
-      el.style.setProperty('font-size','14.5px','important');
-      el.style.setProperty('line-height','42px','important');
+      var mh=window.innerWidth<=640?'34px':'42px'; el.style.setProperty('height',mh,'important');
+      el.style.setProperty('min-height',mh,'important');
+      el.style.setProperty('padding',window.innerWidth<=640?'0 13px':'0 22px','important');
+      el.style.setProperty('font-size',window.innerWidth<=640?'12.5px':'14.5px','important');
+      el.style.setProperty('line-height',mh,'important');
       el.style.setProperty('display','inline-flex','important');
       el.style.setProperty('align-items','center','important');
       el.style.setProperty('margin','0','important');
