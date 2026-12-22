@@ -4,7 +4,7 @@
    empty = local semantic-ish fallback over /assets/assistant-index.json. */
 (function () {
   'use strict';
-  var WORKER_URL = '';
+  var WORKER_URL = 'https://mahmoud-assistant.mahmoudabdelnabyrizk.workers.dev/chat';
   var INDEX_URL = '/assets/assistant-index.json';
   var WHATSAPP = 'https://wa.me/201205904700';
 
