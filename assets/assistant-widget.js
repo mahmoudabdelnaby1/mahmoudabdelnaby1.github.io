@@ -359,7 +359,16 @@
     addMsg(t.welcome, 'bot');
     var chips = document.createElement('div');
     chips.className = 'ma-chips';
-    t.chips.forEach(function (c) {
+    var seg = location.pathname.replace(/^\/ar\//, '/').split('/')[1] || '';
+    var ctxChips = {
+      assistants: pageLang === 'ar' ? ['اشرح لي المساعد ده', 'مساعدين شبهه', 'ينفع لهدفي؟', 'أكلم محمود مباشرة'] : ['Explain this assistant', 'Similar assistants', 'Fit for my goal?', 'Talk to Mahmoud'],
+      apps: pageLang === 'ar' ? ['اشرح لي الأداة دي', 'أدوات شبهها', 'تنفع لهدفي؟', 'أكلم محمود مباشرة'] : ['Explain this tool', 'Similar tools', 'Fit for my goal?', 'Talk to Mahmoud'],
+      blog: pageLang === 'ar' ? ['لخص لي المقال ده', 'مقالات شبهه', 'أطبقه على شغلي إزاي؟', 'أكلم محمود مباشرة'] : ['Summarize this article', 'Similar articles', 'Apply to my business?', 'Talk to Mahmoud'],
+      frameworks: pageLang === 'ar' ? ['اشرح لي الإطار ده', 'أطر شبهه', 'ينفع لهدفي؟', 'أكلم محمود مباشرة'] : ['Explain this framework', 'Similar frameworks', 'Fit for my goal?', 'Talk to Mahmoud'],
+      skills: pageLang === 'ar' ? ['اشرح لي المهارة دي', 'مهارات شبهها', 'تنفع لهدفي؟', 'أكلم محمود مباشرة'] : ['Explain this skill', 'Similar skills', 'Fit for my goal?', 'Talk to Mahmoud'],
+      playbooks: pageLang === 'ar' ? ['اشرح لي الدليل ده', 'أدلة شبهه', 'ينفع لهدفي؟', 'أكلم محمود مباشرة'] : ['Explain this playbook', 'Similar playbooks', 'Fit for my goal?', 'Talk to Mahmoud']
+    };
+    (ctxChips[seg] || t.chips).forEach(function (c) {
       var b = document.createElement('button');
       b.className = 'ma-chip'; b.type = 'button'; b.textContent = c;
       b.addEventListener('click', function () { chips.remove(); send(c); });
