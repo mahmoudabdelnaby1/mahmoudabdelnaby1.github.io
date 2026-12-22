@@ -61,7 +61,7 @@
     '.ma-close:hover{background:rgba(255,255,255,.13)}',
     '#ma-msgs>*{flex:none}',
     '#ma-msgs{flex:1;min-height:0;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px;background:radial-gradient(90% 55% at 100% 0%,rgba(31,208,255,.07),transparent 60%),radial-gradient(80% 50% at 0% 100%,rgba(125,240,197,.06),transparent 55%);scrollbar-width:thin;scrollbar-color:rgba(125,240,197,.4) transparent}',
-    '.ma-msg{max-width:86%;padding:12px 15px;border-radius:18px;font-size:14.5px;line-height:1.75;white-space:pre-wrap;word-break:break-word;animation:ma-in .35s cubic-bezier(.22,1,.36,1)}',
+    '.ma-wabtn{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:12px;padding:12px 18px;border-radius:999px;background:linear-gradient(135deg,#25d366,#128c7e);color:#fff!important;font-weight:700;font-size:14.5px;text-decoration:none!important;box-shadow:0 8px 24px rgba(37,211,102,.35);transition:transform .2s}.ma-wabtn:hover{transform:translateY(-1px)}.ma-msg{max-width:86%;padding:12px 15px;border-radius:18px;font-size:14.5px;line-height:1.75;white-space:pre-wrap;word-break:break-word;animation:ma-in .35s cubic-bezier(.22,1,.36,1)}',
     '@keyframes ma-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}',
     '.ma-msg.ma-bot{align-self:flex-start;background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.04));border:1px solid rgba(220,236,247,.16);border-inline-start:3px solid rgba(84,224,206,.75);border-end-start-radius:6px;box-shadow:0 10px 26px rgba(0,0,0,.28)}',
     '.ma-msg.ma-user{align-self:flex-end;background:linear-gradient(135deg,#1fd0ff,#2fd8b8);color:#04222b;font-weight:700;border-end-end-radius:6px;box-shadow:0 10px 26px rgba(31,208,255,.22)}',
@@ -149,7 +149,14 @@
   function addMsg(text, who) {
     var d = document.createElement('div');
     d.className = 'ma-msg ' + (who === 'user' ? 'ma-user' : 'ma-bot');
-    d.textContent = text;
+    if (who !== 'user' && /wa\.me|واتساب|WhatsApp/i.test(text)) {
+      var clean = text.replace(/https?:\/\/wa\.me\/\S+/g, '').trim();
+      d.textContent = clean;
+      var wa = document.createElement('a');
+      wa.className = 'ma-wabtn'; wa.href = WHATSAPP; wa.target = '_blank'; wa.rel = 'noopener';
+      wa.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.2 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.2-4.7-4.1-4.9-4.3-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2.1 1c.3.2.5.3.6.4 0 .1 0 .7-.2 1.2Z"/></svg><span>' + (lang === 'ar' ? 'كلّم محمود على واتساب' : 'Chat with Mahmoud on WhatsApp') + '</span>';
+      d.appendChild(wa);
+    } else d.textContent = text;
     msgs.appendChild(d); scrollDown(); save();
     return d;
   }
