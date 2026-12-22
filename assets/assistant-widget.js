@@ -55,6 +55,7 @@
     '.ma-dot{width:8px;height:8px;border-radius:50%;background:#7df0c5;box-shadow:0 0 8px #7df0c5}',
     '.ma-close{margin-inline-start:auto;width:36px;height:36px;border-radius:12px;border:1px solid rgba(220,236,247,.16);background:rgba(255,255,255,.05);color:#eef5fb;font-size:17px;cursor:pointer;transition:background .25s}',
     '.ma-close:hover{background:rgba(255,255,255,.13)}',
+    '#ma-msgs>*{flex:none}',
     '#ma-msgs{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:12px;scrollbar-width:thin;scrollbar-color:rgba(125,240,197,.4) transparent}',
     '.ma-msg{max-width:86%;padding:12px 15px;border-radius:18px;font-size:14.5px;line-height:1.75;white-space:pre-wrap;word-break:break-word;animation:ma-in .35s cubic-bezier(.22,1,.36,1)}',
     '@keyframes ma-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}',
@@ -168,7 +169,9 @@
     return d;
   }
   function detectLang(text) {
-    return /[\u0600-\u06FF]/.test(text) ? 'ar' : pageLang;
+    if (/[\u0600-\u06FF]/.test(text)) return 'ar';
+    if (/[A-Za-z]{2,}/.test(text)) return 'en';
+    return pageLang;
   }
 
   /* ---------- local fallback search ---------- */
@@ -204,9 +207,11 @@
       return indexCache;
     });
   }
+  var SYN = { clinic:'عيادات مرضي healthcare dental medical', clinics:'عيادات مرضي healthcare', booking:'حجوزات حجز appointments', bookings:'حجوزات حجز appointments', store:'متجر ecommerce shop', sales:'مبيعات revenue', cart:'سلات متروكه abandoned', ads:'اعلانات advertising campaigns', عياده:'clinic healthcare مرضي', عيادات:'clinic healthcare مرضي', حجوزات:'booking appointments حجز', متجر:'store ecommerce', مبيعات:'sales revenue', سلات:'cart abandoned متروكه', اعلانات:'ads advertising' };
   function localSearch(query) {
     return loadIndex().then(function (items) {
       var q = tokens(query);
+      q.slice().forEach(function(w){ if (SYN[w]) q = q.concat(tokens(SYN[w])); });
       var scored = items.map(function (it) {
         var score = 0;
         q.forEach(function (w) {
@@ -224,10 +229,10 @@
   function answerLocal(text, lang) {
     return localSearch(text).then(function (scored) {
       var L = T[lang];
-      if (scored.length && scored[0].score >= 3) {
+      if (scored.length && scored[0].score >= 6) {
         addMsg(scored.length === 1 ? L.foundOne : L.found, 'bot');
         addCards(scored.slice(0, 4).map(function (x) { return x.it; }), lang);
-      } else if (scored.length) {
+      } else if (scored.length && scored[0].score >= 3) {
         addMsg(L.none, 'bot');
         addCards(scored.slice(0, 3).map(function (x) { return x.it; }), lang);
       } else {
@@ -272,7 +277,7 @@
     if (open) setTimeout(function () { input.focus(); }, 80);
     save();
   }
-  fab.addEventListener('click', function () { setOpen(true); });
+  fab.addEventListener('click', function () { setOpen(true); loadIndex().catch(function(){}); });
   root.querySelector('.ma-close').addEventListener('click', function () { setOpen(false); fab.focus(); });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && panel.classList.contains('ma-open')) { setOpen(false); fab.focus(); }
