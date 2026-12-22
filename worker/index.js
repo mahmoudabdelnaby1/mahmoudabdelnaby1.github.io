@@ -234,6 +234,13 @@ export default {
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders(request) });
     }
+    if (url.pathname === '/embed' && request.method === 'POST') {
+      const b = await request.json().catch(() => null);
+      const texts = Array.isArray(b?.texts) ? b.texts.slice(0, 50).map((t) => String(t).slice(0, 500)) : [];
+      if (!texts.length) return jsonResponse(request, { error: 'texts_required' }, 400);
+      const out = await env.AI.run('@cf/baai/bge-m3', { text: texts });
+      return jsonResponse(request, { vectors: out.data });
+    }
     if (url.pathname !== '/chat') {
       return jsonResponse(request, { error: 'not_found' }, 404);
     }
