@@ -14,9 +14,9 @@
   var T = {
     ar: {
       fab: 'اسأل المساعد', name: 'مساعد محمود', online: 'متصل الآن',
-      welcome: 'أهلًا بيك 👋 أنا مساعد محمود الشخصي. قولي هدفك أو مشكلتك بكلامك العادي، وأنا أرشح لك أنسب حاجة من شغله على طول.',
+      welcome: 'أهلًا بيك 👋 أنا مساعد محمود. قولي هدفك بكلامك العادي وأرشح لك الأنسب.',
       placeholder: 'اكتب سؤالك هنا…', send: 'إرسال', close: 'إغلاق', open: 'فتح مساعد محمود',
-      chips: ['عايز أزود مبيعات متجري الإلكتروني', 'عندي عيادة وعايز حجوزات أكتر', 'إيه أقوى أدوات الإعلانات عندك؟', 'عايز أتكلم مع محمود مباشرة'],
+      chips: ['أزود مبيعات متجري', 'حجوزات عيادة أكتر', 'أقوى أدوات إعلانات؟', 'أكلم محمود مباشرة'],
       found: 'تمام، فهمت عليك. دي أقرب حاجات عند محمود للي بتدور عليه، بص عليها:',
       foundOne: 'أقرب حاجة لطلبك عند محمود هي دي:',
       none: 'بصراحة الحاجة دي بالظبط مش موجودة عند محمود، بس دي أقرب بدائل ممكن تنفعك. ولو عايز حل متفصل عليك، كلمه واتساب وهو هيظبطك.',
@@ -26,9 +26,9 @@
     },
     en: {
       fab: 'Ask AI', name: "Mahmoud's Assistant", online: 'Online now',
-      welcome: "Hi 👋 I'm Mahmoud's assistant. Ask about any service or tool and I'll find your closest match.",
+      welcome: "Hi 👋 I'm Mahmoud's assistant. Tell me your goal and I'll find your best fit.",
       placeholder: 'Type your question…', send: 'Send', close: 'Close', open: "Open Mahmoud's assistant",
-      chips: ['I want more sales for my online store', 'I run a clinic and need more bookings', 'What are your strongest ad tools?', 'I want to talk to Mahmoud directly'],
+      chips: ['More sales for my store', 'More clinic bookings', 'Strongest ad tools?', 'Talk to Mahmoud'],
       found: 'I found things very close to what you asked about — here are the closest:',
       foundOne: 'The closest match to your request is this:',
       none: "I couldn't find an exact match in Mahmoud's library, but these are the closest things that may help. For a tailored solution, message Mahmoud directly on WhatsApp.",
