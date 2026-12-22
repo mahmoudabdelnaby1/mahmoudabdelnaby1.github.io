@@ -487,7 +487,7 @@
       lib.map(function(i){ return '<a href="'+i[1]+'">'+i[0]+'</a>'; }).join('') + '</span></span>' +
       '<button type="button" class="ma-pill ma-search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="flex:none"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg> ' + (ar?'ابحث':'Search') + '</button>' +
       '<a class="ma-pill" href="' + (ar?'/':'/ar/') + '">' + (ar?'English':'عربي') + '</a>' +
-      '<a class="ma-pill ma-wa" href="https://wa.me/201205904700" target="_blank" rel="noopener">WhatsApp</a>';
+      '<a class="ma-pill ma-wa" href="https://wa.me/201205904700" target="_blank" rel="noopener">' + (ar ? 'واتساب' : 'WhatsApp') + '</a>';
     var headerNav = document.querySelector('header .nav, header nav, .topbar .nav, .framework-topbar nav, .framework-topbar .nav');
     var host;
     if (headerNav) { host = headerNav; }
