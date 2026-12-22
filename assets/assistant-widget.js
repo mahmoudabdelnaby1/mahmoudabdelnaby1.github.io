@@ -287,7 +287,7 @@
     var typing = showTyping();
     function done() { typing.remove(); busy = false; sendBtn.disabled = false; save(); }
     if (WORKER_URL) {
-      fetch(WORKER_URL, {
+      fetch(WORKER_URL, { signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined,
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: text, lang: lang, history: history.slice(-10), page: { url: location.pathname, title: document.title, h1: (document.querySelector('h1')||{}).textContent || '', excerpt: (document.querySelector('main')||document.body).innerText.replace(/\s+/g,' ').slice(0,1800) } })
       }).then(function (r) {
