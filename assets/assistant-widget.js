@@ -512,6 +512,8 @@
       el.style.setProperty('margin','0','important');
       el.style.setProperty('line-height','1.3','important');
       el.style.setProperty('height','auto','important');
+      el.style.setProperty('display','block','important');
+      el.style.setProperty('box-shadow','none','important');
     });
     var libBtn = host.querySelector('.ma-lib > button');
     libBtn.addEventListener('click', function(e){ e.stopPropagation(); host.querySelector('.ma-lib').classList.toggle('ma-lib-open'); });
