@@ -20,6 +20,7 @@
       found: 'لقيت لك حاجات قريبة جدًا من اللي بتسأل عنه، دي أقربها:',
       foundOne: 'أقرب حاجة لطلبك عند محمود هي دي:',
       none: 'مش لاقي حاجة مطابقة تمامًا لطلبك في مكتبة محمود، بس دي أقرب حاجات ممكن تفيدك. ولو حابب حل مخصص، كلم محمود مباشرة على واتساب.',
+      nonePlain: 'الحاجة دي مش موجودة في مكتبة محمود. جرّب توصف هدفك التسويقي بكلمات تانية، أو كلم محمود مباشرة على واتساب وهيساعدك.',
       whatsapp: 'كلّم محمود على واتساب', openItem: 'افتح', typing: 'بيفكر…',
       types: { assistant: 'مساعد ذكاء اصطناعي', app: 'أداة', playbook: 'دليل عملي', framework: 'إطار عمل', skill: 'مهارة', blog: 'مقال', page: 'صفحة', service: 'خدمة' }
     },
@@ -31,6 +32,7 @@
       found: 'I found things very close to what you asked about — here are the closest:',
       foundOne: 'The closest match to your request is this:',
       none: "I couldn't find an exact match in Mahmoud's library, but these are the closest things that may help. For a tailored solution, message Mahmoud directly on WhatsApp.",
+      nonePlain: "That isn't in Mahmoud's library. Try describing your marketing goal in other words, or message Mahmoud directly on WhatsApp.",
       whatsapp: 'Message Mahmoud on WhatsApp', openItem: 'Open', typing: 'Thinking…',
       types: { assistant: 'AI Assistant', app: 'Tool', playbook: 'Playbook', framework: 'Framework', skill: 'Skill', blog: 'Article', page: 'Page', service: 'Service' }
     }
@@ -45,7 +47,7 @@
     '@keyframes ma-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}',
     '#ma-fab .ma-m::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid rgba(125,240,197,.55);animation:ma-pulse 2.4s ease-out infinite}',
     '@keyframes ma-pulse{0%{transform:scale(.92);opacity:.9}70%{transform:scale(1.18);opacity:0}100%{opacity:0}}',
-    '#ma-panel{position:fixed;bottom:88px;' + (isRTL ? 'left:22px;' : 'right:22px;') + 'z-index:99991;width:400px;max-width:calc(100vw - 24px);height:min(620px,calc(100dvh - 124px));display:flex;flex-direction:column;border-radius:26px;overflow:hidden;background:linear-gradient(180deg,rgba(15,28,44,.97),rgba(7,17,27,.98));border:1px solid rgba(125,240,197,.28);box-shadow:0 34px 90px rgba(0,0,0,.6),0 0 40px rgba(31,208,255,.10);color:#eef5fb;font-family:"Cairo","DM Sans",system-ui,sans-serif;opacity:0;transform:translateY(24px) scale(.97);pointer-events:none;transition:opacity .4s cubic-bezier(.22,1,.36,1),transform .4s cubic-bezier(.22,1,.36,1)}',
+    '#ma-panel{position:fixed;bottom:88px;' + (isRTL ? 'left:22px;' : 'right:22px;') + 'z-index:99991;width:min(400px,calc(100vw - 32px));height:min(640px,calc(100dvh - 124px));max-height:calc(100dvh - 124px);display:flex;flex-direction:column;border-radius:26px;overflow:hidden;background:linear-gradient(180deg,rgba(13,25,40,.995),rgba(6,14,24,.995));border:1px solid rgba(125,240,197,.28);box-shadow:0 34px 90px rgba(0,0,0,.6),0 0 40px rgba(31,208,255,.10);color:#eef5fb;font-family:"Cairo","DM Sans",system-ui,sans-serif;opacity:0;transform:translateY(24px) scale(.97);pointer-events:none;transition:opacity .4s cubic-bezier(.22,1,.36,1),transform .4s cubic-bezier(.22,1,.36,1)}',
     '#ma-panel.ma-open{opacity:1;transform:none;pointer-events:auto}',
     '#ma-panel::before{content:"";height:3px;background:linear-gradient(90deg,#1fd0ff,#7df0c5,#ffcf66);flex:none}',
     '.ma-head{display:flex;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid rgba(220,236,247,.12);background:rgba(255,255,255,.03)}',
@@ -56,13 +58,13 @@
     '.ma-close{margin-inline-start:auto;width:36px;height:36px;border-radius:12px;border:1px solid rgba(220,236,247,.16);background:rgba(255,255,255,.05);color:#eef5fb;font-size:17px;cursor:pointer;transition:background .25s}',
     '.ma-close:hover{background:rgba(255,255,255,.13)}',
     '#ma-msgs>*{flex:none}',
-    '#ma-msgs{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:12px;scrollbar-width:thin;scrollbar-color:rgba(125,240,197,.4) transparent}',
+    '#ma-msgs{flex:1;min-height:0;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:12px;scrollbar-width:thin;scrollbar-color:rgba(125,240,197,.4) transparent}',
     '.ma-msg{max-width:86%;padding:12px 15px;border-radius:18px;font-size:14.5px;line-height:1.75;white-space:pre-wrap;word-break:break-word;animation:ma-in .35s cubic-bezier(.22,1,.36,1)}',
     '@keyframes ma-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}',
     '.ma-msg.ma-bot{align-self:flex-start;background:rgba(255,255,255,.06);border:1px solid rgba(220,236,247,.12);border-end-start-radius:6px}',
     '.ma-msg.ma-user{align-self:flex-end;background:linear-gradient(135deg,#14a89a,#1d7f8c);color:#fff;border-end-end-radius:6px}',
-    '.ma-chips{display:flex;flex-wrap:wrap;gap:8px;padding:2px 0 4px}',
-    '.ma-chip{border:1px solid rgba(125,240,197,.4);background:rgba(125,240,197,.08);color:#c9f7e3;border-radius:999px;padding:8px 14px;font:600 13px/1.4 inherit;cursor:pointer;transition:all .25s}',
+    '.ma-chips{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:2px 0 4px}',
+    '.ma-chip{border:1px solid rgba(125,240,197,.4);background:rgba(125,240,197,.08);color:#c9f7e3;border-radius:14px;padding:9px 12px;text-align:start;font:600 13px/1.4 inherit;cursor:pointer;transition:all .25s}',
     '.ma-chip:hover{background:rgba(125,240,197,.2);transform:translateY(-1px)}',
     '.ma-cards{display:flex;flex-direction:column;gap:10px;align-self:stretch;animation:ma-in .4s cubic-bezier(.22,1,.36,1)}',
     '.ma-card{display:block;text-decoration:none;color:inherit;background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.03));border:1px solid rgba(220,236,247,.14);border-radius:18px;padding:14px 16px;transition:all .3s cubic-bezier(.22,1,.36,1)}',
@@ -85,8 +87,10 @@
     '#ma-send:hover{transform:translateY(-2px)}#ma-send:disabled{opacity:.45;cursor:default;transform:none}',
     '.ma-wa{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:11px;padding:11px;border-radius:14px;background:rgba(37,211,102,.13);border:1px solid rgba(37,211,102,.45);color:#8ff0b3;text-decoration:none;font-weight:800;font-size:14px;transition:background .25s}',
     '.ma-wa:hover{background:rgba(37,211,102,.22)}',
-    '@media(max-width:640px){#ma-panel{inset:0;width:100%;max-width:none;height:100dvh;border-radius:0;bottom:0}' +
-      '#ma-fab{bottom:80px;' + (isRTL ? 'left:16px;' : 'right:16px;') + '}}',
+    '@media(max-width:1024px){#ma-panel{width:min(420px,calc(100vw - 32px));height:min(640px,calc(100dvh - 124px))}}',
+    '@media(max-width:640px){#ma-panel{left:0;right:0;bottom:0;width:100%;max-width:none;height:min(88dvh,720px);max-height:88dvh;border-radius:24px 24px 0 0}' +
+      '#ma-fab{bottom:80px;' + (isRTL ? 'left:16px;' : 'right:16px;') + '}' +
+      '.ma-chips{grid-template-columns:1fr 1fr}.ma-head{padding:14px 16px}#ma-msgs{padding:14px}}',
     '@media(prefers-reduced-motion:reduce){#ma-fab .ma-m::after{animation:none}.ma-msg,.ma-cards{animation:none}}'
   ].join('\n');
 
@@ -236,7 +240,7 @@
         addMsg(L.none, 'bot');
         addCards(scored.slice(0, 3).map(function (x) { return x.it; }), lang);
       } else {
-        addMsg(L.none, 'bot');
+        addMsg(L.nonePlain || L.none, 'bot');
       }
     }).catch(function () { addMsg(T[lang].none, 'bot'); });
   }
