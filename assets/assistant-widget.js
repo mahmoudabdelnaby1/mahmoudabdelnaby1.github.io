@@ -65,7 +65,7 @@
     '@keyframes ma-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}',
     '.ma-msg.ma-bot{align-self:flex-start;background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.04));border:1px solid rgba(220,236,247,.16);border-inline-start:3px solid rgba(84,224,206,.75);border-end-start-radius:6px;box-shadow:0 10px 26px rgba(0,0,0,.28)}',
     '.ma-msg.ma-user{align-self:flex-end;background:linear-gradient(135deg,#1fd0ff,#2fd8b8);color:#04222b;font-weight:700;border-end-end-radius:6px;box-shadow:0 10px 26px rgba(31,208,255,.22)}',
-    '.ma-chips{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:2px 0 4px}',
+    '.ma-pageintro{position:relative;overflow:hidden;border:1px solid rgba(125,240,197,.30);border-radius:20px;padding:16px 18px;background:radial-gradient(180px 90px at 0% 0%,rgba(49,208,255,.22),transparent 60%),radial-gradient(180px 90px at 100% 100%,rgba(125,240,197,.18),transparent 60%),linear-gradient(155deg,rgba(255,255,255,.07),rgba(255,255,255,.02));box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 16px 36px rgba(0,0,0,.36)}','.ma-pageintro .ma-pi-label{display:inline-flex;align-items:center;gap:7px;font:700 10.5px/1 inherit;letter-spacing:.14em;text-transform:uppercase;color:#7df0c5;margin-bottom:9px}','.ma-pageintro .ma-pi-label::before{content:"";width:7px;height:7px;border-radius:50%;background:linear-gradient(135deg,#31d0ff,#7df0c5);box-shadow:0 0 10px rgba(125,240,197,.95)}','.ma-pageintro h4{margin:0 0 7px;font:800 16.5px/1.35 inherit;background:linear-gradient(90deg,#fff,#b9ffe6);-webkit-background-clip:text;background-clip:text;color:transparent}','.ma-pageintro p{margin:0;font:500 13px/1.65 inherit;color:#c7e8dc}',
     '.ma-chip{position:relative;border:1px solid rgba(125,240,197,.22);background:radial-gradient(120px 60px at 0% 0%,rgba(49,208,255,.20),transparent 60%),radial-gradient(120px 60px at 100% 100%,rgba(125,240,197,.16),transparent 60%),linear-gradient(155deg,rgba(255,255,255,.08),rgba(255,255,255,.02));box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 14px 30px rgba(0,0,0,.38);color:#f2fff9;border-radius:18px;padding:14px 14px 14px 38px;text-align:start;font:700 13px/1.4 inherit;cursor:pointer;transition:transform .25s,border-color .25s,box-shadow .25s;overflow:hidden;min-height:54px;display:flex;align-items:center}.ma-chip::before{content:"";position:absolute;inset-inline-start:13px;top:50%;width:16px;height:16px;border-radius:50%;transform:translateY(-50%);background:radial-gradient(circle at 35% 35%,#d9fff1,#31d0ff 55%,#0b3b4d);box-shadow:0 0 0 4px rgba(125,240,197,.14),0 0 16px rgba(49,208,255,.75)}.ma-chip::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.16) 50%,transparent 70%);transform:translateX(-130%);transition:transform .65s}[dir=rtl] .ma-chip{padding:14px 38px 14px 14px}',
     '.ma-chip:hover{border-color:rgba(125,240,197,.75);transform:translateY(-2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 16px 32px rgba(0,0,0,.4),0 0 0 1px rgba(125,240,197,.15),0 8px 28px rgba(49,208,255,.18)}.ma-chip:hover::after{transform:translateX(120%)}.ma-chip:active{transform:translateY(0) scale(.985)}',
     '.ma-cards{display:flex;flex-direction:column;gap:10px;align-self:stretch}',
@@ -311,12 +311,13 @@
       .then(function (data) {
         if (data && data.cards && data.cards.length) {
           var cur = data.current || {};
-          addMsg(pageLang === 'ar' ? ('إنت واقف على «' + (cur.titleAr || cur.title) + '». دي أقرب حاجات لموضوعها بالظبط، أو قولي هدفك وأرشح لك الأنسب.') : ('You are on "' + cur.title + '". Here are the closest matches to its exact topic, or tell me your goal.'), 'bot');
+          var intro = document.createElement('div');
+          intro.className = 'ma-pageintro';
+          intro.innerHTML = '<span class="ma-pi-label">' + (pageLang === 'ar' ? 'إنت واقف على' : 'You are viewing') + '</span>' +
+            '<h4>' + esc(pageLang === 'ar' ? (cur.titleAr || cur.title) : cur.title) + '</h4>' +
+            '<p>' + (pageLang === 'ar' ? 'دي أقرب حاجات لموضوعها بالظبط. اسألني عنها، أو قولي هدفك وأرشح لك الأنسب.' : 'Here are the closest matches to its exact topic. Ask me about it, or tell me your goal and I will point you to the best fit.') + '</p>';
+          msgs.appendChild(intro);
           addCards(data.cards, pageLang);
-          var chipTexts = pageLang === 'ar'
-            ? ['دي بتعمل إيه؟', 'كل اللي متعلق بيها', 'أستخدمها لهدفي إزاي؟', 'أكلم محمود مباشرة']
-            : ['What does this do?', 'Everything related to it', 'Use it for my goal?', 'Talk to Mahmoud'];
-          msgs.querySelectorAll('.ma-chip').forEach(function (b, i) { if (chipTexts[i]) b.textContent = chipTexts[i]; });
           setTimeout(function () { msgs.scrollTop = 0; }, 750);
           return true;
         }
@@ -334,7 +335,12 @@
       var related = items.filter(function (it) { return it !== cur && it.type === cur.type; })
         .map(function (it) { var sc = (it.category === cur.category ? 2 : 0); (it._title || []).forEach(function (w) { if (curToks[w]) sc += 3; }); (it._body || []).forEach(function (w) { if (curToks[w]) sc += 1; }); return { it: it, sc: sc }; })
         .sort(function (a, b) { return b.sc - a.sc; }).slice(0, 3).map(function (x) { return x.it; });
-      addMsg(pageLang === 'ar' ? ('إنت واقف على «' + (cur.title_ar || cur.title_en) + '». دي الصفحة وأقرب حاجات ليها، أو قولي هدفك وأرشح لك الأنسب.') : ('You are on "' + cur.title_en + '". Here it is with its closest matches, or tell me your goal.'), 'bot');
+      var intro2 = document.createElement('div');
+      intro2.className = 'ma-pageintro';
+      intro2.innerHTML = '<span class="ma-pi-label">' + (pageLang === 'ar' ? 'إنت واقف على' : 'You are viewing') + '</span>' +
+        '<h4>' + esc(pageLang === 'ar' ? (cur.title_ar || cur.title_en) : cur.title_en) + '</h4>' +
+        '<p>' + (pageLang === 'ar' ? 'دي أقرب حاجات لموضوعها بالظبط. اسألني عنها، أو قولي هدفك وأرشح لك الأنسب.' : 'Here are the closest matches to its exact topic. Ask me about it, or tell me your goal and I will point you to the best fit.') + '</p>';
+      msgs.appendChild(intro2);
       addCards([cur].concat(related), pageLang);
       setTimeout(function () { msgs.scrollTop = 0; }, 750);
     }).catch(function () {});
@@ -380,24 +386,6 @@
 
   if (!restored) {
     addMsg(t.welcome, 'bot');
-    var chips = document.createElement('div');
-    chips.className = 'ma-chips';
-    var seg = location.pathname.replace(/^\/ar\//, '/').split('/')[1] || '';
-    var ctxChips = {
-      assistants: pageLang === 'ar' ? ['اشرح لي المساعد ده', 'مساعدين شبهه', 'ينفع لهدفي؟', 'أكلم محمود مباشرة'] : ['Explain this assistant', 'Similar assistants', 'Fit for my goal?', 'Talk to Mahmoud'],
-      apps: pageLang === 'ar' ? ['اشرح لي الأداة دي', 'أدوات شبهها', 'تنفع لهدفي؟', 'أكلم محمود مباشرة'] : ['Explain this tool', 'Similar tools', 'Fit for my goal?', 'Talk to Mahmoud'],
-      blog: pageLang === 'ar' ? ['لخص لي المقال ده', 'مقالات شبهه', 'أطبقه على شغلي إزاي؟', 'أكلم محمود مباشرة'] : ['Summarize this article', 'Similar articles', 'Apply to my business?', 'Talk to Mahmoud'],
-      frameworks: pageLang === 'ar' ? ['اشرح لي الإطار ده', 'أطر شبهه', 'ينفع لهدفي؟', 'أكلم محمود مباشرة'] : ['Explain this framework', 'Similar frameworks', 'Fit for my goal?', 'Talk to Mahmoud'],
-      skills: pageLang === 'ar' ? ['اشرح لي المهارة دي', 'مهارات شبهها', 'تنفع لهدفي؟', 'أكلم محمود مباشرة'] : ['Explain this skill', 'Similar skills', 'Fit for my goal?', 'Talk to Mahmoud'],
-      playbooks: pageLang === 'ar' ? ['اشرح لي الدليل ده', 'أدلة شبهه', 'ينفع لهدفي؟', 'أكلم محمود مباشرة'] : ['Explain this playbook', 'Similar playbooks', 'Fit for my goal?', 'Talk to Mahmoud']
-    };
-    (ctxChips[seg] || t.chips).forEach(function (c) {
-      var b = document.createElement('button');
-      b.className = 'ma-chip'; b.type = 'button'; b.textContent = c;
-      b.addEventListener('click', function () { chips.remove(); send(c); });
-      chips.appendChild(b);
-    });
-    msgs.appendChild(chips);
     save();
   }
   /* chips restored from sessionStorage lose handlers: rebind by text */
