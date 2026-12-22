@@ -86,6 +86,7 @@ function normalizeIndex(data) {
   return raw
     .filter((it) => it && (it.title_en || it.title || it.name))
     .map((it) => ({
+      id: String(it.id || it.url_en || it.url || ''),
       title: String(it.title_en || it.title || it.name || ''),
       titleAr: String(it.title_ar || it.titleAr || ''),
       desc: String(it.desc_en || it.description || it.desc || it.intro || ''),
