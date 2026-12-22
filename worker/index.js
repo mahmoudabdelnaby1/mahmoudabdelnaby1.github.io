@@ -306,7 +306,7 @@ export default {
     }
     const pageUrl = typeof body.page?.url === 'string' ? body.page.url.slice(0, 300) : '';
     const current = items.find((it) => it.url === pageUrl || it.urlAr === pageUrl) || null;
-    const deictic = /(الصفحة دي|الصفحه دي|اشرح دي|دي بتشتغل|ده بيشتغل|دي بتعمل|ده بيعمل|ايه دي|إيه دي|this page|explain this|what is this|how does this)/i.test(message);
+    const deictic = /(اشرح.*(دي|ده|الصفحة)|الصفحة دي|الصفحه دي|دي بتشتغل|ده بيشتغل|دي بتعمل|ده بيعمل|ايه دي|إيه دي|this page|explain this|what is this|how does this)/i.test(message);
     let pool = items;
     if (!/(محمود|خبرة|خبره|تواصل|واتساب|about|experience|hire|contact)/i.test(message)) pool = items.filter((it) => it.type !== 'profile');
     let top = retrieve(pool, message, lang);
@@ -348,6 +348,6 @@ export default {
       answer = answer.replace(/وكمان/g, 'وأيضًا').replace(/\bده\b/g, 'هذا').replace(/\bكده\b/g, 'كذا').replace(/عايز/g, 'تبغى');
     }
 
-    return jsonResponse(request, { answer, cards, debug: { current: current?.id || null, deictic, pageUrl } });
+    return jsonResponse(request, { answer, cards });
   },
 };
