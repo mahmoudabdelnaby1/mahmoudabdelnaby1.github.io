@@ -8,7 +8,7 @@
   var INDEX_URL = '/assets/assistant-index.json';
   var WHATSAPP = 'https://wa.me/201205904700';
 
-  var pageLang = (document.documentElement.lang || 'en').toLowerCase().indexOf('ar') === 0 ? 'ar' : 'en';
+  if(!document.querySelector('link[rel~="icon"]')){var fl=document.createElement('link');fl.rel='icon';fl.type='image/x-icon';fl.href='/favicon.ico?v=20261222';document.head.appendChild(fl);}var pageLang = (document.documentElement.lang || 'en').toLowerCase().indexOf('ar') === 0 ? 'ar' : 'en';
   var isRTL = document.documentElement.dir === 'rtl' || pageLang === 'ar';
 
   var T = {
