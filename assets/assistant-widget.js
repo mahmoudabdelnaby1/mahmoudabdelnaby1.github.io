@@ -558,7 +558,7 @@
     f.innerHTML = '<div class="ma-footer-in"><div class="ma-footer-grid">' +
       '<div><p class="ma-fname">' + (ar?'محمود عبدالنبي':'Mahmoud Abdelnaby') + '</p>' +
       '<p class="ma-frole">' + (ar?'مدير التسويق التقني — إعلانات مدفوعة، أنظمة نمو، قياس وتقنيات تسويق.':'Technical Marketing Manager — Paid Media, Growth Systems, Measurement & Marketing Technology.') + '</p>' +
-      '<p class="ma-fproof">' + (ar?'خبرة أكثر من 7 سنوات · إنفاق إعلاني يتجاوز مليون دولار · أكثر من 100 علامة تجارية':'7+ years experience · $1M+ ad spend managed · 100+ brands') +  '</p><p class="ma-frole">' + (ar?'متاح للعمل عن بُعد مع فرق في مصر والخليج والأسواق العالمية، من التخطيط والتنفيذ لحد القياس والتحسين.':'Available for remote work with teams across Egypt, the Gulf and international markets, from planning and execution to measurement and optimization.') + '</p></div>' +
+      '<p class="ma-fproof">' + (ar?'خبرة أكثر من 7 سنوات · إنفاق إعلاني يتجاوز مليون دولار · أكثر من 100 علامة تجارية':'7+ years experience · $1M+ ad spend managed · 100+ brands') +  '</p><p class="ma-frole">' + (ar?'تصفح المكتبات أو اسأل المساعد، وهيدلك على الأنسب لهدفك.':'Browse the libraries or ask the assistant, and it will point you to what fits your goal.') + '</p></div>' +
       '<div><h5>' + (ar?'المكتبات':'Libraries') + '</h5>' + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 18px">'+lib.map(function(l){return '<a href="'+l[1]+'">'+l[0]+'</a>'}).join('')+'</div>' + '</div>' +
       '<div><h5>' + (ar?'تواصل':'Contact') + '</h5>' +
       '<a href="https://www.linkedin.com/in/mahmoudabdelnaby4" target="_blank" rel="noopener">LinkedIn</a>' +
