@@ -49,7 +49,7 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           root = Path('_site')
-          script = '<script defer src="/assets/assistant-widget.js?v=20261222-assistant-v70"></script>'
+          script = '<script defer src="/assets/assistant-widget.js?v=20261222-assistant-v71"></script>'
           for page in root.rglob('*.html'):
               html = page.read_text(encoding='utf-8')
               if 'assistant-widget.js' in html:
