@@ -559,7 +559,7 @@
       '<div><p class="ma-fname">' + (ar?'محمود عبدالنبي':'Mahmoud Abdelnaby') + '</p>' +
       '<p class="ma-frole">' + (ar?'مدير التسويق التقني — إعلانات مدفوعة، أنظمة نمو، قياس وتقنيات تسويق.':'Technical Marketing Manager — Paid Media, Growth Systems, Measurement & Marketing Technology.') + '</p>' +
       '<p class="ma-fproof">' + (ar?'خبرة أكثر من 7 سنوات · إنفاق إعلاني يتجاوز مليون دولار · أكثر من 100 علامة تجارية':'7+ years experience · $1M+ ad spend managed · 100+ brands') + '</p></div>' +
-      '<div><h5>' + (ar?'المكتبات':'Libraries') + '</h5>' + lib.map(function(l){return '<a href="'+l[1]+'">'+l[0]+'</a>'}).join('') + '</div>' +
+      '<div><h5>' + (ar?'المكتبات':'Libraries') + '</h5>' + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 18px">'+lib.map(function(l){return '<a href="'+l[1]+'">'+l[0]+'</a>'}).join('')+'</div>' + '</div>' +
       '<div><h5>' + (ar?'تواصل':'Contact') + '</h5>' +
       '<a href="https://www.linkedin.com/in/mahmoudabdelnaby4" target="_blank" rel="noopener">LinkedIn</a>' +
       '<a href="https://github.com/mahmoudabdelnaby1" target="_blank" rel="noopener">GitHub</a>' +
