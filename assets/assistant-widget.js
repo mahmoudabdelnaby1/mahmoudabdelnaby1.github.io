@@ -487,6 +487,7 @@
     var menuHtml =
       '<a href="' + (ar?'/ar/#selected-work':'/#selected-work') + '">' + (ar?'الخبرة':'Experience') + '</a>' +
       '<a href="' + (ar?'/ar/#expertise':'/#expertise') + '">' + (ar?'التخصصات':'Expertise') + '</a>' +
+      '<a href="' + (ar?'/ar/marketing-growth-work/':'/marketing-growth-work/') + '">' + (ar?'أعمال التسويق والنمو':'Marketing & Growth Work') + '</a>' +
       '<span class="ma-lib"><button type="button">' + (ar?'المكتبات':'Libraries') + ' ▾</button><span class="ma-lib-menu">' +
       lib.map(function(i){ return '<a href="'+i[1]+'">'+i[0]+'</a>'; }).join('') + '</span></span>' +
       '<button type="button" class="ma-pill ma-search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="flex:none"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg> ' + (ar?'ابحث':'Search') + '</button>' +
