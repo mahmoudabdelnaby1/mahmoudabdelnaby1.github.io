@@ -486,7 +486,7 @@
     ];
     var menuHtml =
       '<a href="' + (ar?'/ar/#selected-work':'/#selected-work') + '">' + (ar?'الخبرة':'Experience') + '</a>' +
-      '<a href="' + (ar?'/ar/#expertise':'/#expertise') + '">' + (ar?'التخصصات':'Expertise') + '</a>' +
+      '<a href="' + (ar?'/ar/#expertise':'/#expertise') + '">' + (ar?'التخصصات':'Specializations') + '</a>' +
       '<a href="' + (ar?'/ar/marketing-growth-work/':'/marketing-growth-work/') + '">' + (ar?'أعمال التسويق والنمو':'Marketing & Growth Work') + '</a>' +
       '<span class="ma-lib"><button type="button">' + (ar?'المكتبات':'Libraries') + ' ▾</button><span class="ma-lib-menu">' +
       lib.map(function(i){ return '<a href="'+i[1]+'">'+i[0]+'</a>'; }).join('') + '</span></span>' +
