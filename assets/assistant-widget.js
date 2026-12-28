@@ -25,7 +25,7 @@
       types: { assistant: 'مساعد ذكاء اصطناعي', app: 'أداة', playbook: 'دليل عملي', framework: 'إطار عمل', skill: 'مهارة', blog: 'مقال', page: 'صفحة', service: 'خدمة' }
     },
     en: {
-      fab: 'Ask AI', name: "Mahmoud's Assistant", online: 'Online now',
+      fab: 'Ask the assistant', name: "Mahmoud's Assistant", online: 'Online now',
       welcome: "Hi 👋 I'm Mahmoud's assistant. Tell me your goal and I'll find your best fit.",
       placeholder: 'Type your question…', send: 'Send', close: 'Close', open: "Open Mahmoud's assistant",
       chips: ['More sales for my store', 'More clinic bookings', 'Strongest ad tools?', 'Talk to Mahmoud'],
